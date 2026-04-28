@@ -1,0 +1,136 @@
+{
+  inputs,
+  __findFile,
+  ...
+}:
+{
+  # user aspect
+  den.aspects.manuel =
+    { user, ... }:
+    {
+      includes = [
+        <den/primary-user>
+
+        <kiln/hyprland>
+        <kiln/git>
+        <kiln/direnv>
+        <kiln/flatpak>
+        <kiln/zsh>
+        <kiln/nushell>
+        <kiln/opencode>
+        <kiln/nixvim>
+        <kiln/neovide>
+
+        <kiln/fonts>
+        <kiln/xdg>
+        <kiln/gtk>
+        <kiln/qt>
+        <kiln/virtual-machines>
+
+        <kiln/gaming>
+
+        <kiln/ghostty>
+        <kiln/alacritty>
+        <kiln/kitty>
+
+        <kiln/discord>
+        <kiln/firefox>
+        <kiln/swayimg>
+
+        <kiln/scripts>
+      ];
+
+      nixos =
+        { lib, pkgs, ... }:
+        {
+          # Define a user account. Don't forget to set a password with ‘passwd’.
+          users.users."${user.userName}" = {
+            isNormalUser = true;
+            extraGroups = [
+              "wheel"
+              "networkmanager"
+              "video"
+              "input"
+              "audio"
+              "libirtd"
+            ]; # Enable ‘sudo’ for the user.
+            shell = pkgs.zsh;
+            packages = [ ];
+            # password = lib.mkForce "test";
+          };
+        };
+
+      homeManager =
+        { pkgs, ... }:
+        {
+
+          home.username = "manuel";
+          home.homeDirectory = "/home/manuel";
+
+          home.packages =
+            (with pkgs; [
+              strawberry
+              chromium
+              thunderbird
+              mpv
+              obs-studio
+              tree
+              zed-editor
+              pavucontrol
+              amdgpu_top
+              mission-center
+              gnome-system-monitor
+              seahorse
+              gcc
+              rustup
+              xrandr
+              python3
+              fastfetch
+              lf
+              yazi
+              trash-cli
+              vulkan-tools
+              brightnessctl
+              ripgrep
+              zathura
+              graphviz
+              libheif
+              typst
+              d-spy
+              zotero
+              neovide
+              teamtype
+              transmission_4-gtk
+
+              # xfce.thunar
+              # xfce.thunar-archive-plugin
+              nemo
+              file-roller
+              zip
+              unzip
+
+              bottom
+              shotman
+
+              # ---- Art stuff ----
+              blender
+              gimp
+              libresprite
+              # krita # currently failing to build on unstable
+              inkscape
+            ])
+            ++ [
+              (pkgs.callPackage ../../../pkgs/tracy { })
+              inputs.blender-autorender.packages."${pkgs.stdenv.hostPlatform.system}".default
+            ];
+          home.sessionPath = [
+            "$HOME/.cargo/bin"
+            "$HOME/scripts"
+          ];
+          home.sessionVariables = {
+            NIX_CONFIG_PATH = "$HOME/src/nix-dotfiles";
+            NIXOS_OZONE_WL = "1";
+          };
+        };
+    };
+}

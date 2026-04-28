@@ -1,1 +1,0 @@
-{ ... }: { plugins = { firenvim = { enable = true; }; }; }

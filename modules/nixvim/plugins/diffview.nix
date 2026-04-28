@@ -1,1 +1,0 @@
-{ ... }: { plugins = { diffview = { enable = true; }; }; }

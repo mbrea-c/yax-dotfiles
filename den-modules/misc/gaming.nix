@@ -1,0 +1,29 @@
+{
+  kiln.gaming = {
+    nixos = {
+      hardware.graphics.enable32Bit = true;
+
+      programs.gamescope = {
+        enable = true;
+        capSysNice = true;
+      };
+      programs.gamemode = {
+        enable = true;
+        enableRenice = true;
+      };
+    };
+
+    homeManager =
+      { pkgs, ... }:
+      {
+        home.packages = [
+          (pkgs.heroic.override {
+            extraPkgs = pkgs: [
+              pkgs.gamescope
+              pkgs.mangohud
+            ];
+          })
+        ];
+      };
+  };
+}

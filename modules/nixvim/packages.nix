@@ -1,1 +1,4 @@
-{ pkgs, ... }: { extraPackages = with pkgs; [ ripgrep ]; }
+{ pkgs, ... }:
+{
+  extraPackages = with pkgs; [ ripgrep ];
+}
