@@ -1,13 +1,14 @@
-{ inputs, ... }:
+{ inputs, __findFile, ... }:
 {
-  kiln.nixvim.provides.colorscheme-aerial =
-    { user, ... }:
-    let
-      palette = user.colors.palette;
-      u = inputs.nix-color-utils.lib;
-    in
-    {
-      nixvim = {
+  kiln.nixvim.provides.colorscheme-aerial = {
+    includes = [ <kiln/colors> ];
+    nixvim =
+      { config, ... }:
+      let
+        palette = config.kiln.staticColors.palette;
+        u = inputs.nix-color-utils.lib;
+      in
+      {
         custom.colorscheme = {
           "AerialLine" = {
             fg = u.color.hsvSaturate 0.2 palette.blue;
@@ -24,5 +25,6 @@
           };
         };
       };
-    };
+  };
+
 }

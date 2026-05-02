@@ -1,13 +1,14 @@
-{ inputs, ... }:
+{ inputs, __findFile, ... }:
 {
-  kiln.nixvim.provides.colorscheme-base =
-    { user, ... }:
-    let
-      palette = user.colors.palette;
-      u = inputs.nix-color-utils.lib;
-    in
-    {
-      nixvim = {
+  kiln.nixvim.provides.colorscheme-base = {
+    includes = [ <kiln/colors> ];
+    nixvim =
+      { config, ... }:
+      let
+        palette = config.kiln.staticColors.palette;
+        u = inputs.nix-color-utils.lib;
+      in
+      {
         custom.colorscheme = {
           "Normal" = {
             fg = palette.foreground;
@@ -147,5 +148,6 @@
           };
         };
       };
-    };
+  };
+
 }

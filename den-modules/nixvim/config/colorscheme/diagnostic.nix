@@ -1,20 +1,21 @@
-{ inputs, ... }:
+{ inputs, __findFile, ... }:
 {
-  kiln.nixvim.provides.colorscheme-diagnostic =
-    { user, ... }:
-    let
-      palette = user.colors.palette;
-      u = inputs.nix-color-utils.lib;
+  kiln.nixvim.provides.colorscheme-diagnostic = {
+    includes = [ <kiln/colors> ];
+    nixvim =
+      { config, ... }:
+      let
+        palette = config.kiln.staticColors.palette;
+        u = inputs.nix-color-utils.lib;
 
-      lighten = u.color.hsvLighten;
-      saturate = u.color.hsvSaturate;
-      error = saturate 0.3 (lighten 0.3 palette.red);
-      warning = saturate 0.3 (lighten 0.3 palette.yellow);
-      info = lighten 0.5 palette.foreground;
-      hint = saturate 0.3 (lighten 0.3 palette.blue);
-    in
-    {
-      nixvim = {
+        lighten = u.color.hsvLighten;
+        saturate = u.color.hsvSaturate;
+        error = saturate 0.3 (lighten 0.3 palette.red);
+        warning = saturate 0.3 (lighten 0.3 palette.yellow);
+        info = lighten 0.5 palette.foreground;
+        hint = saturate 0.3 (lighten 0.3 palette.blue);
+      in
+      {
         custom.colorscheme = {
           # Error highlights in text
           "DiagnosticError" = {
@@ -84,5 +85,6 @@
           };
         };
       };
-    };
+  };
+
 }

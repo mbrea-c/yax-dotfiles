@@ -42,10 +42,19 @@
     {
       homeManager =
         { pkgs, ... }:
+        let
+          vimPkg = (den.lib.nixvim.package pkgs <kiln/nixvim-config> ctx);
+          envVars = {
+            EDITOR = "${vimPkg}/bin/nvim";
+          };
+        in
         {
           home.packages = [
-            (den.lib.nixvim.package pkgs <kiln/nixvim-config> ctx)
+            vimPkg
           ];
+
+          home.sessionVariables = envVars;
+          systemd.user.sessionVariables = envVars;
         };
     };
 }

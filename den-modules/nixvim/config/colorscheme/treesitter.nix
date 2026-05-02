@@ -1,20 +1,21 @@
-{ inputs, ... }:
+{ inputs, __findFile, ... }:
 {
-  kiln.nixvim.provides.colorscheme-treesitter =
-    { user, ... }:
-    let
-      palette = user.colors.palette;
-      u = inputs.nix-color-utils.lib;
+  kiln.nixvim.provides.colorscheme-treesitter = {
+    includes = [ <kiln/colors> ];
+    nixvim =
+      { config, ... }:
+      let
+        palette = config.kiln.staticColors.palette;
+        u = inputs.nix-color-utils.lib;
 
-      lighten = u.color.hsvLighten;
-      darken = u.color.hsvDarken;
-      desaturate = u.color.hsvDesaturate;
-      saturate = u.color.hsvSaturate;
-      hsvMix = u.color.hsvMix;
-      rgbMix = u.color.rgbMix;
-    in
-    {
-      nixvim = {
+        lighten = u.color.hsvLighten;
+        darken = u.color.hsvDarken;
+        desaturate = u.color.hsvDesaturate;
+        saturate = u.color.hsvSaturate;
+        hsvMix = u.color.hsvMix;
+        rgbMix = u.color.rgbMix;
+      in
+      {
         custom.colorscheme = {
           "@note" = {
             fg = palette.background;
@@ -239,5 +240,6 @@
           };
         };
       };
-    };
+  };
+
 }

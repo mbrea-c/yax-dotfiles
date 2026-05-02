@@ -1,30 +1,31 @@
-{ inputs, ... }:
+{ inputs, __findFile, ... }:
 {
-  kiln.nixvim.provides.colorscheme-render-markdown =
-    { user, ... }:
-    let
-      palette = user.colors.palette;
-      u = inputs.nix-color-utils.lib;
+  kiln.nixvim.provides.colorscheme-render-markdown = {
+    includes = [ <kiln/colors> ];
+    nixvim =
+      { config, ... }:
+      let
+        palette = config.kiln.staticColors.palette;
+        u = inputs.nix-color-utils.lib;
 
-      headingBg =
-        { ... }:
-        {
-          fg = palette.background;
-          bg = palette.color3;
-          bold = true;
-          italic = false;
-          underline = false;
-        };
-      heading =
-        { ... }:
-        {
-          italic = false;
-          underline = false;
-          bold = true;
-        };
-    in
-    {
-      nixvim = {
+        headingBg =
+          { ... }:
+          {
+            fg = palette.background;
+            bg = palette.color3;
+            bold = true;
+            italic = false;
+            underline = false;
+          };
+        heading =
+          { ... }:
+          {
+            italic = false;
+            underline = false;
+            bold = true;
+          };
+      in
+      {
         custom.colorscheme = rec {
           # These apply only to the icon
           "RenderMarkdownH1" = heading { };
@@ -50,5 +51,5 @@
           };
         };
       };
-    };
+  };
 }

@@ -1,16 +1,18 @@
 {
   inputs,
+  __findFile,
   ...
 }:
 {
-  kiln.kitty =
-    { user, ... }:
-    let
-      cu = inputs.nix-color-utils.lib.color;
-      palette = inputs.nix-color-utils.lib.paletteFromNixColorsColorscheme user.colors.colorscheme;
-    in
-    {
-      homeManager = {
+  kiln.kitty = {
+    includes = [ <kiln/colors> ];
+    homeManager =
+      { config, ... }:
+      let
+        cu = inputs.nix-color-utils.lib.color;
+        palette = config.kiln.staticColors.palette;
+      in
+      {
         programs.kitty = {
           enable = true;
           extraConfig = ''
@@ -62,5 +64,5 @@
           '';
         };
       };
-    };
+  };
 }

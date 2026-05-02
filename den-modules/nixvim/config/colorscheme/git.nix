@@ -1,13 +1,13 @@
-{ inputs, ... }:
+{ __findFile, ... }:
 {
-  kiln.nixvim.provides.colorscheme-git =
-    { user, ... }:
-    let
-      palette = user.colors.palette;
-      u = inputs.nix-color-utils.lib;
-    in
-    {
-      nixvim = {
+  kiln.nixvim.provides.colorscheme-git = {
+    includes = [ <kiln/colors> ];
+    nixvim =
+      { config, ... }:
+      let
+        palette = config.kiln.staticColors.palette;
+      in
+      {
         custom.colorscheme = {
           "Changed" = {
             fg = palette.yellow;
@@ -17,5 +17,5 @@
           };
         };
       };
-    };
+  };
 }

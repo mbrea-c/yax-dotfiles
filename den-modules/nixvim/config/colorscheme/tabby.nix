@@ -1,15 +1,16 @@
-{ inputs, ... }:
+{ inputs, __findFile, ... }:
 {
-  kiln.nixvim.provides.colorscheme-tabby =
-    { user, ... }:
-    let
-      palette = user.colors.palette;
-      u = inputs.nix-color-utils.lib;
+  kiln.nixvim.provides.colorscheme-tabby = {
+    includes = [ <kiln/colors> ];
+    nixvim =
+      { config, ... }:
+      let
+        palette = config.kiln.staticColors.palette;
+        u = inputs.nix-color-utils.lib;
 
-      lighten = u.color.hsvLighten;
-    in
-    {
-      nixvim = {
+        lighten = u.color.hsvLighten;
+      in
+      {
         custom.colorscheme = {
           "TabbyFill" = {
             bg = lighten 0.15 palette.background;
@@ -46,5 +47,5 @@
           };
         };
       };
-    };
+  };
 }

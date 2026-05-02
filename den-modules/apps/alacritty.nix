@@ -1,22 +1,23 @@
-{ inputs, ... }:
+{ inputs, __findFile, ... }:
 {
-  kiln.alacritty =
-    { user, ... }:
-    {
-      homeManager.programs.alacritty = {
-        enable = true;
-        settings = {
-          font = {
-            size = 11;
-            bold.style = "Extrabold";
-            bold_italic.style = "Extrabold Italic";
-            italic.style = "Italic";
-          };
-          colors =
-            let
-              col = inputs.nix-color-utils.lib.fromBase16 user.colors.colorscheme;
-            in
-            {
+  kiln.alacritty = {
+    includes = [ <kiln/colors> ];
+    homeManager =
+      { config, ... }:
+      let
+        col = inputs.nix-color-utils.lib.fromBase16 config.kiln.staticColors.colorscheme;
+      in
+      {
+        programs.alacritty = {
+          enable = true;
+          settings = {
+            font = {
+              size = 11;
+              bold.style = "Extrabold";
+              bold_italic.style = "Extrabold Italic";
+              italic.style = "Italic";
+            };
+            colors = {
               primary = {
                 foreground = "#${col.foreground}";
                 background = "#${col.background}";
@@ -46,7 +47,8 @@
                 white = "#${col.color15}";
               };
             };
+          };
         };
       };
-    };
+  };
 }

@@ -1,16 +1,15 @@
 {
   __findFile,
+  den,
   ...
 }:
 {
   kiln.hyprland =
     { host, user }:
     let
-      flakeRoot = ../../.;
-      systemd-utils = (import (flakeRoot + /utils/systemd.nix)) { };
       make-srv =
         { desc, exec, ... }:
-        systemd-utils.make-session-service {
+        den.lib.systemd.make-session-service {
           target = "hyprland-session.target";
           inherit desc exec;
         };
@@ -18,7 +17,10 @@
       flattenedGenLists = end: func: builtins.concatLists (builtins.genList func end);
     in
     {
-      includes = [ <kiln/caelestia> ];
+      includes = [
+        <kiln/caelestia>
+        <kiln/gammastep>
+      ];
 
       nixos = {
         programs.hyprland = {
@@ -33,7 +35,6 @@
           home.packages = with pkgs; [
             wl-clipboard
             wdisplays
-            gammastep
             geoclue2
             networkmanagerapplet
             blueman
@@ -161,10 +162,6 @@
           };
 
           systemd.user.services = {
-            gammastep-srv = make-srv {
-              desc = "Night light for wayland sessions";
-              exec = "${pkgs.gammastep}/bin/gammastep";
-            };
             nmapplet-srv = make-srv {
               desc = "Network manager applet service";
               exec = "${pkgs.networkmanagerapplet}/bin/nm-applet";
@@ -176,13 +173,6 @@
             polkit-gnome-authentication-agent-1 = make-srv {
               desc = "Polkit GNOME authentication agent";
               exec = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
-            };
-          };
-
-          xdg.configFile = {
-            "gammastep" = {
-              source = flakeRoot + /dotfiles/gammastep;
-              recursive = true;
             };
           };
         };

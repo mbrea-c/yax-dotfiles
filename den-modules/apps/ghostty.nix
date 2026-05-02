@@ -1,15 +1,16 @@
-{ inputs, ... }:
+{ inputs, __findFile, ... }:
 {
-  kiln.ghostty =
-    { user, ... }:
-    {
-      homeManager.programs.ghostty = {
-        enable = true;
-        settings =
-          let
-            col = inputs.nix-color-utils.lib.fromBase16 user.colors.colorscheme;
-          in
-          {
+  kiln.ghostty = {
+    includes = [ <kiln/colors> ];
+    homeManager =
+      { config, ... }:
+      let
+        col = inputs.nix-color-utils.lib.fromBase16 config.kiln.staticColors.colorscheme;
+      in
+      {
+        programs.ghostty = {
+          enable = true;
+          settings = {
             font-family = "monospace";
             font-size = 11;
             background = "#${col.background}";
@@ -33,6 +34,7 @@
               "15=${col.color15}"
             ];
           };
+        };
       };
-    };
+  };
 }
