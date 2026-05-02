@@ -120,8 +120,8 @@
               inkscape
             ])
             ++ [
-              (pkgs.callPackage ../../../pkgs/tracy { })
-              inputs.blender-autorender.packages."${pkgs.stdenv.hostPlatform.system}".default
+              inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.tracy
+              inputs.blender-autorender.packages.${pkgs.stdenv.hostPlatform.system}.default
             ];
           home.sessionPath = [
             "$HOME/.cargo/bin"

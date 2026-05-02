@@ -19,7 +19,7 @@
   ...
 }:
 {
-  den.hosts.x86_64-linux.gitslayer = {
+  den.hosts.x86_64-linux.panopticon = {
     staticIp = {
       staticIpv4 = "192.168.1.43";
       gatewayIpv4 = "192.168.1.254";
