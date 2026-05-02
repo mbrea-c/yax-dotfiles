@@ -70,7 +70,13 @@
 
                 "$mod, Q, killactive"
                 "$mod, F, fullscreen, 0, toggle"
-                "$mod, b, layoutmsg, togglesplit"
+
+                "$mod, v, layoutmsg, preselect, d"
+                "$mod, b, layoutmsg, preselect, r"
+                "$mod SHIFT, v, layoutmsg, preselect, u"
+                "$mod SHIFT, b, layoutmsg, preselect, l"
+
+                "$mod, slash, layoutmsg, togglesplit"
                 "$mod SHIFT, Space, togglefloating"
 
                 # Reload desktop configs
