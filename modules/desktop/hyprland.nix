@@ -164,6 +164,13 @@
               misc = {
                 force_default_wallpaper = 0;
               };
+
+              input = {
+                touchpad = {
+                  natural_scroll = true;
+                };
+                kb_options = "compose:ralt";
+              };
             };
           };
 
