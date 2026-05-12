@@ -8,7 +8,7 @@
             with lib;
             mkOption {
               type = types.either types.str (types.listOf types.str);
-              default = "double";
+              default = "rounded";
               # Other options:
               # █▔▔▔▔▔▔▔▔▔▔▔▔█
               # ▏  Testing   ▕
