@@ -9,7 +9,7 @@
 
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:vic/import-tree";
-    den.url = "github:vic/den/feat/fx-pipeline";
+    den.url = "github:vic/den";
 
     nix-colors.url = "github:misterio77/nix-colors";
 
