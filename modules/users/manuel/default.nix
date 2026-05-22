@@ -38,6 +38,8 @@
         <kiln/swayimg>
 
         <kiln/scripts>
+
+        <kiln/rtl-sdr>
       ];
 
       nixos =
@@ -53,6 +55,7 @@
               "input"
               "audio"
               "libirtd"
+              "plugdev"
             ]; # Enable ‘sudo’ for the user.
             shell = pkgs.zsh;
             packages = [ ];
