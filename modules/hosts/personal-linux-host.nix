@@ -38,7 +38,12 @@
               interval = "02:15";
             };
 
-            displayManager.ly.enable = true;
+            displayManager.ly = {
+              enable = true;
+              settings = {
+                animation = "gameoflife";
+              };
+            };
 
             # TODO: Do we still need this?
             xserver.enable = true;
