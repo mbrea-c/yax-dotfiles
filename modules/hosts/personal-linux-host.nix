@@ -38,7 +38,7 @@
               interval = "02:15";
             };
 
-            displayManager.gdm.enable = true;
+            displayManager.ly.enable = true;
 
             # TODO: Do we still need this?
             xserver.enable = true;
