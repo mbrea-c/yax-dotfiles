@@ -41,7 +41,8 @@
             displayManager.ly = {
               enable = true;
               settings = {
-                animation = "gameoflife";
+                animation = "colormix";
+                bigclock = "en";
               };
             };
 
