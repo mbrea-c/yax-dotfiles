@@ -34,7 +34,10 @@
         <kiln/kitty>
 
         <kiln/discord>
+
         <kiln/firefox>
+        <kiln/zen-browser>
+
         <kiln/swayimg>
 
         <kiln/scripts>
