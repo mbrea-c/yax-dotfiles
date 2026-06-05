@@ -36,7 +36,6 @@
         <kiln/discord>
 
         <kiln/firefox>
-        <kiln/zen-browser>
 
         <kiln/swayimg>
 
