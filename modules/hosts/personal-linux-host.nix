@@ -46,6 +46,12 @@
               };
             };
 
+            avahi = {
+              enable = true;
+              nssmdns4 = true;
+              openFirewall = true;
+            };
+
             # TODO: Do we still need this?
             xserver.enable = true;
 
