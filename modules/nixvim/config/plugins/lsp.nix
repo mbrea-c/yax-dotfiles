@@ -67,6 +67,13 @@
                 package = pkgs.prettier;
                 # I have my own mechanism for disabling this
                 disableTsServerFormatter = false;
+                # Let mdformat own markdown instead of prettier
+                settings = {
+                  disabled_filetypes = [
+                    "markdown"
+                    "markdown.mdx"
+                  ];
+                };
               };
               typstyle.enable = true;
               sql_formatter = {
@@ -89,6 +96,11 @@
               shfmt.enable = true;
               mdformat = {
                 enable = true;
+                # GFM support (tables, strikethrough, task lists, autolinks)
+                package = pkgs.mdformat.withPlugins (ps: [
+                  ps.mdformat-gfm
+                  ps.mdformat-footnote
+                ]);
                 settings = {
                   extra_args = [
                     "--wrap"
