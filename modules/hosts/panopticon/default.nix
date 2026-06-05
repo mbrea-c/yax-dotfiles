@@ -30,6 +30,7 @@
     includes = [
       <kiln/proxmox-vm-host>
       <kiln/grafana>
+      <kiln/prometheus>
     ];
   };
 }

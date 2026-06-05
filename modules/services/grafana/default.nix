@@ -5,16 +5,32 @@
       nixos =
         { config, ... }:
         {
-          services.nginx.virtualHosts.${config.services.grafana.domain} = {
-            locations."/" = {
-              proxyPass = "http://127.0.0.1:${toString config.services.grafana.http_port}";
-              proxyWebsockets = true;
+          services.nginx = {
+            enable = true;
+            virtualHosts."_default_" = {
+              listen = [
+                {
+                  addr = host.staticIp.staticIpv4;
+                  port = 80;
+                }
+              ];
+              forceSSL = false;
+              enableACME = false;
+              extraConfig = ''
+                client_max_body_size 512M;
+              '';
+              locations."/" = {
+                proxyPass = "http://${toString config.services.grafana.settings.server.http_addr}:${toString config.services.grafana.settings.server.http_port}";
+                proxyWebsockets = true;
+                recommendedProxySettings = true;
+              };
             };
           };
 
           services.grafana = {
             enable = true;
             settings = {
+              security.secret_key = "SW2YcwTIb9zpOOhoPsMm";
               server = {
                 protocol = "http";
                 http_addr = "127.0.0.1";
@@ -22,34 +38,19 @@
                 domain = host.staticIp.staticIpv4;
               };
             };
-          };
-
-          services.prometheus = {
-            enable = true;
-            port = 9001;
-
-            # Export metrics for own node
-            exporters = {
-              node = {
-                enable = true;
-                enabledCollectors = [ "systemd" ];
-                port = 9002;
-              };
+            provision = {
+              enable = true;
+              datasources.settings.datasources = [
+                # Provisioning a built-in data source
+                {
+                  name = "Prometheus";
+                  type = "prometheus";
+                  url = "http://${config.services.prometheus.listenAddress}:${toString config.services.prometheus.port}";
+                  isDefault = true;
+                  editable = false;
+                }
+              ];
             };
-
-            # Collect metrics
-            scrapeConfigs = [
-              # From this node
-              {
-                job_name = "panopticon";
-                static_configs = [
-                  {
-                    targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.node.port}" ];
-                  }
-                ];
-              }
-            ];
-
           };
         };
     };
