@@ -34,7 +34,12 @@ in
             exporters = {
               node = {
                 enable = true;
-                enabledCollectors = [ "systemd" ];
+                enabledCollectors = [
+                  "cpu"
+                  "cpufreq"
+                  "systemd"
+                  "diskstats"
+                ];
                 port = 9002;
               };
             };
