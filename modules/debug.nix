@@ -1,4 +1,5 @@
 {
+  inputs,
   den,
   lib,
   ...
@@ -11,12 +12,28 @@ let
       pkgs,
     }:
     let
-      diag = den.lib.diag;
+      diag = inputs.den-diagram.lib;
 
       host = den.hosts.${system}.${hostName};
-      graph = diag.hostContext { inherit host; }; # |> diag.graph.userDeclaredOnly;
+      # 1. Capture — runs in den, produces trace data
+      captured = den.lib.capture.captureWithPathsWith {
+        classes = [
+          "nixos"
+          "homeManager"
+          "nixvim"
+        ];
+        root = den.lib.resolveEntity "host" { inherit host; };
+        ctx = { inherit host; };
+      };
 
-      dot = diag.toDot graph;
+      # 2. Graph — builds format-agnostic IR from trace entries
+      g = diag.context {
+        entries = captured.entries;
+        ctxTrace = captured.ctxTrace;
+        name = host.name;
+      };
+
+      dot = diag.toDot g;
     in
     pkgs.writeText "aspect-dag-${hostName}.dot" dot;
 in
