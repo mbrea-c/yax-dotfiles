@@ -34,6 +34,9 @@
               };
             };
           };
+          dashboard = {
+            showOnHover = false;
+          };
           border = {
             rounding = 10;
           };
