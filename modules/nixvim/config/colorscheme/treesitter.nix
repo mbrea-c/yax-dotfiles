@@ -218,19 +218,17 @@
           };
 
           "@markup.heading" = {
-            fg = lighten 0.15 palette.foreground;
+            fg = lighten 0.15 (saturate 0.1 palette.blue);
             bold = true;
-            underline = true;
-            italic = true;
           };
           "@markup.list" = {
             fg = desaturate 0.2 palette.color3;
           };
           "@markup.raw" = {
-            fg = saturate 0.15 palette.blue;
+            fg = palette.red;
           };
           "@markup.raw.block" = {
-            fg = saturate 0.2 palette.blue;
+            fg = palette.red;
           };
           "@markup.quote" = {
             fg = palette.blue;
