@@ -221,6 +221,11 @@
             fg = lighten 0.15 (saturate 0.1 palette.blue);
             bold = true;
           };
+          # The "##" marker, separate from the heading text above.
+          "@markup.heading.marker" = {
+            fg = palette.blue |> (darken 0.3) |> (desaturate 0.3);
+            bold = false;
+          };
           "@markup.list" = {
             fg = desaturate 0.2 palette.color3;
           };
@@ -229,6 +234,10 @@
           };
           "@markup.raw.block" = {
             fg = palette.red;
+          };
+          # Fence (```) and code-span (`) delimiters, separate from code body.
+          "@markup.raw.delimiter" = {
+            fg = palette.red |> (darken 0.3) |> (desaturate 0.3);
           };
           "@markup.quote" = {
             fg = palette.blue;
