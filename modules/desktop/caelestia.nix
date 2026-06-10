@@ -26,12 +26,7 @@
           appearance = {
             rounding.scale = 0.5;
             font = {
-              family = {
-                clock = "sans-serif";
-                material = "Material Symbols Rounded";
-                mono = "monospace";
-                sans = "sans-serif";
-              };
+              mono.family = "monospace";
             };
           };
           dashboard = {
