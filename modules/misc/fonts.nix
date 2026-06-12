@@ -30,7 +30,7 @@
             "Noto Color Emoji"
           ];
           monospace = [
-            "JuliaMono"
+            "Iosevka"
             "Iosevka Nerd Font"
             "Font Awesome 7 Free"
             "Noto Color Emoji"
