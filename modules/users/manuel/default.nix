@@ -89,7 +89,7 @@
               gcc
               rustup
               xrandr
-              python3
+              python314
               fastfetch
               lf
               yazi
