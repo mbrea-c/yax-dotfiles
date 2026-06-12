@@ -8,6 +8,7 @@
         ubuntu-classic
         cascadia-code
         iosevka
+        julia-mono
         monoid
         nerd-fonts.iosevka
         nerd-fonts.monoid
