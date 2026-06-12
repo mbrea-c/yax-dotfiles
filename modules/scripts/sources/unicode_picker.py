@@ -10,6 +10,9 @@ def build_items():
         (0x2190, 0x21FF),  # arrows
         (0x2200, 0x22FF),  # math
         (0x25A0, 0x25FF),  # shapes
+        (0x0370, 0x03FF),  # Greek and Coptic
+        (0x1F00, 0x1FFF),  # Greek Extended
+        (0x2100, 0x214F),  # Letterlike symbols
     ]
 
     for start, end in ranges:
@@ -53,7 +56,6 @@ def main():
 
     char = choice.split(" ")[0]
 
-    copy_wayland(char)
     type_text(char)
 
 

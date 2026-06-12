@@ -85,6 +85,8 @@
 
                 "$mod, Return, exec, kitty"
 
+                "$mod, u, exec, unipicker"
+
                 "$mod, d, global, caelestia:launcher"
                 "$mod, s, global, caelestia:sidebar"
                 "$mod SHIFT, e, global, caelestia:session"
