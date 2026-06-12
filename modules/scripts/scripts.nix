@@ -11,6 +11,14 @@
           runtimeInputs = [ pkgs.nvd ];
           text = builtins.readFile ./sources/nixupd.sh;
         })
+        (pkgs.writers.writePython3Bin "unipicker" {
+          libraries = [ ];
+          runtimeInputs = with pkgs; [
+            rofi
+            wl-clipboard
+            wtype
+          ];
+        } (builtins.readFile ./sources/unicode_picker.py))
       ];
     };
 }
