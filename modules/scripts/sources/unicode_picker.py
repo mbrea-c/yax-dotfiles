@@ -5,24 +5,11 @@ import unicodedata
 def build_items():
     items = []
 
-    # useful unicode blocks
-    ranges = [
-        (0x2190, 0x21FF),  # arrows
-        (0x2200, 0x22FF),  # math
-        (0x25A0, 0x25FF),  # shapes
-        (0x0370, 0x03FF),  # Greek and Coptic
-        (0x1F00, 0x1FFF),  # Greek Extended
-        (0x2100, 0x214F),  # Letterlike symbols
-    ]
-
-    for start, end in ranges:
-        for code in range(start, end):
-            ch = chr(code)
-            try:
-                name = unicodedata.name(ch)
-                items.append(f"{ch} {name}")
-            except ValueError:
-                pass
+    for i in range(0x110000):
+        char = chr(i)
+        name = unicodedata.name(char, None)
+        if name is not None:
+            items.append(f"{char} {name}")
 
     return items
 
