@@ -1,4 +1,4 @@
-{
+{ lib, ... }: {
   kiln.scripts.homeManager =
     { pkgs, ... }:
     {
@@ -13,11 +13,20 @@
         })
         (pkgs.writers.writePython3Bin "unipicker" {
           libraries = [ ];
-          runtimeInputs = with pkgs; [
-            rofi
-            wl-clipboard
-            wtype
+          makeWrapperArgs = [
+            "--prefix"
+            "PATH"
+            ":"
+            "${lib.makeBinPath (
+              with pkgs;
+              [
+                rofi
+                wl-clipboard
+                wtype
+              ]
+            )}"
           ];
+
         } (builtins.readFile ./sources/unicode_picker.py))
       ];
     };
