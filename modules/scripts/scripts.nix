@@ -20,7 +20,7 @@
             "${lib.makeBinPath (
               with pkgs;
               [
-                rofi
+                fuzzel
                 wl-clipboard
                 wtype
               ]
