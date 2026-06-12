@@ -16,7 +16,7 @@ def build_items():
 
 def rofi_select(items):
     p = subprocess.Popen(
-        ["fuzzel", "--dmenu", "--font=monospace"],
+        ["fuzzel", "--dmenu", "--font=JuliaMono"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
