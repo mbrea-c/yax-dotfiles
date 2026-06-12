@@ -20,7 +20,7 @@
               src = pkgs.fetchFromGitHub {
                 owner = "mbrea-c";
                 repo = "neominimap.nvim";
-                rev = "48ebcaabfcb593c45f4b33f607ee218a6b42a117";
+                rev = "01852a1e235b556cf72b14ec4647249f45f77d2b";
                 hash = "sha256-cf+O93OahtCvlglKC50zY+odb0UzJQo8besLyNhrErU=";
               };
             };
