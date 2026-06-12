@@ -9,7 +9,7 @@ def build_items():
         char = chr(i)
         name = unicodedata.name(char, None)
         if name is not None:
-            items.append(f"{char} {name}")
+            items.append(f"{char:<3} {name}")
 
     return items
 
