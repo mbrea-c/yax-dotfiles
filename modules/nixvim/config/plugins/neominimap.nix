@@ -5,7 +5,7 @@
       imports = [
         (lib.nixvim.plugins.mkNeovimPlugin {
           name = "neominimap";
-          url = "https://github.com/Isrothy/neominimap.nvim";
+          url = "https://github.com/mbrea-c/neominimap.nvim";
           maintainers = [ "mbrea-c" ];
           # neominimap reads vim.g.neominimap at load time rather than
           # exposing a setup() function, so route settings to globals.
@@ -18,9 +18,9 @@
             default = pkgs.vimUtils.buildVimPlugin {
               name = "neominimap.nvim";
               src = pkgs.fetchFromGitHub {
-                owner = "Isrothy";
+                owner = "mbrea-c";
                 repo = "neominimap.nvim";
-                rev = "v3.16.0";
+                rev = "48ebcaabfcb593c45f4b33f607ee218a6b42a117";
                 hash = "sha256-EcV/mdleyopQsJ/t/Whl6Yf/2ORb9rnhHuc2Ue1E1Bw=";
               };
             };
