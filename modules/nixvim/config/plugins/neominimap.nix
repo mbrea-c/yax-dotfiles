@@ -21,7 +21,7 @@
                 owner = "mbrea-c";
                 repo = "neominimap.nvim";
                 rev = "48ebcaabfcb593c45f4b33f607ee218a6b42a117";
-                hash = "sha256-EcV/mdleyopQsJ/t/Whl6Yf/2ORb9rnhHuc2Ue1E1Bw=";
+                hash = "sha256-EcV/mdleyopQsJ/t/Whl6Yf/00000=";
               };
             };
           };
