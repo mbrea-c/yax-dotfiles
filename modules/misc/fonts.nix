@@ -15,6 +15,8 @@
         nerd-fonts.noto
         nerd-fonts.fira-code
         rubik
+
+        font-manager
       ];
 
       # Fontconfig font fallbacks
