@@ -40,6 +40,25 @@ function M.register_tool(name, def)
   tools[name] = def
 end
 
+-- Built-in tools, keyed by name -> module path. Each module returns a def.
+-- Registered by setup() only when enabled, so a disabled tool is never loaded.
+local BUILTINS = {
+  hello_world = "nvim-mcp.tools.hello",
+  exec_lua = "nvim-mcp.tools.exec_lua",
+}
+
+--- Driven by the nixvim module: `require('nvim-mcp').setup(settings)`.
+--- @param opts? { tools?: table<string, boolean> } enable/disable built-in tools
+function M.setup(opts)
+  opts = opts or {}
+  local want = opts.tools or {}
+  for name, modname in pairs(BUILTINS) do
+    if want[name] then
+      M.register_tool(name, require(modname))
+    end
+  end
+end
+
 -- JSON-RPC helpers -----------------------------------------------------------
 
 local function rpc_result(id, result)
