@@ -10,6 +10,9 @@
       nvim-mcp-plugin = pkgs.vimUtils.buildVimPlugin {
         name = "nvim-mcp";
         src = ./src;
+        # shim.lua is a standalone `nvim -l` script (connects to $NVIM at load),
+        # not a require()-able module, so exclude it from the require-check.
+        nvimSkipModule = [ "shim" ];
       };
       # The stdio shim ships inside the plugin derivation. Clients run it as
       # `nvim -l <shimPath>`; it bridges them to the nvim it was spawned from.
