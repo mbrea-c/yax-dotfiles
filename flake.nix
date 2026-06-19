@@ -29,18 +29,6 @@
       # https://nix-community.github.io/nixvim/user-guide/faq.html#how-do-i-solve-name-cannot-be-found-in-pkgs
       # inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # mcphub.nvim plugin + its mcp-hub daemon. Both ship flakes; neither is in
-    # nixpkgs. The plugin is pure Lua so following nixpkgs is safe; the daemon
-    # is a node package and follows to dedupe the closure.
-    mcphub-nvim = {
-      url = "github:ravitemer/mcphub.nvim";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    mcp-hub = {
-      url = "github:ravitemer/mcp-hub";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
