@@ -19,9 +19,9 @@
         function _G.toggle_ai_term(name, spec)
           if not __ai_terms[name] then
             local Terminal = require("toggleterm.terminal").Terminal
+            -- Inherit toggleterm's configured direction (a split); callers can
+            -- still override per-term via spec.
             __ai_terms[name] = Terminal:new(vim.tbl_extend("force", {
-              direction = "float",
-              float_opts = { border = "curved" },
               hidden = true,
               close_on_exit = false,
             }, spec))
@@ -66,15 +66,17 @@
           ''
             function()
               local port = vim.env.MCPHUB_PORT
-              -- Inline, session-only MCP config; --strict ignores any other
-              -- configured servers so the session sees only this nvim's hub.
+              -- Inline, session-only MCP config. No --strict-mcp-config: this
+              -- merges the nvim hub *on top of* the global config rather than
+              -- replacing it. mcp-hub serves its endpoint over SSE (GET /mcp +
+              -- POST /messages), not streamable-http, so type must be "sse".
               local mcp = vim.fn.json_encode({
                 mcpServers = {
-                  nvim = { type = "http", url = "http://localhost:" .. port .. "/mcp" },
+                  nvim = { type = "sse", url = "http://localhost:" .. port .. "/mcp" },
                 },
               })
               _G.toggle_ai_term("claude", {
-                cmd = "claude --strict-mcp-config --mcp-config " .. vim.fn.shellescape(mcp),
+                cmd = "claude --mcp-config " .. vim.fn.shellescape(mcp),
               })
             end
           '';
