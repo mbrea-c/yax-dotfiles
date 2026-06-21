@@ -47,6 +47,15 @@
 
             systemd.enable = true;
 
+            # configType = "lua";
+
+            # extraLuaFiles = {
+            #   keybinds = {
+            #     content = ./lua/keybinds.lua;
+            #     autoLoad = true;
+            #   };
+            # };
+
             settings = {
               "$mod" = "SUPER";
 

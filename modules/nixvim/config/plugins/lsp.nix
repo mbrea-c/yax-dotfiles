@@ -30,7 +30,22 @@
           # sqls.enable = true;
           cssls.enable = true;
           tinymist.enable = true;
-          lua_ls.enable = true;
+          lua_ls = {
+            enable = true;
+            settings = {
+              Lua = {
+                workspace = {
+                  library.__raw = ''
+                    {
+                      "${pkgs.hyprland}/share/hypr/stubs",
+                      table.unpack(vim.api.nvim_get_runtime_file("", true))
+                    }
+                  '';
+                  checkThirdParty = false;
+                };
+              };
+            };
+          };
           kotlin_language_server = {
             enable = true;
             config = {
