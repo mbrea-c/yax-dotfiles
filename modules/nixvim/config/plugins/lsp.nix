@@ -38,7 +38,7 @@
                   library.__raw = ''
                     {
                       "${pkgs.hyprland}/share/hypr/stubs",
-                      table.unpack(vim.api.nvim_get_runtime_file("", true))
+                      unpack(vim.api.nvim_get_runtime_file("", true))
                     }
                   '';
                   checkThirdParty = false;
