@@ -24,6 +24,8 @@ hl.config({
   },
 })
 
+-- Define the curve name first
+hl.curve("default", { type = "bezier", points = { { 0.12, 0.92 }, { 0.08, 1.0 } } })
 hl.animation({ leaf = "windows", enabled = true, speed = 1, curve = "default" })
 
 ---@type MonitorProfile[]
