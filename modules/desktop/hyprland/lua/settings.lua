@@ -46,6 +46,19 @@ local monitor_profiles = {
       hl.workspace_rule({ workspace = "8", monitor = "desc:Dell Inc. DELL S2721DGF GV1KT83" })
       hl.workspace_rule({ workspace = "9", monitor = "desc:Dell Inc. DELL S2721DGF GV1KT83" })
       hl.workspace_rule({ workspace = "10", monitor = "desc:Dell Inc. DELL S2721DGF GV1KT83" })
+
+      hl.monitor({
+        output = "desc:BOE 0x0BC9",
+        mode = "2560x1600@165.00Hz",
+        position = "0x440",
+        scale = 1.60,
+      })
+      hl.monitor({
+        output = "desc:Dell Inc. DELL S2721DGF GV1KT83",
+        mode = "2560x1440@143.91Hz",
+        position = "1600x0",
+        scale = 1,
+      })
     end,
   },
   {
@@ -63,6 +76,13 @@ local monitor_profiles = {
       hl.workspace_rule({ workspace = "8", monitor = "desc:BOE 0x0BC9" })
       hl.workspace_rule({ workspace = "9", monitor = "desc:BOE 0x0BC9" })
       hl.workspace_rule({ workspace = "10", monitor = "desc:BOE 0x0BC9" })
+
+      hl.monitor({
+        output = "desc:BOE 0x0BC9",
+        mode = "2560x1600@165.00Hz",
+        position = "0x0",
+        scale = 1.33,
+      })
     end,
   }
 }
