@@ -36,12 +36,18 @@
               settings = {
                 Lua = {
                   workspace = {
-                    library.__raw = ''
-                      {
-                        "${pkgs.hyprland}/share/hypr/stubs",
-                        unpack(vim.api.nvim_get_runtime_file("", true))
-                      }
-                    '';
+                    # hyprland doesn't build on darwin; only add its stubs on Linux
+                    library.__raw =
+                      let
+                        hyprStubs =
+                          if pkgs.stdenv.hostPlatform.isLinux then ''"${pkgs.hyprland}/share/hypr/stubs",'' else "";
+                      in
+                      ''
+                        {
+                          ${hyprStubs}
+                          unpack(vim.api.nvim_get_runtime_file("", true))
+                        }
+                      '';
                     checkThirdParty = false;
                   };
                 };
