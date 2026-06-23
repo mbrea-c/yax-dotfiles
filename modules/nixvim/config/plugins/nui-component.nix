@@ -21,7 +21,7 @@
                 owner = "grapp-dev";
                 repo = "nui-components.nvim";
                 rev = "1654dd709f13874089eefc80d82e0eb667f7fdfb";
-                hash = "sha256-j48NHIkLWxzrmahkR0FUBzvUXs2VeodnYa6z000sySA=";
+                hash = "sha256-dq/HZ2EEbGu4uHEJQ4tJPSgIn72wga6Bf3ku3XvjKkY=";
               };
             };
           };
