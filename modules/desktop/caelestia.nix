@@ -40,6 +40,12 @@
             useFahrenheitPerformance = false;
             smartScheme = true;
           };
+          background = {
+            visualiser = {
+              enabled = true;
+              blur = true;
+            };
+          };
         };
         cli = {
           enable = true; # Also add caelestia-cli to path
