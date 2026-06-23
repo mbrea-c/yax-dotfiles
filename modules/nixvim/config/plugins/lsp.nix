@@ -7,6 +7,7 @@
         "jdtls"
         "ts_ls"
         "nil_ls"
+        "lua_ls"
       ];
       lsp = {
 
@@ -109,6 +110,7 @@
                 enable = true;
                 package = pkgs.nixfmt;
               };
+              stylua.enable = true;
               black.enable = true;
               ktlint = {
                 enable = true;
