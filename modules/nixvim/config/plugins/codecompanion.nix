@@ -1,6 +1,7 @@
 {
   kiln.nixvim.provides.plugin-codecompanion = {
     nixvim =
+      { config, ... }:
       let
         quen3b-adapter = {
           name = "ollama";
@@ -12,6 +13,17 @@
           codecompanion = {
             enable = true;
             settings = {
+              # MCP servers codecompanion connects to directly (native MCP, no
+              # mcphub). For ACP adapters these are forwarded to the spawned
+              # agent over the session/new handshake when the adapter opts into
+              # `mcpServers = "inherit_from_config"`. Workmac adds builder/ambr
+              # and flips the kiro adapter to inherit; here we own only neovim.
+              mcp.servers.neovim.cmd = [
+                "nvim"
+                "-l"
+                config.custom.nvim-mcp.shimPath
+              ];
+
               interactions = {
                 chat = {
                   adapter = quen3b-adapter;
