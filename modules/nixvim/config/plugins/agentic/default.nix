@@ -70,6 +70,9 @@
       config = {
         plugins.agentic = {
           enable = true;
+          settings = {
+            provider = lib.mkDefault "opencode-acp";
+          };
         };
 
         # The reactive (nui-components) UI is a separate experimental entry point;
