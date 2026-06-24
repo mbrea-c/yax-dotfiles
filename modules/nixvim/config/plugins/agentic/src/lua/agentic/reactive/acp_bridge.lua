@@ -1,0 +1,120 @@
+-- Bridges the kept ACP layer to the reactive store.
+-- Builds the agentic.acp.ClientHandlers table that ACPClient:create_session
+-- expects, routing every protocol callback into SessionStore mutations.
+-- This is the reactive replacement for SessionManager:_build_handlers.
+
+local Logger = require("agentic.utils.logger")
+
+--- @class agentic.reactive.AcpBridge
+local AcpBridge = {}
+
+--- Map an ACP session/update message onto store mutations.
+--- Tool calls and permissions arrive via dedicated handlers, so this only
+--- handles message/thought chunks, plans, and activity status.
+---
+--- During restore (load_session) the provider REPLAYS the whole history through
+--- these same updates. `restoring` suppresses the activity-status mutations so
+--- the spinner doesn't flap "generating/thinking" for a finished conversation;
+--- the transcript text is still appended so history renders.
+--- @param store agentic.reactive.SessionStore
+--- @param update agentic.acp.SessionUpdateMessage
+--- @param restoring boolean
+local function apply_session_update(store, update, restoring)
+    local kind = update.sessionUpdate
+
+    if kind == "agent_message_chunk" then
+        if not restoring then
+            store:set_status("generating")
+        end
+        if update.content and update.content.text then
+            store:append_streaming_text("agent", update.content.text)
+        end
+    elseif kind == "agent_thought_chunk" then
+        if not restoring then
+            store:set_status("thinking")
+        end
+        if update.content and update.content.text then
+            store:append_streaming_text("thought", update.content.text)
+        end
+    elseif kind == "user_message_chunk" then
+        local content = update.content
+        if content and content.type == "text" and content.text ~= "" then
+            store:append_entry({ kind = "user", text = content.text })
+        end
+    elseif kind == "plan" then
+        store:set_plan(update.entries)
+    elseif kind == "available_commands_update" then
+        store:set_commands(update.availableCommands)
+    else
+        -- mode/model/command/usage/info updates are config-plane, not transcript.
+        -- The reactive view does not render them yet; log for visibility.
+        Logger.debug("acp_bridge: unhandled session update '" .. tostring(kind) .. "'")
+    end
+end
+
+--- Build the ACP client handlers backed by a reactive store.
+--- @param store agentic.reactive.SessionStore
+--- @param opts? { is_restoring?: fun(): boolean } predicate read per-update; when
+---  it returns true (load_session replay in flight) status mutations are skipped
+--- @return agentic.acp.ClientHandlers handlers
+function AcpBridge.build_handlers(store, opts)
+    opts = opts or {}
+    local is_restoring = opts.is_restoring or function()
+        return false
+    end
+
+    --- @type agentic.acp.ClientHandlers
+    local handlers = {
+        on_session_update = function(update)
+            apply_session_update(store, update, is_restoring())
+        end,
+
+        on_tool_call = function(tool_call)
+            store:upsert_tool_call(tool_call)
+        end,
+
+        on_tool_call_update = function(tool_call_update)
+            store:upsert_tool_call(tool_call_update)
+
+            local status = tool_call_update.status
+            if status == "completed" or status == "failed" then
+                -- A terminal tool status clears any matching permission prompt.
+                -- get_permission() reads through the store's accessor so the
+                -- bridge never touches signal internals directly.
+                local pending = store:get_permission()
+                if
+                    pending
+                    and pending.request.toolCall.toolCallId
+                        == tool_call_update.tool_call_id
+                then
+                    store:set_permission(nil)
+                end
+            end
+        end,
+
+        on_request_permission = function(request, callback)
+            store:set_status("idle")
+            store:set_permission({
+                request = request,
+                respond = function(option_id)
+                    callback(option_id)
+                    store:set_permission(nil)
+                    store:set_status("generating")
+                end,
+            })
+        end,
+
+        on_error = function(err)
+            Logger.debug("acp_bridge: agent error ", err)
+            store:set_status("idle")
+            store:append_entry({
+                kind = "agent",
+                text = "🐞 Agent Error: " .. vim.inspect(err),
+            })
+        end,
+    }
+
+    return handlers
+end
+
+return AcpBridge

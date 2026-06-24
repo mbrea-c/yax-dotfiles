@@ -1,0 +1,1280 @@
+-- Reactive view: binds a SessionStore's signals to a nui-components tree.
+-- This is the experiment's payload — the entire chat UI is declarative state →
+-- render, with zero imperative buffer writes. ACP traffic mutates the store
+-- (via acp_bridge); the store's signals drive every line on screen.
+
+local n = require("nui-components")
+local BufHelpers = require("agentic.utils.buf_helpers")
+
+--- Glyphs for tool-call status. Kept here (not Theme) so the reactive view is
+--- self-contained while the experiment lives alongside the legacy UI.
+--- `awaiting_permission` is not an ACP status — it's derived in the view when a
+--- pending permission request targets the tool call (see effective_status).
+--- Note: ACP has no "cancelled" status; the protocol enum is only pending /
+--- in_progress / completed / failed.
+local STATUS_ICON = {
+    pending = "○",
+    in_progress = "◐",
+    completed = "●",
+    failed = "✗",
+    awaiting_permission = "",
+}
+
+-- One glyph per ACP ToolKind so a tool-call header is self-describing even when
+-- the agent sends no title. Unknown kinds fall back to the "other" glyph.
+local KIND_ICON = {
+    read = " ",
+    edit = " ",
+    delete = " ",
+    move = " ",
+    search = " ",
+    execute = " ",
+    think = " ",
+    fetch = " ",
+    other = " ",
+}
+
+-- Collapsed/expanded affordance drawn at the head of every tool-call row.
+local CHEVRON = { collapsed = "", expanded = "" }
+
+local ENTRY_PREFIX = {
+    user = "❯ ",
+    agent = "⏺ ",
+    thought = "  ", -- thoughts render dimmed/indented, no marker
+}
+
+-- Highlight group per non-thought entry kind. Thoughts render via
+-- append_thought_block (a set-apart [thinking] block), not this table.
+local ENTRY_HL = {
+    user = "Normal",
+    agent = "Normal",
+}
+
+-- Italic highlight for the [thinking] tag. @comment can't be made italic by
+-- link alone, so derive a dedicated group from its colour + italic. Re-applied
+-- on ColorScheme so it tracks the active theme.
+local THINKING_TAG_HL = "AgenticThinkingTag"
+
+-- Default foreground per tool-call status. These seed the standalone
+-- AgenticToolHeader*/AgenticToolKindTag* highlight groups below; they are NOT
+-- linked to or derived from Diagnostic* (a theme's DiagnosticInfo is often
+-- ~Normal fg, which read as white). Users are expected to set these groups
+-- explicitly — the defaults are just sensible initial colours.
+local STATUS_DEFAULT_FG = {
+    pending = "#7aa2f7", -- blue
+    in_progress = "#e0af68", -- amber
+    completed = "#9ece6a", -- green
+    failed = "#f7768e", -- red
+    awaiting_permission = "#bb9af7", -- purple
+}
+
+--- status -> header highlight group name (plain, status colour).
+--- @type table<string, string>
+local HEADER_HL = {}
+--- status -> kind-tag highlight group name (bold, same status colour).
+--- @type table<string, string>
+local KIND_TAG_HL = {}
+
+local function status_suffix(status)
+    return status:gsub("_(%l)", function(c)
+        return c:upper()
+    end):gsub("^%l", string.upper)
+end
+
+for status in pairs(STATUS_DEFAULT_FG) do
+    local suffix = status_suffix(status)
+    HEADER_HL[status] = "AgenticToolHeader" .. suffix
+    KIND_TAG_HL[status] = "AgenticToolKindTag" .. suffix
+end
+
+-- Define the user-facing highlight groups ONCE with { default = true }, so an
+-- explicit user `:highlight`/`nvim_set_hl` always wins and is never clobbered.
+-- No ColorScheme autocmd for these: they are standalone groups owned by the
+-- user, not values tracked from the active theme. (The thinking tag below DOES
+-- track @comment, since it's dim styling rather than a user-facing state colour.)
+for status, fg in pairs(STATUS_DEFAULT_FG) do
+    vim.api.nvim_set_hl(0, HEADER_HL[status], { fg = fg, default = true })
+    vim.api.nvim_set_hl(
+        0,
+        KIND_TAG_HL[status],
+        { fg = fg, bold = true, default = true }
+    )
+end
+
+-- Thinking tag: link to @comment as a default so it tracks the theme's comment
+-- colour out of the box, while a user override still wins. default = true means
+-- no ColorScheme autocmd is needed — the link itself follows the theme.
+vim.api.nvim_set_hl(0, THINKING_TAG_HL, { link = "@comment", default = true })
+
+-- User-message highlight: blue italic so the user's own prompts stand out from
+-- the agent's replies. Standalone user-owned group (default = true) so it can
+-- be re-themed; the hardcoded blue is a sensible default, not theme-tracked.
+local USER_MSG_HL = "AgenticUserMessage"
+vim.api.nvim_set_hl(0, USER_MSG_HL, { fg = "#7aa2f7", italic = true, default = true })
+
+local Line = require("nui.line")
+
+--- paragraph prepare_lines hook: pad a component's lines with blanks so the
+--- buffer never shrinks between renders. nui's paragraph renders by index and
+--- never truncates the buffer, so shrinking content (collapsing a tool call,
+--- hiding thoughts) otherwise leaves stale trailing lines — duplicate headers.
+---
+--- Padding only to the window height is NOT enough: a transcript taller than
+--- the window can shrink from N lines to M where height < M < N, leaving rows
+--- M+1..N stale on screen when scrolled. So pad to a per-component high-water
+--- mark of the largest line count ever produced, clamped to at least the window
+--- height. The mark lives on the component (reused across renders).
+--- @param lines table[] NuiLine objects produced by get_lines
+--- @param component table The paragraph component
+--- @return table[] padded
+local function pad_to_height(lines, component)
+    local height = component:get_size().height
+    local high_water = math.max(component._agentic_high_water or 0, #lines, height)
+    component._agentic_high_water = high_water
+    while #lines < high_water do
+        table.insert(lines, Line())
+    end
+    return lines
+end
+
+--- A nui-components SignalValue (the object returned by signal.<key> and its
+--- operators). Methods used here: map, combine_latest, debounce, start_with,
+--- get_value. Typed loosely as it is an external (nui-components) type.
+--- @alias agentic.reactive.SignalValue table
+
+--- @class agentic.reactive.View
+--- @field _store agentic.reactive.SessionStore
+--- @field _renderer table nui-components renderer
+--- @field _on_submit fun(text: string): nil Called when the user submits the prompt
+--- @field _on_steer fun(text: string): nil Called to interrupt the turn and send text
+--- @field _on_cancel fun(): nil Called to cancel the in-flight turn
+--- @field _on_restore fun(): nil Called to show the session-restore picker
+--- @field _on_permission fun(index: integer): nil Respond to the pending permission by 1-based option index
+--- @field _on_pick_model fun(): nil Show the model picker
+--- @field _on_pick_mode fun(): nil Show the mode picker
+--- @field _width number Docked panel width in columns
+--- @field _sidebar_min_width number Min sidebar width (columns)
+--- @field _sidebar_max_width number Max sidebar width (columns)
+--- @field _split_win? integer Window id of the real vsplit the float docks into
+--- @field _origin_win? integer Window focused before the panel opened
+--- @field _augroup? integer Autocmd group for resize/close sync
+--- @field _id integer Unique view id (for a per-view augroup name)
+--- @field _closing? boolean Guards re-entrant teardown
+--- @field _ui table View-owned UI-state signal (show_thoughts). A nui signal
+---  object: reads via .key (SignalValue), writes by assigning the raw value —
+---  an asymmetry not expressible in LuaCATS, hence `table`.
+local View = {}
+View.__index = View
+
+--- `completefunc` for the prompt buffer (slash commands). Neovim's completefunc
+--- must be a `v:lua` string, so it can't close over a store — it reads the
+--- per-buffer command list stashed in `vim.b[bufnr].agentic_slash_commands` by
+--- _setup_prompt_completion. Exposed on the module for the v:lua reference.
+--- @param findstart integer 1 = find completion start, 0 = return matches
+--- @return integer|table start column (findstart=1) or completion items (=0)
+function View.slash_complete(findstart, _base)
+    if findstart == 1 then
+        -- completion starts right after the leading "/"
+        return 1
+    end
+    return vim.b[vim.api.nvim_get_current_buf()].agentic_slash_commands or {}
+end
+
+-- Monotonic id generator for per-view unique augroup names. A counter is not
+-- per-tab state — it just hands out distinct ids so each View's autocmds live in
+-- their OWN augroup. (A single fixed augroup name would make each new view's
+-- `clear = true` wipe the previous view's autocmds — fatal with multiple views.)
+local next_view_id = 0
+local function alloc_view_id()
+    next_view_id = next_view_id + 1
+    return next_view_id
+end
+
+--- Sidebar (Session/Tasks/Permissions) width clamp. nui-components has no
+--- min/max sizing — only proportional `flex` and fixed `size` — so the sidebar
+--- width is computed as a fraction of the panel width clamped to [min, max] and
+--- applied as a fixed `size`, with the main column taking the rest via `flex`.
+local SIDEBAR_DEFAULT_RATIO = 0.3
+local SIDEBAR_DEFAULT_MIN = 22
+local SIDEBAR_DEFAULT_MAX = 40
+
+-- Hard floor on the rendered panel width. Below this, components get too narrow
+-- to hold their border labels and nui's truncate_nui_line crashes (indexes a
+-- nil `last_part`). Sized to fit the sidebar min (22) + a usable main column +
+-- borders, so both columns always render their borders.
+local PANEL_MIN_WIDTH = 50
+
+--- @param store agentic.reactive.SessionStore
+--- @param opts { width?: number, sidebar_min_width?: number, sidebar_max_width?: number, on_submit?: fun(text: string): nil, on_steer?: fun(text: string): nil, on_cancel?: fun(): nil, on_restore?: fun(): nil, on_permission?: fun(index: integer): nil, on_pick_model?: fun(): nil, on_pick_mode?: fun(): nil }|nil
+--- @return agentic.reactive.View view
+function View:new(store, opts)
+    opts = opts or {}
+
+    -- Wider default than a single column: now hosts a main column + sidebar.
+    -- Floored at PANEL_MIN_WIDTH so components always fit their border labels
+    -- (below that nui's label truncation crashes — see _sync_size).
+    local width = math.max(PANEL_MIN_WIDTH, opts.width or 100)
+
+    local instance = {
+        _store = store,
+        _on_submit = opts.on_submit or function(_text) end,
+        _on_steer = opts.on_steer or function(_text) end,
+        _on_cancel = opts.on_cancel or function() end,
+        _on_restore = opts.on_restore or function() end,
+        _on_permission = opts.on_permission or function(_index) end,
+        _on_pick_model = opts.on_pick_model or function() end,
+        _on_pick_mode = opts.on_pick_mode or function() end,
+        _width = width,
+        _sidebar_min_width = opts.sidebar_min_width or SIDEBAR_DEFAULT_MIN,
+        _sidebar_max_width = opts.sidebar_max_width or SIDEBAR_DEFAULT_MAX,
+        _split_win = nil,
+        _origin_win = nil,
+        _augroup = nil,
+        -- Unique per view so each view's autocmds live in their own augroup
+        -- (a shared name would let a new view's clear=true wipe earlier views').
+        _id = alloc_view_id(),
+        -- 1-based transcript buffer row -> tool_call_id, rebuilt on every
+        -- transcript render. Lets the per-call toggle key hit-test the tool
+        -- call under the cursor without re-deriving the layout.
+        _transcript_line_map = {},
+        -- UI-only state, separate from the session store (which mirrors ACP).
+        -- show_thoughts gates whether thought entries appear in the transcript.
+        _ui = n.create_signal({ show_thoughts = true }),
+        -- nui-components is float-only (every component is a NuiPopup), so a
+        -- real split isn't possible. Instead we open a vsplit window and render
+        -- this float `relative = "win"` over it: the editor reflows like a true
+        -- split while the reactive machinery stays intact. Size is synced to the
+        -- split window in render()/the resize autocmd.
+        --
+        -- nui anchors the float by its CENTER within the relative window
+        -- (a wider float extends further left), so the clean fit is simply
+        -- width = split - 1: the float stays fully inside the split without
+        -- crossing the window separator. _sync_size tracks the live width.
+        _renderer = n.create_renderer({
+            relative = "win",
+            position = { row = 0, col = 0 },
+            width = width - 1,
+            height = vim.o.lines,
+        }),
+    }
+
+    return setmetatable(instance, self)
+end
+
+--- How long (ms) to coalesce transcript updates. Streaming emits one chunk per
+--- token; without debounce nui rewrites the whole transcript buffer per token,
+--- which reads as flicker. 40ms batches a token burst into a single repaint
+--- while staying imperceptible. (The renderer also debounces layout at 60ms,
+--- but that does not cover per-component buffer content writes.)
+local TRANSCRIPT_DEBOUNCE_MS = 40
+
+--- A single placeholder NuiLine for the empty transcript.
+--- @return table[] lines
+local function empty_transcript_lines()
+    local l = Line()
+    l:append("  (no messages yet)", "@comment")
+    return { l }
+end
+
+--- Build a highlighted NuiLine for one text line of an entry.
+--- @param text string
+--- @param hl string
+--- @return table line
+local function hl_line(text, hl)
+    local l = Line()
+    l:append(text, hl)
+    return l
+end
+
+--- Render a thought entry as a set-apart block: blank line, an italic
+--- [thinking] tag, the body in @comment, then a blank line. Appends to `out`.
+--- @param out table[] accumulator of NuiLines
+--- @param entry agentic.reactive.ChatEntry
+local function append_thought_block(out, entry)
+    out[#out + 1] = Line() -- blank separator above
+
+    local tag = Line()
+    tag:append("[thinking]", THINKING_TAG_HL)
+    out[#out + 1] = tag
+
+    for _, text in ipairs(vim.split(entry.text, "\n")) do
+        out[#out + 1] = hl_line("  " .. text, "@comment")
+    end
+
+    out[#out + 1] = Line() -- blank separator below
+end
+
+--- Render a user message as a set-apart block: a blank line, the message in
+--- USER_MSG_HL (blue italic), then a blank line — so the user's own prompts
+--- stand out from the agent's replies.
+--- @param out table[] accumulator of NuiLines
+--- @param entry agentic.reactive.ChatEntry
+local function append_user_block(out, entry)
+    out[#out + 1] = Line() -- blank separator above
+
+    for i, text in ipairs(vim.split(entry.text, "\n")) do
+        out[#out + 1] = hl_line((i == 1 and "❯ " or "  ") .. text, USER_MSG_HL)
+    end
+
+    out[#out + 1] = Line() -- blank separator below
+end
+
+--- Human-readable title for a tool call, with a fallback chain so the header is
+--- never empty: the agent-supplied title wins; else the file path; else a
+--- last-resort id label. The kind is NOT included here — it renders as a
+--- separate emphasized [kind] tag prefix (see append_tool_call). Verified
+--- against providers that omit `title` (e.g. OpenCode edits arrive with only
+--- kind + rawInput).
+--- @param tc agentic.ui.MessageWriter.ToolCallBlock
+--- @return string title
+local function tool_title(tc)
+    if tc.argument and tc.argument ~= "" then
+        return tc.argument
+    end
+    if tc.file_path and tc.file_path ~= "" then
+        return vim.fn.fnamemodify(tc.file_path, ":~:.")
+    end
+    return "tool call " .. tc.tool_call_id
+end
+
+-- Test hook: the pure title fallback chain, exposed so its never-bare-"tool"
+-- guarantee can be unit-tested without mounting the view. See view.test.lua.
+View._tool_title = tool_title
+
+--- Max lines rendered for a single raw input/output block when expanded. MCP
+--- results can be huge (e.g. a code search dump); cap them so one tool call
+--- can't flood the transcript. The full value is always in the store.
+--- KNOWN LIMITATION: only line COUNT is capped, not line WIDTH. A value that is
+--- one enormous line (e.g. an escaped-JSON blob from an MCP tool) still renders
+--- as a single very long line. Per-line width truncation is a future polish.
+local RAW_BLOCK_MAX_LINES = 40
+
+--- Append a labeled, indented, truncated dump of an arbitrary tool input/output
+--- table. Pretty-printed with vim.inspect, split to lines, capped. No-op when
+--- the value is absent. Appends to `out`.
+--- @param out table[] accumulator of NuiLines
+--- @param label string e.g. "input" / "output"
+--- @param value table|nil raw tool input/output
+local function append_raw_block(out, label, value)
+    if value == nil then
+        return
+    end
+
+    out[#out + 1] = hl_line("    " .. label .. ":", "@comment")
+
+    local lines = vim.split(vim.inspect(value), "\n")
+    local shown = math.min(#lines, RAW_BLOCK_MAX_LINES)
+    for i = 1, shown do
+        out[#out + 1] = hl_line("    │ " .. lines[i], "Normal")
+    end
+    if #lines > shown then
+        out[#out + 1] = hl_line(
+            string.format("    │ … %d more lines", #lines - shown),
+            "@comment"
+        )
+    end
+end
+
+--- Append one tool call's lines to `out`: always a rich header (chevron, status
+--- glyph, kind glyph, title); plus metadata/input/output/body/diff rows only
+--- when expanded. Collapsing emits fewer lines — the transcript paragraph's
+--- `pad_to_height` hook overwrites the taller previous render so no stale
+--- trailing rows remain.
+--- @param out table[] accumulator of NuiLines
+--- @param tc agentic.ui.MessageWriter.ToolCallBlock
+--- @param is_expanded boolean
+--- @param line_map table<integer, string> 1-based row -> tool_call_id (mutated)
+--- @param effective_status string Status incl. derived "awaiting_permission"
+local function append_tool_call(out, tc, is_expanded, line_map, effective_status)
+    local status_icon = STATUS_ICON[effective_status] or "○"
+    local kind_icon = KIND_ICON[tc.kind or "other"] or KIND_ICON.other
+    local chevron = is_expanded and CHEVRON.expanded or CHEVRON.collapsed
+    -- Header + [kind] tag share the status colour; the tag is bold so the tool
+    -- type stays emphasized while the whole header signals state at a glance.
+    local header_hl = HEADER_HL[effective_status] or "Function"
+    local tag_hl = KIND_TAG_HL[effective_status] or "Function"
+
+    local header = Line()
+    header:append(chevron .. " ", "@comment")
+    header:append(status_icon .. " ", header_hl)
+    header:append(kind_icon, header_hl)
+    header:append("[" .. (tc.kind or "tool") .. "] ", tag_hl)
+    header:append(tool_title(tc), header_hl)
+    out[#out + 1] = header
+    -- Record the header's row so the toggle key can map cursor -> tool call.
+    line_map[#out] = tc.tool_call_id
+
+    if not is_expanded then
+        return
+    end
+
+    if tc.kind then
+        out[#out + 1] = hl_line("    kind: " .. tc.kind, "@comment")
+    end
+    if tc.file_path then
+        out[#out + 1] = hl_line("    file: " .. tc.file_path, "@comment")
+    end
+    out[#out + 1] = hl_line("    status: " .. (tc.status or "pending"), "@comment")
+
+    -- Raw input/output: the only detail MCP/other tools provide (they send no
+    -- `content`/`body`). Rendered for every kind that carries them.
+    append_raw_block(out, "input", tc.input)
+    append_raw_block(out, "output", tc.output)
+
+    for _, body_line in ipairs(tc.body or {}) do
+        out[#out + 1] = hl_line("    │ " .. body_line, "Normal")
+    end
+
+    if tc.diff then
+        for _, old_line in ipairs(tc.diff.old or {}) do
+            out[#out + 1] = hl_line("    - " .. old_line, "DiffDelete")
+        end
+        for _, new_line in ipairs(tc.diff.new or {}) do
+            out[#out + 1] = hl_line("    + " .. new_line, "DiffAdd")
+        end
+    end
+end
+
+--- Render the transcript as a list of highlighted NuiLine objects (not a plain
+--- string) so each entry kind carries its own highlight — notably thoughts in
+--- @comment so reasoning reads as dimmed/secondary vs the agent's answer.
+--- Derived from entries/tool_calls/order signals, gated by show_thoughts.
+--- @param store agentic.reactive.SessionStore
+--- @param ui table View-owned UI signal object (show_thoughts)
+--- @param line_map table<integer, string> tool-call row index (mutated in place each render)
+--- @return agentic.reactive.SignalValue lines SignalValue producing NuiLine[]
+local function transcript_lines(store, ui, line_map)
+    -- combine_latest re-emits whenever ANY source signal changes, so the
+    -- transcript re-renders on new chunks, new tool calls, status, or when the
+    -- show_thoughts toggle flips.
+    -- The combinator is the LAST arg (nui-components contract), not a chained map.
+    --
+    -- debounce() goes AFTER combine_latest, not before: combine_latest emits its
+    -- initial value synchronously at mount (so the paragraph gets valid lines
+    -- immediately), and only later rapid updates are coalesced. Debouncing the
+    -- input `entries` instead delays the first emission past mount, leaving the
+    -- paragraph with nil lines → `ipairs(nil)` crash in nui's redraw.
+    return store.signal.entries
+        :combine_latest(
+            store.signal.tool_calls,
+            store.signal.permission,
+            store.signal.expanded,
+            store.signal.queued,
+            ui.show_thoughts,
+            function(entries, tool_calls, permission, expanded, queued, show_thoughts)
+                local out = {}
+
+                -- A pending permission request targets one tool call; that call
+                -- renders as "awaiting_permission" regardless of its raw status.
+                local awaiting_id = permission
+                    and permission.request
+                    and permission.request.toolCall
+                    and permission.request.toolCall.toolCallId
+
+                -- Rebuilt every render: clear stale rows before repopulating so
+                -- the toggle never maps a cursor to a tool call that has moved.
+                for row in pairs(line_map) do
+                    line_map[row] = nil
+                end
+
+                -- Render the transcript in timeline order. Tool calls appear as
+                -- `tool_call` markers at the point they occurred; their data is
+                -- looked up in the keyed `tool_calls` table so live updates show.
+                for _, entry in ipairs(entries) do
+                    if entry.kind == "tool_call" then
+                        local tc = tool_calls[entry.tool_call_id]
+                        if tc then
+                            local effective_status = (
+                                awaiting_id == entry.tool_call_id
+                            )
+                                    and "awaiting_permission"
+                                or (tc.status or "pending")
+                            append_tool_call(
+                                out,
+                                tc,
+                                expanded[entry.tool_call_id] == true,
+                                line_map,
+                                effective_status
+                            )
+                        end
+                    elseif entry.kind == "thought" then
+                        -- thoughts only render when the toggle is on, as a
+                        -- set-apart [thinking] block
+                        if show_thoughts then
+                            append_thought_block(out, entry)
+                        end
+                    elseif entry.kind == "user" then
+                        -- user messages render as a set-apart, bg-highlighted
+                        -- block so the user's own prompts stand out from replies
+                        append_user_block(out, entry)
+                    else
+                        local prefix = ENTRY_PREFIX[entry.kind] or ""
+                        local hl = ENTRY_HL[entry.kind] or "Normal"
+                        for i, text in ipairs(vim.split(entry.text, "\n")) do
+                            -- only the first line of an entry carries the marker
+                            out[#out + 1] =
+                                hl_line((i == 1 and prefix or "  ") .. text, hl)
+                        end
+                    end
+                end
+
+                -- Queued prompts (held while a turn is in flight) render after
+                -- the timeline, dimmed with a marker, so the user sees what will
+                -- be sent automatically when the current turn ends.
+                for _, text in ipairs(queued) do
+                    for i, line in ipairs(vim.split(text, "\n")) do
+                        out[#out + 1] = hl_line(
+                            (i == 1 and "⏳ " or "  ") .. line,
+                            "@comment"
+                        )
+                    end
+                end
+
+                if #out == 0 then
+                    return empty_transcript_lines()
+                end
+
+                return out
+            end
+        )
+        :debounce(TRANSCRIPT_DEBOUNCE_MS)
+        -- Synchronous seed: a signal mutation can race component mount, and a
+        -- paragraph with nil lines crashes nui's redraw (ipairs(nil)).
+        -- start_with guarantees the binding always has lines at mount.
+        :start_with(empty_transcript_lines())
+end
+
+--- Session metadata block (provider, agent, model, mode). Header comes from
+--- the sidebar's border label.
+--- @param store agentic.reactive.SessionStore
+--- @return agentic.reactive.SignalValue lines SignalValue producing a string
+local function session_lines(store)
+    return store.signal.meta
+        :map(function(meta)
+            if not meta or vim.tbl_isempty(meta) then
+                return "(connecting…)"
+            end
+            local out = {}
+            if meta.provider then
+                table.insert(out, "Provider: " .. meta.provider)
+            end
+            if meta.agent then
+                table.insert(out, "Agent: " .. meta.agent)
+            end
+            if meta.model then
+                table.insert(out, "Model: " .. meta.model)
+            end
+            if meta.mode then
+                table.insert(out, "Mode: " .. meta.mode)
+            end
+            return table.concat(out, "\n")
+        end)
+        :start_with("(connecting…)")
+end
+
+--- The status line ("thinking…", "generating…", idle shows nothing).
+--- @param store agentic.reactive.SessionStore
+--- @return agentic.reactive.SignalValue lines SignalValue producing a string
+local function status_line(store)
+    return store.signal.status
+        :map(function(status)
+            if status == "idle" then
+                return ""
+            end
+            return "  ⟳ " .. status .. "…"
+        end)
+        :start_with("")
+end
+
+--- The rotating hint block. Header comes from the sidebar's border label.
+--- @param store agentic.reactive.SessionStore
+--- @return agentic.reactive.SignalValue lines SignalValue producing a string
+local function hint_lines(store)
+    -- Seed start_with from the store's current hint (set at construction) so the
+    -- Hint box is populated at mount, not blank until the first rotation.
+    return store.signal.hint
+        :map(function(hint)
+            return hint or ""
+        end)
+        :start_with(store.signal.hint:get_value() or "")
+end
+
+--- The plan/tasks block. Header comes from the sidebar's border label.
+--- @param store agentic.reactive.SessionStore
+--- @return agentic.reactive.SignalValue lines SignalValue producing a string
+local function plan_lines(store)
+    return store.signal.plan
+        :map(function(entries)
+            if not entries or #entries == 0 then
+                return "(no tasks)"
+            end
+            local out = {}
+            for _, e in ipairs(entries) do
+                local icon = STATUS_ICON[e.status] or "○"
+                table.insert(out, string.format("%s %s", icon, e.content))
+            end
+            return table.concat(out, "\n")
+        end)
+        :start_with("(no tasks)")
+end
+
+--- The permission prompt block. Header comes from the sidebar's border label.
+--- @param store agentic.reactive.SessionStore
+--- @return agentic.reactive.SignalValue lines SignalValue producing a string
+local function permission_lines(store)
+    return store.signal.permission
+        :map(function(perm)
+            if not perm then
+                return "(none pending)"
+            end
+            local out = {}
+            local tc = perm.request.toolCall
+            table.insert(out, tc.title or tc.toolCallId or "tool call")
+            for i, opt in ipairs(perm.request.options) do
+                table.insert(out, string.format("[%d] %s", i, opt.name))
+            end
+            return table.concat(out, "\n")
+        end)
+        :start_with("(none pending)")
+end
+
+--- The main column: conversation transcript, status line, and prompt input.
+--- @return table component
+function View:_main_column()
+    local store = self._store
+    local on_submit = self._on_submit
+    local on_steer = self._on_steer
+
+    -- flex = 1 fills whatever the fixed-size sidebar leaves (see _sidebar_width).
+    return n.rows(
+        { flex = 1 },
+        n.paragraph({
+            id = "transcript",
+            flex = 1,
+            lines = transcript_lines(store, self._ui, self._transcript_line_map),
+            -- focusable so <Tab>/<S-Tab> can navigate between the
+            -- transcript and the prompt (nui-components' built-in cycle).
+            is_focusable = true,
+            border_label = "Agentic",
+            -- nui's paragraph renders lines by index and never truncates the
+            -- buffer, so shrinking content (hiding thoughts, a new turn) leaves
+            -- stale trailing lines. Pad with blanks to the window height so the
+            -- buffer never shrinks and old lines are always overwritten.
+            prepare_lines = pad_to_height,
+        }),
+        n.paragraph({
+            id = "status",
+            size = 1,
+            lines = status_line(store),
+            is_focusable = false,
+        }),
+        -- text_input (not prompt): prompt hard-forces max_lines=1, so a
+        -- growing multiline field needs text_input. No placeholder prop —
+        -- it would render as inline virtual text, which we don't want.
+        -- Submit keys: <CR> in NORMAL mode, or <C-s> in either mode (queues
+        -- mid-turn). <C-x> steers: interrupt the current turn and send now.
+        -- Insert-mode <CR> stays a newline so multiline entry is unhindered.
+        n.text_input({
+            id = "prompt",
+            size = 3,
+            autoresize = true,
+            max_lines = 10,
+            border_label = "Prompt",
+            is_focusable = true,
+            mappings = function(component)
+                -- Send the prompt's value via `action` (submit or steer), then
+                -- clear the buffer. The value is buffer-backed (an on_lines
+                -- listener syncs buffer -> value), so emptying it clears both.
+                local function send_with(action)
+                    local value = component:get_current_value()
+                    if not value or value == "" then
+                        return
+                    end
+                    action(value)
+                    if component.bufnr
+                        and vim.api.nvim_buf_is_valid(component.bufnr)
+                    then
+                        vim.api.nvim_buf_set_lines(
+                            component.bufnr,
+                            0,
+                            -1,
+                            false,
+                            { "" }
+                        )
+                    end
+                end
+
+                return {
+                    {
+                        mode = { "n" },
+                        key = "<CR>",
+                        handler = function()
+                            send_with(on_submit)
+                        end,
+                    },
+                    {
+                        mode = { "i", "n" },
+                        key = "<C-s>",
+                        handler = function()
+                            send_with(on_submit)
+                        end,
+                    },
+                    {
+                        mode = { "i", "n" },
+                        key = "<C-x>",
+                        handler = function()
+                            send_with(on_steer)
+                        end,
+                    },
+                }
+            end,
+        })
+    )
+end
+
+--- The right metadata sidebar (OpenCode-style): session info, a thoughts
+--- toggle, tasks/plan, and permission prompts. Read-only except the toggle,
+--- which is focusable (<Tab>) and flips with <CR>/<Space>.
+--- @return table component
+--- Sidebar width in columns: a fraction of the panel width clamped to the
+--- configured [min, max]. nui-components has no min/max, so we resolve to a
+--- fixed `size` and let the main column flex into the remaining space. Clamped
+--- so it can never exceed the panel (leaving at least a usable main column).
+--- @return integer width
+function View:_sidebar_width()
+    local desired = math.floor(self._width * SIDEBAR_DEFAULT_RATIO)
+    local clamped =
+        math.max(self._sidebar_min_width, math.min(self._sidebar_max_width, desired))
+    -- Never starve the main column: cap the sidebar at half the panel.
+    return math.min(clamped, math.floor(self._width / 2))
+end
+
+function View:_sidebar()
+    local store = self._store
+    local ui = self._ui
+
+    return n.rows(
+        { size = self:_sidebar_width() },
+        n.paragraph({
+            id = "session",
+            -- Grows to fit however many metadata lines are present (max 4 +
+            -- border). Provider/agent/model/mode.
+            size = store.signal.meta:map(function(meta)
+                local n_lines = 0
+                for _ in pairs(meta or {}) do
+                    n_lines = n_lines + 1
+                end
+                -- session_id is stored but not displayed; clamp to shown fields
+                return math.min(math.max(n_lines, 1), 4) + 2
+            end):start_with(3),
+            lines = session_lines(store),
+            is_focusable = false,
+            border_label = "Session",
+        }),
+        n.checkbox({
+            id = "toggle_thoughts",
+            size = 1,
+            label = "Show thinking",
+            -- Two-way bind to the UI signal: the checkbox reflects it and
+            -- on_change writes it, so the transcript filter reacts live.
+            value = ui.show_thoughts,
+            on_change = function(checked)
+                ui.show_thoughts = checked
+            end,
+            is_focusable = true,
+        }),
+        n.paragraph({
+            id = "hint",
+            -- Fixed strip above Tasks; a hint is one short sentence that may wrap
+            -- to ~2 lines, + border. Rotates each turn (store:rotate_hint).
+            size = 4,
+            lines = hint_lines(store),
+            is_focusable = false,
+            border_label = "Hint",
+        }),
+        n.paragraph({
+            id = "plan",
+            flex = 1,
+            lines = plan_lines(store),
+            is_focusable = false,
+            border_label = "Tasks",
+        }),
+        n.paragraph({
+            id = "permission",
+            -- Grows to fit the active prompt; collapses to a thin strip when
+            -- none is pending so Tasks reclaims the space.
+            size = store.signal.permission:map(function(perm)
+                if not perm then
+                    return 1
+                end
+                return #perm.request.options + 4
+            end),
+            lines = permission_lines(store),
+            is_focusable = false,
+            border_label = "Permissions",
+        })
+    )
+end
+
+--- Build the component tree bound to the store's signals.
+--- Two-column layout: main conversation column (left) + metadata sidebar (right).
+--- @return fun(): table body
+function View:_body()
+    return function()
+        return n.columns(self:_main_column(), self:_sidebar())
+    end
+end
+
+--- Size the docked float to fit inside the current split window. One column
+--- narrower than the split so the center-anchored float never crosses the
+--- window separator (see the create_renderer comment).
+---
+--- PANEL_MIN_WIDTH is a hard floor for BOTH the split and the float, kept in
+--- sync: below it nui's border-label truncation crashes (truncate_nui_line
+--- indexes a nil `last_part`). If a drag took the split below the floor, the
+--- split is pushed back up first — flooring only the float would let the
+--- center-anchored float overflow its split and spill over the editor.
+function View:_sync_size()
+    if not (self._split_win and vim.api.nvim_win_is_valid(self._split_win)) then
+        return
+    end
+
+    -- Enforce the floor on the SPLIT itself so the editor reflows around a
+    -- panel that won't shrink past the minimum, keeping split and float aligned.
+    local split_width = vim.api.nvim_win_get_width(self._split_win)
+    if split_width < PANEL_MIN_WIDTH + 1 then
+        vim.api.nvim_win_set_width(self._split_win, PANEL_MIN_WIDTH + 1)
+        split_width = PANEL_MIN_WIDTH + 1
+    end
+
+    self._renderer:set_size({
+        width = split_width - 1,
+        height = vim.api.nvim_win_get_height(self._split_win),
+    })
+end
+
+--- Open the panel: a real right-side vsplit with the reactive float docked over
+--- it. The editor reflows like a true split; resize/close stay in sync.
+function View:render()
+    self._origin_win = vim.api.nvim_get_current_win()
+
+    -- A real vsplit is what makes the rest of the editor reflow. The float is
+    -- rendered relative to this window and tracks its geometry.
+    vim.cmd("botright vsplit")
+    self._split_win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_width(self._split_win, self._width)
+
+    -- Scratch buffer to hold the split; the float's component buffers sit over it.
+    local scratch = vim.api.nvim_create_buf(false, true)
+    vim.bo[scratch].bufhidden = "wipe"
+    vim.api.nvim_win_set_buf(self._split_win, scratch)
+
+    self._renderer:render(self:_body())
+    self:_sync_size()
+
+    -- Panel keymaps, all under the `;;` (leader-leader) chord to keep AI
+    -- bindings grouped. (`za`/`zR`/`zM`/<C-c> are the familiar exceptions.)
+    local mappings = {
+        {
+            mode = { "n" },
+            key = ";;t",
+            handler = function()
+                -- Read via the SignalValue, write back the raw boolean (the nui
+                -- signal read/write asymmetry; _ui is typed `table`).
+                local sv = self._ui.show_thoughts --[[@as agentic.reactive.SignalValue]]
+                self._ui.show_thoughts = not sv:get_value()
+            end,
+        },
+        -- Tool-call folds are store state, not Neovim folds (the transcript
+        -- buffer is rewritten on every render, which would lose native folds).
+        -- za toggles the call under the cursor; zR/zM expand/contract all —
+        -- the familiar fold keys, re-bound to store mutations.
+        {
+            mode = { "n" },
+            key = "za",
+            handler = function()
+                self:_toggle_tool_call_under_cursor()
+            end,
+        },
+        {
+            mode = { "n" },
+            key = "zR",
+            handler = function()
+                self._store:set_all_expanded(true)
+            end,
+        },
+        {
+            mode = { "n" },
+            key = "zM",
+            handler = function()
+                self._store:set_all_expanded(false)
+            end,
+        },
+        -- Explicitly cancel the in-flight turn (stop the agent). Distinct from
+        -- steer (<C-x> in the prompt), which cancels AND resends a new prompt.
+        {
+            mode = { "n" },
+            key = "<C-c>",
+            handler = function()
+                self._on_cancel()
+            end,
+        },
+        -- Show the session-restore picker. `;;r` chord matches `;;t` (thoughts).
+        {
+            mode = { "n" },
+            key = ";;r",
+            handler = function()
+                self._on_restore()
+            end,
+        },
+        -- Model / mode pickers. `;;m` model, `;;M` mode.
+        {
+            mode = { "n" },
+            key = ";;m",
+            handler = function()
+                self._on_pick_model()
+            end,
+        },
+        {
+            mode = { "n" },
+            key = ";;M",
+            handler = function()
+                self._on_pick_mode()
+            end,
+        },
+    }
+
+    -- Permission response: `;;1`..`;;9` select the matching option from the
+    -- pending permission, numbered as shown in the sidebar's Permissions block.
+    -- The controller resolves the index against the live request's options.
+    for i = 1, 9 do
+        table.insert(mappings, {
+            mode = { "n" },
+            key = ";;" .. i,
+            handler = function()
+                self._on_permission(i)
+            end,
+        })
+    end
+
+    self._renderer:add_mappings(mappings)
+
+    -- Focus the prompt so the cursor lands in the input, not the empty split
+    -- scratch window behind the float. Deferred: components mount on schedule.
+    vim.schedule(function()
+        -- The view may have been closed between render() and this scheduled
+        -- callback (rapid toggle, tab close). Bail so we don't touch torn-down
+        -- component windows. (Inner ops also guard validity as a backstop.)
+        if self._closing then
+            return
+        end
+
+        self:_focus_prompt()
+
+        -- Wrap long transcript lines (agent prose, wide tool output) instead of
+        -- letting them run off-screen. `[0]` is the setlocal sentinel so the
+        -- option doesn't leak to buffers that later cohabit the window (AGENTS.md
+        -- window-local rule). linebreak wraps at word boundaries for prose.
+        local transcript = self._renderer:get_component_by_id("transcript")
+        if transcript and transcript.winid
+            and vim.api.nvim_win_is_valid(transcript.winid)
+        then
+            vim.wo[transcript.winid][0].wrap = true
+            vim.wo[transcript.winid][0].linebreak = true
+            self:_harden_transcript_buffer(transcript.bufnr)
+        end
+
+        -- Hints are full sentences in a narrow sidebar; wrap so they're legible.
+        local hint = self._renderer:get_component_by_id("hint")
+        if hint and hint.winid and vim.api.nvim_win_is_valid(hint.winid) then
+            vim.wo[hint.winid][0].wrap = true
+            vim.wo[hint.winid][0].linebreak = true
+        end
+
+        -- Slash-command completion on the prompt buffer.
+        local prompt = self._renderer:get_component_by_id("prompt")
+        if prompt and prompt.bufnr then
+            self:_setup_prompt_completion(prompt.bufnr)
+        end
+    end)
+
+    -- Float closed on its own (e.g. <Esc> close keymap) → close the split too,
+    -- so the docked window never lingers empty. close()'s _closing guard makes
+    -- the renderer:close() → on_unmount → close() path safe against recursion.
+    self._renderer:on_unmount(function()
+        self:close()
+    end)
+
+    self._augroup =
+        vim.api.nvim_create_augroup(
+            "AgenticReactiveView" .. self._id,
+            { clear = true }
+        )
+
+    -- Whole-editor resize (terminal size change) → re-fit.
+    vim.api.nvim_create_autocmd("VimResized", {
+        group = self._augroup,
+        callback = function()
+            self:_sync_size()
+        end,
+    })
+
+    -- Per-window resize (<C-w>>, <C-w>=, mouse-drag, sibling split open/close)
+    -- does NOT fire VimResized. WinResized reports the affected windows in
+    -- v:event.windows; re-fit only when our split is among them.
+    vim.api.nvim_create_autocmd("WinResized", {
+        group = self._augroup,
+        callback = function()
+            local windows = vim.v.event.windows or {}
+            for _, win in ipairs(windows) do
+                if win == self._split_win then
+                    self:_sync_size()
+                    return
+                end
+            end
+        end,
+    })
+
+    -- Tear the whole panel down when the user closes ANY of its windows —
+    -- the split itself, or a component window via :q / <C-w>q (which bypass
+    -- the renderer's own close path, so on_unmount never fires for them).
+    vim.api.nvim_create_autocmd("WinClosed", {
+        group = self._augroup,
+        callback = function(ev)
+            local closed = tonumber(ev.match)
+            if not closed then
+                return
+            end
+            if closed == self._split_win or self:_owns_window(closed) then
+                -- Defer: closing mid-WinClosed for the same window can error;
+                -- schedule the teardown after the current close settles.
+                vim.schedule(function()
+                    self:close()
+                end)
+            end
+        end,
+    })
+
+    -- Safety net: the float components aren't real windows, so <C-w> commands
+    -- fall through to the background split scratch window — where Tab and the
+    -- panel keymaps are dead. The scratch must be "transparent": never rest on
+    -- it. Forward off it DIRECTIONALLY by where focus came from, so leaving the
+    -- panel (<C-w>h) isn't yanked back:
+    --   * came from a panel component → user is LEAVING → go to the editor.
+    --   * came from outside → user is ENTERING → go to the prompt.
+    -- (Within the panel, cycle components with <Tab>/<S-Tab>, not <C-w>.)
+    vim.api.nvim_create_autocmd("WinEnter", {
+        group = self._augroup,
+        callback = function()
+            if self._closing then
+                return
+            end
+            if vim.api.nvim_get_current_win() ~= self._split_win then
+                return
+            end
+
+            -- winnr("#") is the window focused before this enter (the source).
+            local from = vim.fn.win_getid(vim.fn.winnr("#"))
+            local target = self:_split_redirect_target(self:_owns_window(from))
+
+            vim.schedule(function()
+                if
+                    target == "editor"
+                    and self._origin_win
+                    and vim.api.nvim_win_is_valid(self._origin_win)
+                then
+                    vim.api.nvim_set_current_win(self._origin_win)
+                else
+                    self:_focus_prompt()
+                end
+            end)
+        end,
+    })
+end
+
+--- Pure decision for the transparent-split safety net: given whether focus
+--- arrived from one of the panel's own component windows, return where to
+--- forward off the background split. Came-from-component means the user is
+--- leaving the panel ("editor"); otherwise they're entering it ("prompt").
+--- Extracted so the directional logic is unit-testable without real windows.
+--- @param came_from_owned boolean
+--- @return "editor" | "prompt" target
+function View:_split_redirect_target(came_from_owned)
+    if came_from_owned then
+        return "editor"
+    end
+    return "prompt"
+end
+
+--- Move focus to the prompt component window, if valid. Shared by the initial
+--- focus and the WinEnter safety net.
+function View:_focus_prompt()
+    if self._closing then
+        return
+    end
+    local prompt = self._renderer:get_component_by_id("prompt")
+    if prompt and prompt.winid and vim.api.nvim_win_is_valid(prompt.winid) then
+        vim.api.nvim_set_current_win(prompt.winid)
+    end
+end
+
+--- Wire slash-command completion on the prompt buffer: native completefunc fed
+--- from the store's command list (kept in a buffer-local var so the v:lua
+--- completefunc can read it), plus auto-trigger on `/` at the start of line 1.
+--- The command list is reactive — a store update re-syncs the buffer var.
+--- @param bufnr integer prompt input buffer
+function View:_setup_prompt_completion(bufnr)
+    if not (bufnr and vim.api.nvim_buf_is_valid(bufnr)) then
+        return
+    end
+
+    -- Keep the buffer-local command list in sync with the store signal.
+    vim.b[bufnr].agentic_slash_commands = self._store:get_commands()
+    self._store.signal.commands
+        :get_observable()
+        :subscribe(function(items)
+            if vim.api.nvim_buf_is_valid(bufnr) then
+                vim.b[bufnr].agentic_slash_commands = items
+            end
+        end)
+
+    vim.bo[bufnr].completeopt = "menu,menuone,noinsert,popup,fuzzy"
+    -- `-` as a keyword char so hyphenated command names don't end completion.
+    vim.bo[bufnr].iskeyword = vim.bo[bufnr].iskeyword .. ",-"
+    vim.bo[bufnr].completefunc =
+        "v:lua.require'agentic.reactive.view'.slash_complete"
+
+    -- Auto-trigger: feed <C-x><C-u> when the line begins with `/` (a command),
+    -- only on line 1 and only while there are commands to offer.
+    vim.api.nvim_create_autocmd("TextChangedI", {
+        buffer = bufnr,
+        callback = function()
+            local commands = vim.b[bufnr].agentic_slash_commands or {}
+            if #commands == 0 then
+                return
+            end
+            local cursor = vim.api.nvim_win_get_cursor(0)
+            if cursor[1] ~= 1 or cursor[2] < 1 then
+                return
+            end
+            local line = vim.api.nvim_get_current_line()
+            if not line:match("^/") or line:match("%s") then
+                return
+            end
+            vim.api.nvim_feedkeys(
+                vim.api.nvim_replace_termcodes("<C-x><C-u>", true, false, true),
+                "n",
+                false
+            )
+        end,
+    })
+end
+
+--- Whether `winid` is one of this panel's component windows. Enumerates the
+--- renderer's component tree generically (not a hardcoded id list) so adding
+--- components later cannot silently reintroduce orphaned-split bugs.
+--- @param winid integer
+--- @return boolean owns
+function View:_owns_window(winid)
+    local tree = self._renderer:get_component_tree()
+    local root = tree and tree[1]
+    if not root then
+        return false
+    end
+    if root.winid == winid then
+        return true
+    end
+    for _, component in ipairs(root:get_flatten_children()) do
+        if component.winid == winid then
+            return true
+        end
+    end
+    return false
+end
+
+--- Toggle the tool call whose header is on the cursor's row. No-op when the
+--- cursor isn't on a tool-call row (the line map only records header rows).
+--- Cursor row is 1-based, matching the line-map keys built during render.
+function View:_toggle_tool_call_under_cursor()
+    local component = self._renderer:get_component_by_id("transcript")
+    if not (component and component.winid) then
+        return
+    end
+    if not vim.api.nvim_win_is_valid(component.winid) then
+        return
+    end
+
+    local row = vim.api.nvim_win_get_cursor(component.winid)[1]
+    local tool_call_id = self._transcript_line_map[row]
+    if tool_call_id then
+        self._store:toggle_tool_call(tool_call_id)
+    end
+end
+
+--- Make the read-only transcript buffer inert to editing, fixing two errors:
+---   * E21 "Cannot make changes": the transcript is focusable (so <Tab> can
+---     reach it), so edit/insert keys land on the nomodifiable buffer. Map the
+---     common ones to <Nop> in this buffer so they're silently ignored.
+---   * Undo churn ("N fewer lines / Already at oldest change"): each nui render
+---     rewrites the buffer, building undo history; `u` then undoes our renders.
+---     undolevels = -1 stops the buffer from recording any undo at all.
+--- @param bufnr integer transcript display buffer
+function View:_harden_transcript_buffer(bufnr)
+    if not (bufnr and vim.api.nvim_buf_is_valid(bufnr)) then
+        return
+    end
+
+    -- No undo history: nui owns this buffer's contents, the user never edits it.
+    vim.bo[bufnr].undolevels = -1
+
+    -- Swallow edit-entry and undo keys so they can't raise E21 / churn renders.
+    for _, key in ipairs({ "i", "a", "o", "O", "I", "A", "c", "d", "x", "p", "u", "<C-r>" }) do
+        BufHelpers.keymap_set(bufnr, "n", key, "<Nop>", { silent = true })
+    end
+end
+
+--- Read the transcript component's current rendered text. Test/inspection hook.
+--- @param id string|nil Component id, defaults to "transcript"
+--- @return string text
+function View:rendered_text(id)
+    local component = self._renderer:get_component_by_id(id or "transcript")
+    if not component or not component.bufnr then
+        return ""
+    end
+    if not vim.api.nvim_buf_is_valid(component.bufnr) then
+        return ""
+    end
+    local lines = vim.api.nvim_buf_get_lines(component.bufnr, 0, -1, false)
+    return table.concat(lines, "\n")
+end
+
+--- Tear down the panel: float, autocmds, split window, and restore focus.
+--- Guarded against re-entry (WinClosed → close() → win_close → WinClosed).
+function View:close()
+    if self._closing then
+        return
+    end
+    self._closing = true
+
+    if self._augroup then
+        pcall(vim.api.nvim_del_augroup_by_id, self._augroup)
+        self._augroup = nil
+    end
+
+    pcall(function()
+        self._renderer:close()
+    end)
+
+    if self._split_win and vim.api.nvim_win_is_valid(self._split_win) then
+        pcall(vim.api.nvim_win_close, self._split_win, true)
+    end
+    self._split_win = nil
+
+    if self._origin_win and vim.api.nvim_win_is_valid(self._origin_win) then
+        pcall(vim.api.nvim_set_current_win, self._origin_win)
+    end
+
+    self._closing = false
+end
+
+return View
