@@ -249,6 +249,17 @@ function View:new(store, opts)
             position = { row = 0, col = 0 },
             width = width - 1,
             height = vim.o.lines,
+            -- Override the default keymap. nui-components binds <Esc> to close
+            -- and <Tab>/<S-Tab> to cycle focus. We DON'T want <Esc> to close the
+            -- panel (it's a long-lived dock, not a transient popup) — point the
+            -- close action at an inert key the user won't press. <Tab>/<S-Tab>
+            -- stay as focus cycle, but only transcript <-> prompt are focusable
+            -- (the checkboxes are not), so they cycle just those two.
+            keymap = {
+                close = "<Plug>(AgenticReactiveNoClose)",
+                focus_next = "<Tab>",
+                focus_prev = "<S-Tab>",
+            },
         }),
     }
 
@@ -270,13 +281,25 @@ local function empty_transcript_lines()
     return { l }
 end
 
---- Build a highlighted NuiLine for one text line of an entry.
+--- Collapse any newlines (and CRs) in `text` to single spaces. A NuiLine must
+--- be ONE buffer line — nvim_buf_set_lines rejects a replacement string with an
+--- embedded "\n" ("'replacement string' item contains newlines"). Agent-
+--- supplied strings (tool titles, file paths, metadata) can contain newlines,
+--- so anything appended to a single-line NuiLine must pass through here.
+--- @param text string|nil
+--- @return string
+local function one_line(text)
+    return (tostring(text or ""):gsub("[\r\n]+", " "))
+end
+
+--- Build a highlighted NuiLine for one text line of an entry. The text is
+--- newline-collapsed so a stray "\n" can't crash nvim_buf_set_lines.
 --- @param text string
 --- @param hl string
 --- @return table line
 local function hl_line(text, hl)
     local l = Line()
-    l:append(text, hl)
+    l:append(one_line(text), hl)
     return l
 end
 
@@ -387,12 +410,14 @@ local function append_tool_call(out, tc, is_expanded, line_map, effective_status
     local header_hl = HEADER_HL[effective_status] or "Function"
     local tag_hl = KIND_TAG_HL[effective_status] or "Function"
 
+    -- All header segments are single-line: one_line() collapses any newline in
+    -- an agent-supplied kind/title so the header can't crash nvim_buf_set_lines.
     local header = Line()
     header:append(chevron .. " ", "@comment")
     header:append(status_icon .. " ", header_hl)
     header:append(kind_icon, header_hl)
-    header:append("[" .. (tc.kind or "tool") .. "] ", tag_hl)
-    header:append(tool_title(tc), header_hl)
+    header:append("[" .. one_line(tc.kind or "tool") .. "] ", tag_hl)
+    header:append(one_line(tool_title(tc)), header_hl)
     out[#out + 1] = header
     -- Record the header's row so the toggle key can map cursor -> tool call.
     line_map[#out] = tc.tool_call_id
@@ -415,15 +440,23 @@ local function append_tool_call(out, tc, is_expanded, line_map, effective_status
     append_raw_block(out, "output", tc.output)
 
     for _, body_line in ipairs(tc.body or {}) do
-        out[#out + 1] = hl_line("    │ " .. body_line, "Normal")
+        -- A body element may itself contain newlines (it's content, not a label);
+        -- expand each into its own row with the "│" gutter so structure is kept.
+        for _, physical in ipairs(vim.split(body_line, "\n")) do
+            out[#out + 1] = hl_line("    │ " .. physical, "Normal")
+        end
     end
 
     if tc.diff then
         for _, old_line in ipairs(tc.diff.old or {}) do
-            out[#out + 1] = hl_line("    - " .. old_line, "DiffDelete")
+            for _, physical in ipairs(vim.split(old_line, "\n")) do
+                out[#out + 1] = hl_line("    - " .. physical, "DiffDelete")
+            end
         end
         for _, new_line in ipairs(tc.diff.new or {}) do
-            out[#out + 1] = hl_line("    + " .. new_line, "DiffAdd")
+            for _, physical in ipairs(vim.split(new_line, "\n")) do
+                out[#out + 1] = hl_line("    + " .. physical, "DiffAdd")
+            end
         end
     end
 end
@@ -791,7 +824,9 @@ function View:_sidebar()
             on_change = function(checked)
                 ui.show_thoughts = checked
             end,
-            is_focusable = true,
+            -- Not focusable: <Tab> should cycle only transcript <-> prompt. The
+            -- checkbox stays a live indicator; toggle it with ;;t (and ;;f).
+            is_focusable = false,
         }),
         n.checkbox({
             id = "toggle_follow",
@@ -803,7 +838,8 @@ function View:_sidebar()
             on_change = function(checked)
                 ui.follow = checked
             end,
-            is_focusable = true,
+            -- Not focusable (see toggle_thoughts); toggle with ;;f.
+            is_focusable = false,
         }),
         n.paragraph({
             id = "hint",
