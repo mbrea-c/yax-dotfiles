@@ -46,7 +46,13 @@ function Component:init(props, popup_options)
       winblend = props.window.blend,
       winhighlight = winhighlight,
     },
-    zindex = 100,
+    -- LOCAL ADAPTATION (agentic.nvim): component floats sit at a LOW zindex (30)
+    -- so transient popups (vim.ui.select pickers, completion) render ABOVE the
+    -- panel. Upstream used 100, which is >= snacks' picker `max` (100): snacks
+    -- treats >=max floats as "very high" (notifications) and stays at zindex 50,
+    -- rendering its picker BEHIND the panel. 30 keeps the panel well below 50.
+    -- See modules/.../agentic/default.nix note on vendored nui-components patches.
+    zindex = 30,
   }, popup_options)
 
   if props.border_label and not props.border_style then

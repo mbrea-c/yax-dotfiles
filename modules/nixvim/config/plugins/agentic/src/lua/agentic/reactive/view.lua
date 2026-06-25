@@ -222,6 +222,9 @@ function View:new(store, opts)
         _split_win = nil,
         _origin_win = nil,
         _augroup = nil,
+        -- Whether the component floats are currently hidden (split too short).
+        -- Explicitly initialized so _sync_size never reads an undefined state.
+        _floats_hidden = false,
         -- Unique per view so each view's autocmds live in their own augroup
         -- (a shared name would let a new view's clear=true wipe earlier views').
         _id = alloc_view_id(),
@@ -229,6 +232,12 @@ function View:new(store, opts)
         -- transcript render. Lets the per-call toggle key hit-test the tool
         -- call under the cursor without re-deriving the layout.
         _transcript_line_map = {},
+        -- 0-indexed buffer rows that are AGENT prose, rebuilt every render.
+        -- Fed to a markdown treesitter parser as included regions so only agent
+        -- text is markdown-highlighted, never our chrome (see _apply_markdown).
+        _agent_rows = {},
+        -- Whether vim.treesitter.start has been called on the transcript buffer.
+        _markdown_started = false,
         -- UI-only state, separate from the session store (which mirrors ACP).
         -- show_thoughts gates whether thought entries appear in the transcript;
         -- follow keeps the transcript auto-scrolled to the bottom while content
@@ -468,8 +477,9 @@ end
 --- @param store agentic.reactive.SessionStore
 --- @param ui table View-owned UI signal object (show_thoughts)
 --- @param line_map table<integer, string> tool-call row index (mutated in place each render)
+--- @param agent_rows integer[] 0-indexed agent-prose rows (mutated in place each render)
 --- @return agentic.reactive.SignalValue lines SignalValue producing NuiLine[]
-local function transcript_lines(store, ui, line_map)
+local function transcript_lines(store, ui, line_map, agent_rows)
     -- combine_latest re-emits whenever ANY source signal changes, so the
     -- transcript re-renders on new chunks, new tool calls, status, or when the
     -- show_thoughts toggle flips.
@@ -502,6 +512,10 @@ local function transcript_lines(store, ui, line_map)
                 for row in pairs(line_map) do
                     line_map[row] = nil
                 end
+                -- Likewise reset the agent-prose row list (markdown regions).
+                for i = #agent_rows, 1, -1 do
+                    agent_rows[i] = nil
+                end
 
                 -- Render the transcript in timeline order. Tool calls appear as
                 -- `tool_call` markers at the point they occurred; their data is
@@ -533,6 +547,15 @@ local function transcript_lines(store, ui, line_map)
                         -- user messages render as a set-apart, bg-highlighted
                         -- block so the user's own prompts stand out from replies
                         append_user_block(out, entry)
+                    elseif entry.kind == "agent" then
+                        -- Agent prose is rendered FLUSH-LEFT (no marker/indent)
+                        -- so markdown block elements (headings, lists, fenced
+                        -- code) parse at column 0. Each row is recorded for the
+                        -- markdown treesitter region (see _apply_markdown).
+                        for _, text in ipairs(vim.split(entry.text, "\n")) do
+                            out[#out + 1] = hl_line(text, ENTRY_HL.agent or "Normal")
+                            agent_rows[#agent_rows + 1] = #out - 1
+                        end
                     else
                         local prefix = ENTRY_PREFIX[entry.kind] or ""
                         local hl = ENTRY_HL[entry.kind] or "Normal"
@@ -685,7 +708,12 @@ function View:_main_column()
         n.paragraph({
             id = "transcript",
             flex = 1,
-            lines = transcript_lines(store, self._ui, self._transcript_line_map),
+            lines = transcript_lines(
+                store,
+                self._ui,
+                self._transcript_line_map,
+                self._agent_rows
+            ),
             -- focusable so <Tab>/<S-Tab> can navigate between the
             -- transcript and the prompt (nui-components' built-in cycle).
             is_focusable = true,
@@ -913,7 +941,6 @@ function View:_sync_size()
 
     -- Too short to contain the stacked floats: hide them so they don't overflow
     -- the split and render over adjacent windows. Re-shown once there's room.
-    -- Skip relayout while hidden (sizing into an overflow is pointless).
     if height < PANEL_MIN_HEIGHT then
         self:_set_floats_hidden(true)
         self._floats_hidden = true
@@ -922,18 +949,15 @@ function View:_sync_size()
     if self._floats_hidden then
         self:_set_floats_hidden(false)
         self._floats_hidden = false
-        -- force a resize below (clear the memo) since the floats just reappeared
-        self._last_w, self._last_h = nil, nil
     end
 
-    -- Skip the (expensive) renderer relayout when nothing actually changed.
-    -- WinResized fires for many windows / many times during a drag; without
-    -- this guard every event triggers a full float re-render. This is the lag.
-    if self._last_w == width and self._last_h == height then
-        return
-    end
-    self._last_w, self._last_h = width, height
-
+    -- Always issue the relayout — do NOT short-circuit on a width/height memo.
+    -- A memo that records "set_size was called" lies: rapid resizes (esp. with
+    -- wrapped content) outpace nui's own 60ms-debounced redraw, so the memo
+    -- could mark a size "synced" while nui's layout was still behind, leaving
+    -- the transcript stuck at a stale width that only close/reopen fixed. The
+    -- lag this guard once prevented is already handled by _schedule_sync_size's
+    -- debounce (coalesces a drag's burst) + nui's internal redraw debounce.
     self._renderer:set_size({ width = width, height = height })
 end
 
@@ -1319,9 +1343,84 @@ function View:_setup_follow()
             end
             self._follow_timer = vim.defer_fn(function()
                 self._follow_timer = nil
+                -- markdown regions first (cheap), then scroll.
+                self:_apply_markdown()
                 self:_maybe_follow()
             end, TRANSCRIPT_DEBOUNCE_MS + 20)
         end)
+end
+
+--- Apply markdown treesitter highlighting to ONLY the agent-prose rows of the
+--- transcript (recorded in self._agent_rows during render). Our chrome (user
+--- prefixes, tool headers, sidebar-ish lines) is excluded by setting the
+--- markdown parser's included_regions to the agent rows, so it never gets
+--- markdown captures. nui's own per-line extmark highlights live in a separate
+--- namespace and coexist. Agent rows are rendered flush-left (no prefix), so
+--- regions start at column 0 — required for markdown block detection
+--- (headings/lists/fenced code).
+function View:_apply_markdown()
+    if self._closing then
+        return
+    end
+    local transcript = self._renderer:get_component_by_id("transcript")
+    if
+        not (
+            transcript
+            and transcript.bufnr
+            and vim.api.nvim_buf_is_valid(transcript.bufnr)
+        )
+    then
+        return
+    end
+    local buf = transcript.bufnr
+
+    -- Build included regions from the agent rows. CONTIGUOUS rows are coalesced
+    -- into one multi-line range: markdown is block-structured, so a heading/list
+    -- spanning several lines must be ONE range, else the parser treats disjoint
+    -- single-line ranges as one squashed document and a heading "bleeds" onto
+    -- following lines. Sorted + merged into [start_row..end_row] runs.
+    local line_count = vim.api.nvim_buf_line_count(buf)
+    local rows = {}
+    for _, r in ipairs(self._agent_rows) do
+        if r < line_count then
+            rows[#rows + 1] = r
+        end
+    end
+    table.sort(rows)
+
+    local function line_len(row)
+        return #(vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or "")
+    end
+
+    local ranges = {}
+    local i = 1
+    while i <= #rows do
+        local start_row = rows[i]
+        local end_row = start_row
+        while i + 1 <= #rows and rows[i + 1] == end_row + 1 do
+            i = i + 1
+            end_row = rows[i]
+        end
+        -- one range spanning the contiguous run, col 0 to the last row's end
+        ranges[#ranges + 1] = { start_row, 0, end_row, line_len(end_row) }
+        i = i + 1
+    end
+
+    local ok, parser = pcall(vim.treesitter.get_parser, buf, "markdown")
+    if not ok or not parser then
+        return
+    end
+    -- One region = list of ranges; restricts the whole markdown tree to them.
+    parser:set_included_regions({ ranges })
+
+    if not self._markdown_started then
+        self._markdown_started = true
+        pcall(vim.treesitter.start, buf, "markdown")
+    else
+        pcall(function()
+            parser:parse()
+        end)
+    end
 end
 
 --- If follow is on, scroll the transcript window to its last line. Sets the

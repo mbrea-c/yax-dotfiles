@@ -196,7 +196,10 @@ function Layout:init(options, box)
         focusable = false,
         style = "minimal",
         anchor = options.anchor,
-        zindex = 49,
+        -- LOCAL ADAPTATION (agentic.nvim): layout container below the components'
+        -- low zindex (30) so the whole panel sits under transient popups
+        -- (vim.ui.select). See the component init.lua note + default.nix.
+        zindex = 29,
       },
       win_options = {
         winblend = 100,

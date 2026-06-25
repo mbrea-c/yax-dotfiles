@@ -21,6 +21,10 @@
       #   - lua/nui-components/paragraph.lua: truncate the buffer to the rendered
       #     line count on update (upstream wrote lines by index but never shrank
       #     the buffer, leaving stale trailing lines when content got shorter).
+      #   - lua/nui-components/component/init.lua + lua/nui/layout/init.lua: lower
+      #     the panel's float zindex (30 / 29) so transient popups like
+      #     vim.ui.select render above it (upstream's 100 was >= snacks' picker
+      #     `max`, so the picker stayed at 50 and hid behind the panel).
       agentic-plugin = pkgs.vimUtils.buildVimPlugin {
         name = "agentic-nvim";
         src = ./src;
