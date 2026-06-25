@@ -236,6 +236,10 @@ function View:new(store, opts)
         -- these rows get markdown highlighting (never our chrome); coalesced into
         -- contiguous regions and highlighted viewport-bounded (_refresh_markdown).
         _agent_rows = {},
+        -- { row, lang } for each diff CODE line, rebuilt every render. Each is
+        -- syntax-highlighted per its file's language, layered over the Diff*
+        -- background (_refresh_diffs), viewport-bounded like the markdown pass.
+        _diff_rows = {},
         -- UI-only state, separate from the session store (which mirrors ACP).
         -- show_thoughts gates whether thought entries appear in the transcript;
         -- follow keeps the transcript auto-scrolled to the bottom while content
@@ -425,6 +429,94 @@ local function append_raw_block(out, label, value)
     end
 end
 
+--- Max lines rendered for an inline diff preview. Edits can be large; cap the
+--- always-visible preview so one edit can't flood the transcript. The full edit
+--- is always on disk once applied; this is a preview, not the source of truth.
+local DIFF_PREVIEW_MAX_LINES = 60
+
+--- Render an edit's diff as an always-visible, properly INTERLEAVED unified
+--- diff (not the old "all deletions then all additions" dump). vim.diff gives
+--- minimal line-level hunks with context and +/-/space gutters; we map each
+--- line to a Diff* highlight. Appends to `out`. Capped at DIFF_PREVIEW_MAX_LINES.
+---
+--- Column offset of diff code within its rendered buffer line: 4 spaces of
+--- indent + 1 gutter char ("+"/"-"/" "). Treesitter parses the code after this.
+local DIFF_CODE_COL_OFFSET = 5
+
+--- Resolve a treesitter language from a file path, or nil if none applies / the
+--- parser isn't installed. Used to syntax-highlight diff code by file type.
+--- @param path string|nil
+--- @return string|nil lang
+local function lang_for_path(path)
+    if not path or path == "" then
+        return nil
+    end
+    local ft = vim.filetype.match({ filename = path })
+    if not ft then
+        return nil
+    end
+    local ok, lang = pcall(vim.treesitter.language.get_lang, ft)
+    lang = ok and lang or ft
+    -- Only return a language whose parser is actually available.
+    if lang and pcall(vim.treesitter.get_string_parser, "", lang) then
+        return lang
+    end
+    return nil
+end
+
+--- `diff.old`/`diff.new` are the old/new versions of the edited region (from
+--- ACP's oldText/newText, or rawInput fallback). Joining + re-diffing them is
+--- what produces the line correspondence; rendering them verbatim would not.
+---
+--- When `lang` is a known treesitter language, every code line's 0-based buffer
+--- row is recorded into `diff_rows` (as { row, lang }) so the view can syntax-
+--- highlight it after render (see _refresh_diffs). Hunk headers are excluded.
+--- @param out table[] accumulator of NuiLines
+--- @param diff { old: string[], new: string[] }
+--- @param lang string|nil treesitter language for the edited file (nil = none)
+--- @param diff_rows table[] accumulator of { row: integer, lang: string } (mutated)
+local function append_diff_preview(out, diff, lang, diff_rows)
+    local old_str = table.concat(diff.old or {}, "\n")
+    local new_str = table.concat(diff.new or {}, "\n")
+
+    -- ctxlen large enough that small edits show their surrounding region; the
+    -- region itself is usually short (ACP sends just the changed slice).
+    local unified = vim.diff(old_str, new_str, { result_type = "unified", ctxlen = 3 })
+    if not unified or unified == "" then
+        return
+    end
+
+    local rendered = 0
+    for _, raw in ipairs(vim.split(unified, "\n")) do
+        -- Skip blank tail and the "\ No newline at end of file" marker.
+        if raw ~= "" and raw:sub(1, 1) ~= "\\" then
+            if rendered >= DIFF_PREVIEW_MAX_LINES then
+                out[#out + 1] = hl_line("    │ … diff truncated", "@comment")
+                break
+            end
+            local c = raw:sub(1, 1)
+            local hl, is_code
+            if c == "@" then
+                hl = "@comment" -- @@ hunk header, dimmed
+            elseif c == "+" then
+                hl, is_code = "DiffAdd", true
+            elseif c == "-" then
+                hl, is_code = "DiffDelete", true
+            else
+                hl, is_code = "Normal", true -- unchanged context line
+            end
+            out[#out + 1] = hl_line("    " .. raw, hl)
+            -- Record this code line for syntax highlighting (0-based row =
+            -- #out-1). The Diff* line highlight provides the bg; the treesitter
+            -- pass layers syntax fg above it (priority composes — verified).
+            if is_code and lang then
+                diff_rows[#diff_rows + 1] = { row = #out - 1, lang = lang }
+            end
+            rendered = rendered + 1
+        end
+    end
+end
+
 --- Append one tool call's lines to `out`: always a rich header (chevron, status
 --- glyph, kind glyph, title); plus metadata/input/output/body/diff rows only
 --- when expanded. Collapsing emits fewer lines; the nui paragraph patch trims
@@ -434,7 +526,8 @@ end
 --- @param is_expanded boolean
 --- @param line_map table<integer, string> 1-based row -> tool_call_id (mutated)
 --- @param effective_status string Status incl. derived "awaiting_permission"
-local function append_tool_call(out, tc, is_expanded, line_map, effective_status)
+--- @param diff_rows table[] accumulator of { row, lang } for diff syntax hl (mutated)
+local function append_tool_call(out, tc, is_expanded, line_map, effective_status, diff_rows)
     local status_icon = STATUS_ICON[effective_status] or "○"
     local kind_icon = KIND_ICON[tc.kind or "other"] or KIND_ICON.other
     local chevron = is_expanded and CHEVRON.expanded or CHEVRON.collapsed
@@ -454,6 +547,14 @@ local function append_tool_call(out, tc, is_expanded, line_map, effective_status
     out[#out + 1] = header
     -- Record the header's row so the toggle key can map cursor -> tool call.
     line_map[#out] = tc.tool_call_id
+
+    -- The diff is an edit's whole point, so it renders ALWAYS — not behind the
+    -- expand toggle. Hiding it would mean uncollapsing every edit to see what
+    -- changed, inverting the common case. Expand instead reveals the SECONDARY
+    -- metadata below (kind/file/status/raw I/O).
+    if tc.diff then
+        append_diff_preview(out, tc.diff, lang_for_path(tc.file_path), diff_rows)
+    end
 
     if not is_expanded then
         return
@@ -479,19 +580,6 @@ local function append_tool_call(out, tc, is_expanded, line_map, effective_status
             out[#out + 1] = hl_line("    │ " .. physical, "Normal")
         end
     end
-
-    if tc.diff then
-        for _, old_line in ipairs(tc.diff.old or {}) do
-            for _, physical in ipairs(vim.split(old_line, "\n")) do
-                out[#out + 1] = hl_line("    - " .. physical, "DiffDelete")
-            end
-        end
-        for _, new_line in ipairs(tc.diff.new or {}) do
-            for _, physical in ipairs(vim.split(new_line, "\n")) do
-                out[#out + 1] = hl_line("    + " .. physical, "DiffAdd")
-            end
-        end
-    end
 end
 
 --- Render the transcript as a list of highlighted NuiLine objects (not a plain
@@ -502,8 +590,9 @@ end
 --- @param ui table View-owned UI signal object (show_thoughts)
 --- @param line_map table<integer, string> tool-call row index (mutated in place each render)
 --- @param agent_rows integer[] 0-indexed agent-prose rows (mutated in place each render)
+--- @param diff_rows table[] { row, lang } diff-code rows for syntax hl (mutated each render)
 --- @return agentic.reactive.SignalValue lines SignalValue producing NuiLine[]
-local function transcript_lines(store, ui, line_map, agent_rows)
+local function transcript_lines(store, ui, line_map, agent_rows, diff_rows)
     -- combine_latest re-emits whenever ANY source signal changes, so the
     -- transcript re-renders on new chunks, new tool calls, status, or when the
     -- show_thoughts toggle flips.
@@ -540,6 +629,10 @@ local function transcript_lines(store, ui, line_map, agent_rows)
                 for i = #agent_rows, 1, -1 do
                     agent_rows[i] = nil
                 end
+                -- And the diff-code row list (diff syntax-highlight regions).
+                for i = #diff_rows, 1, -1 do
+                    diff_rows[i] = nil
+                end
 
                 -- Render the transcript in timeline order. Tool calls appear as
                 -- `tool_call` markers at the point they occurred; their data is
@@ -558,7 +651,8 @@ local function transcript_lines(store, ui, line_map, agent_rows)
                                 tc,
                                 expanded[entry.tool_call_id] == true,
                                 line_map,
-                                effective_status
+                                effective_status,
+                                diff_rows
                             )
                         end
                     elseif entry.kind == "thought" then
@@ -742,26 +836,40 @@ local function coalesce_rows(rows)
     return runs
 end
 
---- Highlight one contiguous agent region [start_row, end_row] (0-based,
---- inclusive) by extracting its text, parsing it with a DETACHED string parser
---- (no buffer attachment, no persistent highlighter — the crash-safe property),
---- and placing markdown highlight extmarks in MARKDOWN_NS, offset back to buffer
---- rows. Clears the namespace over the region first so a re-highlight never
---- stacks duplicate marks. Walks every tree (block markdown + injected
---- markdown_inline + fenced-code languages), layering priority by depth.
+--- Highlight a contiguous buffer region [start_row, end_row] (0-based,
+--- inclusive) with treesitter, crash-safely: extract its text, parse with a
+--- DETACHED string parser (no buffer attachment, no persistent highlighter),
+--- and place highlight extmarks in MARKDOWN_NS, offset back to buffer rows.
+--- Clears the namespace over the region first so a re-highlight never stacks
+--- duplicate marks. Walks every tree (the language + any injected children),
+--- layering priority by depth.
+---
+--- `col_offset` shifts every extmark's columns right — used for diff code lines,
+--- where the buffer line has a gutter prefix (e.g. "    +") but only the code
+--- after it was parsed. `language` defaults to markdown (the agent-prose caller).
 --- @param buf integer transcript buffer
 --- @param start_row integer 0-based inclusive
 --- @param end_row integer 0-based inclusive
-local function highlight_region(buf, start_row, end_row)
-    local text = table.concat(
-        vim.api.nvim_buf_get_lines(buf, start_row, end_row + 1, false),
-        "\n"
-    )
+--- @param language string|nil treesitter language (default "markdown")
+--- @param col_offset integer|nil columns to shift extmarks right (default 0)
+local function highlight_region(buf, start_row, end_row, language, col_offset)
+    language = language or "markdown"
+    col_offset = col_offset or 0
+
+    local raw_lines = vim.api.nvim_buf_get_lines(buf, start_row, end_row + 1, false)
+    -- When col_offset is set, the gutter prefix is identical on every line and
+    -- must be stripped before parsing so the code parses at column 0.
+    if col_offset > 0 then
+        for i, l in ipairs(raw_lines) do
+            raw_lines[i] = l:sub(col_offset + 1)
+        end
+    end
+    local text = table.concat(raw_lines, "\n")
     if text == "" then
         return
     end
 
-    local ok, parser = pcall(vim.treesitter.get_string_parser, text, "markdown")
+    local ok, parser = pcall(vim.treesitter.get_string_parser, text, language)
     if not ok or not parser then
         return
     end
@@ -784,9 +892,9 @@ local function highlight_region(buf, start_row, end_row)
             -- conceallevel); skip them so they don't bloat the extmark count.
             if not (name:find("^spell") or name:find("^nospell") or name:find("^conceal")) then
                 local sr, sc, er, ec = node:range()
-                pcall(vim.api.nvim_buf_set_extmark, buf, MARKDOWN_NS, start_row + sr, sc, {
+                pcall(vim.api.nvim_buf_set_extmark, buf, MARKDOWN_NS, start_row + sr, sc + col_offset, {
                     end_row = start_row + er,
-                    end_col = ec,
+                    end_col = ec + col_offset,
                     hl_group = "@" .. name .. "." .. lang,
                     priority = priority,
                 })
@@ -818,7 +926,8 @@ function View:_main_column()
                 store,
                 self._ui,
                 self._transcript_line_map,
-                self._agent_rows
+                self._agent_rows,
+                self._diff_rows
             ),
             -- focusable so <Tab>/<S-Tab> can navigate between the
             -- transcript and the prompt (nui-components' built-in cycle).
@@ -1268,9 +1377,10 @@ function View:render()
             vim.wo[transcript.winid][0].linebreak = true
             self:_harden_transcript_buffer(transcript.bufnr)
             self:_setup_follow()
-            -- Highlight whatever markdown is already on screen (e.g. a restored
-            -- session renders its full transcript before any streaming).
+            -- Highlight whatever markdown / diff code is already on screen (e.g.
+            -- a restored session renders its full transcript before streaming).
             self:_refresh_markdown()
+            self:_refresh_diffs()
         end
 
         -- Hints are full sentences in a narrow sidebar; wrap so they're legible.
@@ -1551,6 +1661,48 @@ function View:_refresh_markdown()
     end
 end
 
+--- Syntax-highlight the diff CODE lines currently visible (+ margin). Unlike
+--- markdown, diff lines are INTERLEAVED (+/-/context), so they can't be parsed
+--- as one block — each line is highlighted individually via a detached parser
+--- in its file's language, at DIFF_CODE_COL_OFFSET (past the indent + gutter).
+--- The Diff* line highlight supplies the background; this layers syntax fg above
+--- it (priorities compose). Viewport-bounded and crash-safe, like _refresh_markdown.
+--- @private
+function View:_refresh_diffs()
+    if self._closing then
+        return
+    end
+    local transcript = self._renderer:get_component_by_id("transcript")
+    if
+        not (
+            transcript
+            and transcript.bufnr
+            and vim.api.nvim_buf_is_valid(transcript.bufnr)
+            and transcript.winid
+            and vim.api.nvim_win_is_valid(transcript.winid)
+        )
+    then
+        return
+    end
+    local buf = transcript.bufnr
+    local win = transcript.winid
+
+    local line_count = vim.api.nvim_buf_line_count(buf)
+    local info = vim.api.nvim_win_call(win, function()
+        return { top = vim.fn.line("w0"), bot = vim.fn.line("w$") }
+    end)
+    local view_top = math.max(0, info.top - 1 - MARKDOWN_VIEWPORT_MARGIN)
+    local view_bot = math.min(line_count - 1, info.bot - 1 + MARKDOWN_VIEWPORT_MARGIN)
+
+    for _, entry in ipairs(self._diff_rows) do
+        local r = entry.row
+        if r >= view_top and r <= view_bot and r < line_count then
+            -- Single-line region; gutter prefix stripped via the col offset.
+            highlight_region(buf, r, r, entry.lang, DIFF_CODE_COL_OFFSET)
+        end
+    end
+end
+
 --- Throttled _refresh_markdown for the streaming/scroll hot paths. A trailing
 --- throttle (not a restart-debounce): during continuous streaming a restart-
 --- debounce would never fire until the stream paused, so prose would stay
@@ -1565,6 +1717,7 @@ function View:_schedule_markdown()
         self._md_timer = nil
         if not self._closing then
             self:_refresh_markdown()
+            self:_refresh_diffs()
         end
     end, MARKDOWN_THROTTLE_MS)
 end
@@ -1765,9 +1918,40 @@ function View:close()
         self._augroup = nil
     end
 
+    -- Snapshot the component windows BEFORE renderer:close() tears the tree
+    -- down (after which the tree is gone and we can't enumerate them). The
+    -- renderer normally closes them itself; the snapshot is a fallback sweep
+    -- for cases where it doesn't — e.g. a hot-reload that detached this view
+    -- from the module instance that built it, or a partial mount — which would
+    -- otherwise strand the floats as orphans.
+    local component_wins = {}
+    do
+        local ok, tree = pcall(function()
+            return self._renderer:get_component_tree()
+        end)
+        local root = ok and tree and tree[1]
+        if root then
+            if root.winid then
+                component_wins[#component_wins + 1] = root.winid
+            end
+            for _, c in ipairs(root:get_flatten_children()) do
+                if c.winid then
+                    component_wins[#component_wins + 1] = c.winid
+                end
+            end
+        end
+    end
+
     pcall(function()
         self._renderer:close()
     end)
+
+    -- Fallback sweep: close any component window the renderer left open.
+    for _, winid in ipairs(component_wins) do
+        if vim.api.nvim_win_is_valid(winid) then
+            pcall(vim.api.nvim_win_close, winid, true)
+        end
+    end
 
     if self._split_win and vim.api.nvim_win_is_valid(self._split_win) then
         pcall(vim.api.nvim_win_close, self._split_win, true)
