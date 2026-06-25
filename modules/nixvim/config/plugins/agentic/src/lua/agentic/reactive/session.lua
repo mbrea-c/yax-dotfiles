@@ -480,10 +480,10 @@ function Session:cancel()
     end
 end
 
---- Respond to the pending permission by 1-based option index (as numbered in
---- the sidebar). No-op when there's no pending permission or the index is out
---- of range. respond() forwards the chosen optionId to the agent and clears the
---- prompt (see acp_bridge.on_request_permission).
+--- Respond to the HEAD permission by 1-based option index (as numbered in the
+--- sidebar). No-op when there's no pending permission or the index is out of
+--- range. Answers the agent then pops the head, promoting the next queued
+--- request (see the queue-pattern note in session_store.lua).
 --- @param index integer
 function Session:respond_permission(index)
     local pending = self._store:get_permission()
@@ -499,17 +499,15 @@ function Session:respond_permission(index)
         return
     end
     pending.respond(option.optionId)
+    self._store:pop_permission()
 end
 
 --- Cancel the current turn while keeping the session subscribed (cancel_turn,
---- not cancel_session). Resolving the pending permission with a nil option_id
---- sends the cancelled outcome the spec requires.
+--- not cancel_session). Per the ACP spec, ALL pending permission requests must
+--- be answered `cancelled` on cancel — drain the whole queue, not just the head.
 --- @private
 function Session:_cancel_turn()
-    local pending = self._store:get_permission()
-    if pending then
-        pending.respond(nil)
-    end
+    self._store:drain_permissions()
     self._client:cancel_turn(self._session_id --[[@as string]])
     self._store:set_status("idle")
 end

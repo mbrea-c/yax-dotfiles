@@ -13,6 +13,14 @@
       # each MIT — see their LICENSE files) so the whole UI is one plugin we can
       # adapt in place. The reactive (nui-components) UI lives under
       # lua/agentic/reactive.
+      #
+      # Local patches to the vendored libs (search "LOCAL ADAPTATION"):
+      #   - lua/nui-components/component/size.lua: honour a leaf component's
+      #     fixed `size` over its content height (upstream ignored `size` when
+      #     a component reported a content layout, collapsing fixed-size boxes).
+      #   - lua/nui-components/paragraph.lua: truncate the buffer to the rendered
+      #     line count on update (upstream wrote lines by index but never shrank
+      #     the buffer, leaving stale trailing lines when content got shorter).
       agentic-plugin = pkgs.vimUtils.buildVimPlugin {
         name = "agentic-nvim";
         src = ./src;

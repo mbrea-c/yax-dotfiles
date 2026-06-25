@@ -78,28 +78,35 @@ function AcpBridge.build_handlers(store, opts)
 
             local status = tool_call_update.status
             if status == "completed" or status == "failed" then
-                -- A terminal tool status clears any matching permission prompt.
-                -- get_permission() reads through the store's accessor so the
-                -- bridge never touches signal internals directly.
-                local pending = store:get_permission()
-                if
-                    pending
-                    and pending.request.toolCall.toolCallId
-                        == tool_call_update.tool_call_id
-                then
-                    store:set_permission(nil)
+                -- A terminal tool status means its permission request (anywhere
+                -- in the queue, not just the head) is moot. Remove it from the
+                -- queue and answer it `cancelled` so the agent's request id isn't
+                -- left waiting. remove_* takes it out of the queue; respond only
+                -- answers the agent (it does NOT touch the queue), so there's no
+                -- double-pop.
+                local removed = store:remove_permission_for_tool_call(
+                    tool_call_update.tool_call_id
+                )
+                if removed then
+                    removed.respond(nil)
+                end
+                if not store:get_permission() then
+                    store:set_status("generating")
                 end
             end
         end,
 
         on_request_permission = function(request, callback)
             store:set_status("idle")
-            store:set_permission({
+            -- Enqueue (never overwrite): the agent may have several requests in
+            -- flight at once. Each keeps its own respond closure that answers
+            -- ONLY the agent. Queue removal is the caller's job (pop on a user
+            -- answer; remove_* on a terminal status) so respond can't double-pop.
+            -- See the queue-pattern note in session_store.lua.
+            store:enqueue_permission({
                 request = request,
                 respond = function(option_id)
                     callback(option_id)
-                    store:set_permission(nil)
-                    store:set_status("generating")
                 end,
             })
         end,

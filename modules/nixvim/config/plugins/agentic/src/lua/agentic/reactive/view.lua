@@ -112,30 +112,15 @@ vim.api.nvim_set_hl(0, THINKING_TAG_HL, { link = "@comment", default = true })
 local USER_MSG_HL = "AgenticUserMessage"
 vim.api.nvim_set_hl(0, USER_MSG_HL, { fg = "#7aa2f7", italic = true, default = true })
 
-local Line = require("nui.line")
+-- Transcript background: a darker panel fill that visually delimits the
+-- conversation now that the transcript has no border (saves the 2 border rows/
+-- cols). Default-links to NormalFloat (the standard, theme-aware "darker than
+-- Normal" float bg); user-overridable. Applied via the component's winhighlight
+-- (Normal + the borderless float's edges).
+local TRANSCRIPT_BG_HL = "AgenticTranscriptBg"
+vim.api.nvim_set_hl(0, TRANSCRIPT_BG_HL, { link = "NormalFloat", default = true })
 
---- paragraph prepare_lines hook: pad a component's lines with blanks so the
---- buffer never shrinks between renders. nui's paragraph renders by index and
---- never truncates the buffer, so shrinking content (collapsing a tool call,
---- hiding thoughts) otherwise leaves stale trailing lines — duplicate headers.
----
---- Padding only to the window height is NOT enough: a transcript taller than
---- the window can shrink from N lines to M where height < M < N, leaving rows
---- M+1..N stale on screen when scrolled. So pad to a per-component high-water
---- mark of the largest line count ever produced, clamped to at least the window
---- height. The mark lives on the component (reused across renders).
---- @param lines table[] NuiLine objects produced by get_lines
---- @param component table The paragraph component
---- @return table[] padded
-local function pad_to_height(lines, component)
-    local height = component:get_size().height
-    local high_water = math.max(component._agentic_high_water or 0, #lines, height)
-    component._agentic_high_water = high_water
-    while #lines < high_water do
-        table.insert(lines, Line())
-    end
-    return lines
-end
+local Line = require("nui.line")
 
 --- A nui-components SignalValue (the object returned by signal.<key> and its
 --- operators). Methods used here: map, combine_latest, debounce, start_with,
@@ -204,6 +189,13 @@ local SIDEBAR_DEFAULT_MAX = 40
 -- borders, so both columns always render their borders.
 local PANEL_MIN_WIDTH = 50
 
+-- Hard floor on the split HEIGHT. The stacked component floats (transcript,
+-- status, prompt, sidebar boxes) need a minimum number of rows; below this the
+-- center-anchored floats overflow the split and render over adjacent windows.
+-- When the split is shorter than this we hide all the panel's float windows
+-- until there's room again (see _sync_size / _set_floats_hidden).
+local PANEL_MIN_HEIGHT = 10
+
 --- @param store agentic.reactive.SessionStore
 --- @param opts { width?: number, sidebar_min_width?: number, sidebar_max_width?: number, on_submit?: fun(text: string): nil, on_steer?: fun(text: string): nil, on_cancel?: fun(): nil, on_restore?: fun(): nil, on_permission?: fun(index: integer): nil, on_pick_model?: fun(): nil, on_pick_mode?: fun(): nil }|nil
 --- @return agentic.reactive.View view
@@ -238,8 +230,10 @@ function View:new(store, opts)
         -- call under the cursor without re-deriving the layout.
         _transcript_line_map = {},
         -- UI-only state, separate from the session store (which mirrors ACP).
-        -- show_thoughts gates whether thought entries appear in the transcript.
-        _ui = n.create_signal({ show_thoughts = true }),
+        -- show_thoughts gates whether thought entries appear in the transcript;
+        -- follow keeps the transcript auto-scrolled to the bottom while content
+        -- streams in (a per-view preference, like show_thoughts).
+        _ui = n.create_signal({ show_thoughts = true, follow = true }),
         -- nui-components is float-only (every component is a NuiPopup), so a
         -- real split isn't possible. Instead we open a vsplit window and render
         -- this float `relative = "win"` over it: the editor reflows like a true
@@ -377,9 +371,8 @@ end
 
 --- Append one tool call's lines to `out`: always a rich header (chevron, status
 --- glyph, kind glyph, title); plus metadata/input/output/body/diff rows only
---- when expanded. Collapsing emits fewer lines — the transcript paragraph's
---- `pad_to_height` hook overwrites the taller previous render so no stale
---- trailing rows remain.
+--- when expanded. Collapsing emits fewer lines; the nui paragraph patch trims
+--- the buffer to the rendered line count, so no stale trailing rows remain.
 --- @param out table[] accumulator of NuiLines
 --- @param tc agentic.ui.MessageWriter.ToolCallBlock
 --- @param is_expanded boolean
@@ -586,7 +579,9 @@ local function status_line(store)
         :start_with("")
 end
 
---- The rotating hint block. Header comes from the sidebar's border label.
+--- The rotating hint block. Wraps in its window (the hint component sets wrap)
+--- and the box is `size`-fixed, so the sentence shows across a few rows. Header
+--- comes from the sidebar's border label.
 --- @param store agentic.reactive.SessionStore
 --- @return agentic.reactive.SignalValue lines SignalValue producing a string
 local function hint_lines(store)
@@ -618,16 +613,22 @@ local function plan_lines(store)
         :start_with("(no tasks)")
 end
 
---- The permission prompt block. Header comes from the sidebar's border label.
+--- The permission prompt block. Shows the HEAD request's tool + options, and a
+--- "1 of N" line when more permissions are queued behind it (concurrent
+--- requests; see the queue-pattern note in session_store.lua). Header label
+--- comes from the sidebar border.
 --- @param store agentic.reactive.SessionStore
 --- @return agentic.reactive.SignalValue lines SignalValue producing a string
 local function permission_lines(store)
     return store.signal.permission
-        :map(function(perm)
+        :combine_latest(store.signal.permission_count, function(perm, count)
             if not perm then
                 return "(none pending)"
             end
             local out = {}
+            if (count or 1) > 1 then
+                table.insert(out, string.format("(1 of %d pending)", count))
+            end
             local tc = perm.request.toolCall
             table.insert(out, tc.title or tc.toolCallId or "tool call")
             for i, opt in ipairs(perm.request.options) do
@@ -655,12 +656,21 @@ function View:_main_column()
             -- focusable so <Tab>/<S-Tab> can navigate between the
             -- transcript and the prompt (nui-components' built-in cycle).
             is_focusable = true,
-            border_label = "Agentic",
-            -- nui's paragraph renders lines by index and never truncates the
-            -- buffer, so shrinking content (hiding thoughts, a new turn) leaves
-            -- stale trailing lines. Pad with blanks to the window height so the
-            -- buffer never shrinks and old lines are always overwritten.
-            prepare_lines = pad_to_height,
+            -- No border (saves 2 rows + 2 cols and a redundant "Agentic" label);
+            -- a darker background delimits the transcript instead. winhighlight
+            -- maps the float's Normal (and its edges) to the panel-bg group.
+            border_style = "none",
+            window = {
+                highlight = {
+                    Normal = TRANSCRIPT_BG_HL,
+                    FloatBorder = TRANSCRIPT_BG_HL,
+                    NormalFloat = TRANSCRIPT_BG_HL,
+                },
+            },
+            -- No prepare_lines padding needed: our nui-components paragraph patch
+            -- truncates the buffer to the rendered line count, so shrinking
+            -- content (collapsing a tool call, hiding thoughts) no longer leaves
+            -- stale trailing lines. See paragraph.lua on_update.
         }),
         n.paragraph({
             id = "status",
@@ -783,10 +793,25 @@ function View:_sidebar()
             end,
             is_focusable = true,
         }),
+        n.checkbox({
+            id = "toggle_follow",
+            size = 1,
+            label = "Follow streaming",
+            -- When on, the transcript auto-scrolls to the bottom as content
+            -- streams in (see _maybe_follow). Two-way bound like show_thoughts.
+            value = ui.follow,
+            on_change = function(checked)
+                ui.follow = checked
+            end,
+            is_focusable = true,
+        }),
         n.paragraph({
             id = "hint",
-            -- Fixed strip above Tasks; a hint is one short sentence that may wrap
-            -- to ~2 lines, + border. Rotates each turn (store:rotate_hint).
+            -- Fixed-height strip above Tasks. A hint is one sentence that wraps
+            -- (wrap set on this window at render) across ~2 rows; size = 4 =
+            -- border + 2 content rows. Relies on our nui-components Size patch
+            -- that honours fixed `size` for leaf paragraphs (upstream ignores it
+            -- in favour of content height — see size.lua).
             size = 4,
             lines = hint_lines(store),
             is_focusable = false,
@@ -847,10 +872,72 @@ function View:_sync_size()
         split_width = PANEL_MIN_WIDTH + 1
     end
 
-    self._renderer:set_size({
-        width = split_width - 1,
-        height = vim.api.nvim_win_get_height(self._split_win),
-    })
+    local width = split_width - 1
+    local height = vim.api.nvim_win_get_height(self._split_win)
+
+    -- Too short to contain the stacked floats: hide them so they don't overflow
+    -- the split and render over adjacent windows. Re-shown once there's room.
+    -- Skip relayout while hidden (sizing into an overflow is pointless).
+    if height < PANEL_MIN_HEIGHT then
+        self:_set_floats_hidden(true)
+        self._floats_hidden = true
+        return
+    end
+    if self._floats_hidden then
+        self:_set_floats_hidden(false)
+        self._floats_hidden = false
+        -- force a resize below (clear the memo) since the floats just reappeared
+        self._last_w, self._last_h = nil, nil
+    end
+
+    -- Skip the (expensive) renderer relayout when nothing actually changed.
+    -- WinResized fires for many windows / many times during a drag; without
+    -- this guard every event triggers a full float re-render. This is the lag.
+    if self._last_w == width and self._last_h == height then
+        return
+    end
+    self._last_w, self._last_h = width, height
+
+    self._renderer:set_size({ width = width, height = height })
+end
+
+--- Hide or show every component float of this panel via the window `hide`
+--- config (Neovim 0.11+). Used when the split is too short to contain the
+--- floats (they would otherwise overflow into neighbouring windows). Enumerates
+--- the renderer's component tree generically, like _owns_window.
+--- @param hidden boolean
+function View:_set_floats_hidden(hidden)
+    local tree = self._renderer:get_component_tree()
+    local root = tree and tree[1]
+    if not root then
+        return
+    end
+
+    local function apply(winid)
+        if winid and vim.api.nvim_win_is_valid(winid) then
+            pcall(vim.api.nvim_win_set_config, winid, { hide = hidden })
+        end
+    end
+
+    apply(root.winid)
+    for _, component in ipairs(root:get_flatten_children()) do
+        apply(component.winid)
+    end
+end
+
+--- Debounced _sync_size for resize autocmds. A window drag emits a burst of
+--- WinResized events; coalesce them into one relayout after motion settles so
+--- shrinking the split doesn't stutter. Render-time sizing stays synchronous.
+function View:_schedule_sync_size()
+    if self._sync_timer then
+        self._sync_timer:stop()
+    end
+    self._sync_timer = vim.defer_fn(function()
+        self._sync_timer = nil
+        if not self._closing then
+            self:_sync_size()
+        end
+    end, 30)
 end
 
 --- Open the panel: a real right-side vsplit with the reactive float docked over
@@ -883,6 +970,19 @@ function View:render()
                 -- signal read/write asymmetry; _ui is typed `table`).
                 local sv = self._ui.show_thoughts --[[@as agentic.reactive.SignalValue]]
                 self._ui.show_thoughts = not sv:get_value()
+            end,
+        },
+        {
+            mode = { "n" },
+            key = ";;f",
+            handler = function()
+                -- Toggle "Follow streaming"; flipping it on jumps to the bottom.
+                local sv = self._ui.follow --[[@as agentic.reactive.SignalValue]]
+                local now = not sv:get_value()
+                self._ui.follow = now
+                if now then
+                    self:_maybe_follow()
+                end
             end,
         },
         -- Tool-call folds are store state, not Neovim folds (the transcript
@@ -944,6 +1044,22 @@ function View:render()
         },
     }
 
+    -- <C-w> window motions from inside the panel. The component floats aren't in
+    -- the real window tree, so Neovim can't resolve a direction from them and
+    -- <C-w>k/j/l jump arbitrarily. Resolve the motion AS IF standing in the
+    -- backing split window (which IS in the tree, with correct neighbours) and
+    -- focus that target — so <C-w>h/j/k/l behave exactly like they would from
+    -- the split. (<Tab>/<S-Tab> still cycle components within the panel.)
+    for _, dir in ipairs({ "h", "j", "k", "l" }) do
+        table.insert(mappings, {
+            mode = { "n" },
+            key = "<C-w>" .. dir,
+            handler = function()
+                self:_window_move(dir)
+            end,
+        })
+    end
+
     -- Permission response: `;;1`..`;;9` select the matching option from the
     -- pending permission, numbered as shown in the sidebar's Permissions block.
     -- The controller resolves the index against the live request's options.
@@ -982,6 +1098,7 @@ function View:render()
             vim.wo[transcript.winid][0].wrap = true
             vim.wo[transcript.winid][0].linebreak = true
             self:_harden_transcript_buffer(transcript.bufnr)
+            self:_setup_follow()
         end
 
         -- Hints are full sentences in a narrow sidebar; wrap so they're legible.
@@ -1011,24 +1128,25 @@ function View:render()
             { clear = true }
         )
 
-    -- Whole-editor resize (terminal size change) → re-fit.
+    -- Whole-editor resize (terminal size change) → re-fit (debounced).
     vim.api.nvim_create_autocmd("VimResized", {
         group = self._augroup,
         callback = function()
-            self:_sync_size()
+            self:_schedule_sync_size()
         end,
     })
 
     -- Per-window resize (<C-w>>, <C-w>=, mouse-drag, sibling split open/close)
     -- does NOT fire VimResized. WinResized reports the affected windows in
-    -- v:event.windows; re-fit only when our split is among them.
+    -- v:event.windows; re-fit only when our split is among them. Debounced: a
+    -- drag fires a burst of these, and each full relayout is what caused lag.
     vim.api.nvim_create_autocmd("WinResized", {
         group = self._augroup,
         callback = function()
             local windows = vim.v.event.windows or {}
             for _, win in ipairs(windows) do
                 if win == self._split_win then
-                    self:_sync_size()
+                    self:_schedule_sync_size()
                     return
                 end
             end
@@ -1106,6 +1224,32 @@ function View:_split_redirect_target(came_from_owned)
     return "prompt"
 end
 
+--- Handle a <C-w>{h,j,k,l} motion from inside the panel by resolving it as if
+--- the cursor were in the backing split window. The floats have no position in
+--- the real window layout, so a native motion from them is undefined; the split
+--- does, so winnr({dir}) evaluated in its context gives the correct neighbour.
+--- Focuses that neighbour (or no-ops if the direction has none / is the split).
+--- @param dir "h" | "j" | "k" | "l"
+function View:_window_move(dir)
+    if not (self._split_win and vim.api.nvim_win_is_valid(self._split_win)) then
+        return
+    end
+    -- winnr("{dir}") in the split's context = the window number in that
+    -- direction, or the split's own number when there's no neighbour.
+    local target_nr = vim.api.nvim_win_call(self._split_win, function()
+        return vim.fn.winnr(dir)
+    end)
+    local target_win = vim.fn.win_getid(target_nr)
+    if
+        target_win ~= 0
+        and target_win ~= self._split_win
+        and vim.api.nvim_win_is_valid(target_win)
+    then
+        vim.api.nvim_set_current_win(target_win)
+    end
+    -- No neighbour in that direction → stay put (native <C-w> does the same).
+end
+
 --- Move focus to the prompt component window, if valid. Shared by the initial
 --- focus and the WinEnter safety net.
 function View:_focus_prompt()
@@ -1116,6 +1260,70 @@ function View:_focus_prompt()
     if prompt and prompt.winid and vim.api.nvim_win_is_valid(prompt.winid) then
         vim.api.nvim_set_current_win(prompt.winid)
     end
+end
+
+--- Subscribe to transcript content so that, when "Follow streaming" is on, the
+--- transcript scrolls to the bottom as content streams in. Driven by the same
+--- `entries` signal that feeds the transcript; the scroll is scheduled so it
+--- runs AFTER the paragraph's (also-scheduled) buffer write.
+function View:_setup_follow()
+    if self._follow_subscribed then
+        return
+    end
+    self._follow_subscribed = true
+    self._store.signal.entries
+        :get_observable()
+        :subscribe(function()
+            -- Defer past the paragraph's own scheduled buffer write + the
+            -- transcript binding's debounce (TRANSCRIPT_DEBOUNCE_MS) so we scroll
+            -- to the freshly-rendered bottom, not a stale line count. A plain
+            -- vim.schedule can run before the write lands. Coalesced via a timer.
+            if self._follow_timer then
+                self._follow_timer:stop()
+            end
+            self._follow_timer = vim.defer_fn(function()
+                self._follow_timer = nil
+                self:_maybe_follow()
+            end, TRANSCRIPT_DEBOUNCE_MS + 20)
+        end)
+end
+
+--- If follow is on, scroll the transcript window to its last line. Sets the
+--- cursor in the transcript window WITHOUT focusing it (nvim_win_set_cursor on
+--- another window moves its view), so streaming keeps the latest content
+--- visible while the user stays in the prompt. No-op when follow is off or the
+--- user has scrolled up themselves is NOT distinguished — follow is an explicit
+--- toggle, so when on it always pins to the bottom.
+function View:_maybe_follow()
+    if self._closing then
+        return
+    end
+    local follow = self._ui.follow --[[@as agentic.reactive.SignalValue]]
+    if not follow:get_value() then
+        return
+    end
+    local transcript = self._renderer:get_component_by_id("transcript")
+    if
+        not (
+            transcript
+            and transcript.winid
+            and vim.api.nvim_win_is_valid(transcript.winid)
+            and transcript.bufnr
+            and vim.api.nvim_buf_is_valid(transcript.bufnr)
+        )
+    then
+        return
+    end
+    -- Scroll the transcript to the bottom. `normal! G` in the window's context
+    -- is the only method that reliably scrolls an UNFOCUSED float AND is
+    -- wrap-aware (winrestview/topline silently no-ops on an unfocused float, and
+    -- topline arithmetic is wrong under wrap where one logical line spans many
+    -- rows). This moves the TRANSCRIPT window's own cursor — not the user's:
+    -- they're focused in the prompt (or elsewhere), so it's invisible. keepjumps
+    -- avoids touching the jumplist.
+    pcall(vim.api.nvim_win_call, transcript.winid, function()
+        vim.cmd("keepjumps normal! G")
+    end)
 end
 
 --- Wire slash-command completion on the prompt buffer: native completefunc fed
@@ -1255,6 +1463,16 @@ function View:close()
         return
     end
     self._closing = true
+
+    if self._sync_timer then
+        self._sync_timer:stop()
+        self._sync_timer = nil
+    end
+
+    if self._follow_timer then
+        self._follow_timer:stop()
+        self._follow_timer = nil
+    end
 
     if self._augroup then
         pcall(vim.api.nvim_del_augroup_by_id, self._augroup)

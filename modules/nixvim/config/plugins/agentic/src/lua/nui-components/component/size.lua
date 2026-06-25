@@ -212,14 +212,25 @@ function Size:_use_size()
   local parent_direction = parent:get_direction()
   local parent_size = parent:get_size()
 
+  -- LOCAL ADAPTATION (agentic.nvim): an explicit `props.size` wins over the
+  -- component's on_layout content dimension. Upstream always preferred the
+  -- content size when on_layout returned a value, so `size = N` on a leaf
+  -- paragraph (hint / session / permission boxes) was silently ignored and the
+  -- box collapsed to its content height. Honour `size` exactly in the parent's
+  -- stacking axis; keep content sizing on the cross axis and when no size set.
+  -- See modules/.../agentic/default.nix note on vendored nui-components patches.
   if on_layout_value then
     if parent_direction == "row" then
-      local width = on_layout_value.width and self:_include_border_size(on_layout_value.width) or parent_size.width
+      local width = props.size and self:_include_border_size(props.size)
+        or (on_layout_value.width and self:_include_border_size(on_layout_value.width))
+        or parent_size.width
 
       return self:_of(width, parent_size.height)
     end
 
-    local height = on_layout_value.height and self:_include_border_size(on_layout_value.height) or parent_size.height
+    local height = props.size and self:_include_border_size(props.size)
+      or (on_layout_value.height and self:_include_border_size(on_layout_value.height))
+      or parent_size.height
 
     return self:_of(parent_size.width, height)
   end

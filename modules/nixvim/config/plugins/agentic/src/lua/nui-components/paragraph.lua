@@ -187,6 +187,17 @@ function Paragraph:on_update()
       new_line:render(self.bufnr, -1, index)
     end)
 
+    -- LOCAL ADAPTATION (agentic.nvim): truncate the buffer to the new line
+    -- count. Line:render writes each line by index but never shrinks the buffer,
+    -- so a render with fewer lines than the previous one left stale trailing
+    -- lines (e.g. collapsing a tool call, hiding thoughts). Upstream callers
+    -- worked around this by padding lines to the window height (prepare_lines);
+    -- trimming here fixes it at the source so that padding is unnecessary.
+    -- See modules/.../agentic/default.nix note on vendored nui-components patches.
+    if vim.api.nvim_buf_is_valid(self.bufnr) then
+      vim.api.nvim_buf_set_lines(self.bufnr, #lines, -1, false, {})
+    end
+
     if #lines > 0 then
       vim.schedule(function()
         renderer:redraw()

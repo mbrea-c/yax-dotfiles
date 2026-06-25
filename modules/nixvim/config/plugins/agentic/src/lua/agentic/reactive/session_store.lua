@@ -21,7 +21,8 @@ local n = require("nui-components")
 --- @field expanded table<string, boolean> Per-tool-call expansion state, keyed by tool_call_id (absent/false = collapsed)
 --- @field plan agentic.acp.PlanEntry[] Latest plan snapshot
 --- @field status "idle" | "thinking" | "generating" | "busy" Spinner/activity state
---- @field permission agentic.reactive.PendingPermission|nil Active permission prompt
+--- @field permission agentic.reactive.PendingPermission|nil HEAD of the permission queue (the one shown); nil when none pending
+--- @field permission_count integer How many permission requests are pending (head + waiting), for "1 of N" display
 --- @field queued string[] Prompts queued while a turn is in flight (sent in order on turn end)
 --- @field hint string Rotating UI hint shown in the sidebar (rotated each turn)
 --- @field commands agentic.acp.CompletionItem[] Slash-command completion items (always includes /new)
@@ -38,6 +39,32 @@ local n = require("nui-components")
 --- @field request agentic.acp.RequestPermission
 --- @field respond fun(option_id: string|nil): nil
 
+-- ── Response-bearing requests: the queue pattern ────────────────────────────
+--
+-- Some agent→client ACP requests REQUIRE a response: the agent blocks on its
+-- JSON-RPC id until we answer. `session/request_permission` is the only one the
+-- UI currently mediates (fs/read|write are answered directly in ACPClient, not
+-- here). The agent can fire MANY at once — e.g. a read tool without trusted
+-- permission reading 5 files spawns 5 concurrent permission requests.
+--
+-- THE BUG THIS PREVENTS: a single-slot `permission` field made each new request
+-- overwrite the previous one. The overwritten request's `respond` closure was
+-- lost, so its agent-side id was never answered → that tool call hung in
+-- `pending` forever, and the prompt for it never reached the user.
+--
+-- THE PATTERN: hold ALL unanswered requests in a FIFO queue. Each carries its
+-- own `respond` closure (which closes over the correct JSON-RPC id in
+-- ACPClient), so none is ever dropped. Exactly one — the head — is surfaced at
+-- a time (`signal.permission`); answering it pops the head, fires that one's
+-- respond, and promotes the next. Removal-by-id (terminal tool status) answers
+-- the removed request `cancelled` so the agent is never left waiting.
+--
+-- This is the reusable shape for ANY future response-bearing request the UI
+-- mediates: never store a single in-flight obligation in a scalar slot; queue
+-- them, surface one, and guarantee every queued closure is eventually called
+-- (answered or cancelled). See AcpBridge.on_request_permission for the producer
+-- and Session:respond_permission for the consumer.
+
 --- Rotating sidebar hints. Short, keybind-oriented tips; one is shown at a time
 --- and rotated each turn (see rotate_hint / the controller's turn-end handler).
 local HINTS = {
@@ -45,7 +72,7 @@ local HINTS = {
     "za toggles a tool call · zR expand all · zM collapse all",
     "<C-s> submits · <C-x> steers (interrupts the current turn)",
     "<C-c> cancels the running turn",
-    ";;t toggles thinking · ;;r restores a past session",
+    ";;t toggles thinking · ;;f follows streaming · ;;r restores",
     "Prompts sent mid-turn are queued and run when the turn ends",
     ";;1..;;9 answer a permission prompt by its option number",
     ";;m picks the model · ;;M picks the mode",
@@ -53,6 +80,7 @@ local HINTS = {
 
 --- @class agentic.reactive.SessionStore
 --- @field signal table The nui-components signal object (one key per Data field)
+--- @field _permission_queue agentic.reactive.PendingPermission[] FIFO of pending permission requests; signal.permission mirrors the head (see the queue-pattern note above)
 local SessionStore = {}
 SessionStore.__index = SessionStore
 
@@ -118,6 +146,7 @@ function SessionStore:new()
         plan = {},
         status = "idle",
         permission = nil,
+        permission_count = 0,
         queued = {},
         hint = random_hint(),
         commands = to_completion_items({}),
@@ -126,6 +155,7 @@ function SessionStore:new()
 
     local instance = {
         signal = n.create_signal(initial),
+        _permission_queue = {},
     }
 
     return setmetatable(instance, self)
@@ -241,16 +271,55 @@ function SessionStore:set_meta(meta)
     self.signal.meta = merged
 end
 
---- @param permission agentic.reactive.PendingPermission|nil
-function SessionStore:set_permission(permission)
-    self.signal.permission = permission
+--- Publish the head of the permission queue to the reactive signals so the view
+--- shows the current request + a "1 of N" count. Private; every queue mutation
+--- ends by calling this. See the queue-pattern note near PendingPermission.
+--- @private
+function SessionStore:_publish_permission_head()
+    self.signal.permission = self._permission_queue[1]
+    self.signal.permission_count = #self._permission_queue
 end
 
---- Explicit getter used by the bridge, kept symmetric with set_permission so
---- the bridge never reaches into signal internals.
+--- Enqueue a permission request (FIFO). Never overwrites an in-flight request —
+--- that was the bug. The head is surfaced; the rest wait their turn.
+--- @param permission agentic.reactive.PendingPermission
+function SessionStore:enqueue_permission(permission)
+    table.insert(self._permission_queue, permission)
+    self:_publish_permission_head()
+end
+
+--- The currently-shown (head) permission, or nil when the queue is empty.
 --- @return agentic.reactive.PendingPermission|nil
 function SessionStore:get_permission()
-    return self.signal.permission:get_value()
+    return self._permission_queue[1]
+end
+
+--- Remove the head permission (it has been answered by the caller) and promote
+--- the next. The caller is responsible for having invoked the head's `respond`;
+--- this only manages the queue. Returns the removed head, or nil if empty.
+--- @return agentic.reactive.PendingPermission|nil removed
+function SessionStore:pop_permission()
+    local removed = table.remove(self._permission_queue, 1)
+    self:_publish_permission_head()
+    return removed
+end
+
+--- Remove (and return) the queued permission whose tool call matches `id`,
+--- wherever it sits in the queue — used when a tool reaches a terminal status
+--- before the user answered. The caller answers the removed request `cancelled`
+--- so the agent is never left waiting. Returns nil if none matched.
+--- @param tool_call_id string
+--- @return agentic.reactive.PendingPermission|nil removed
+function SessionStore:remove_permission_for_tool_call(tool_call_id)
+    for i, p in ipairs(self._permission_queue) do
+        local tc = p.request and p.request.toolCall
+        if tc and tc.toolCallId == tool_call_id then
+            local removed = table.remove(self._permission_queue, i)
+            self:_publish_permission_head()
+            return removed
+        end
+    end
+    return nil
 end
 
 --- Append a prompt to the queue (held while a turn is in flight). Reassigns the
@@ -299,6 +368,17 @@ function SessionStore:get_commands()
     return self.signal.commands:get_value()
 end
 
+--- Answer every queued permission `cancelled` and empty the queue. Used on
+--- reset/teardown so no agent-side request is left waiting (its id would hang
+--- forever). respond(nil) sends the cancelled outcome (see acp_bridge).
+function SessionStore:drain_permissions()
+    for _, p in ipairs(self._permission_queue) do
+        pcall(p.respond, nil)
+    end
+    self._permission_queue = {}
+    self:_publish_permission_head()
+end
+
 --- Clear all session state back to the initial snapshot (e.g. on /new).
 function SessionStore:reset()
     self.signal.entries = {}
@@ -307,8 +387,10 @@ function SessionStore:reset()
     self.signal.expanded = {}
     self.signal.plan = {}
     self.signal.status = "idle"
-    self.signal.permission = nil
     self.signal.queued = {}
+    -- Cancel + clear pending permissions so the agent isn't left waiting; this
+    -- also resets signal.permission / permission_count via _publish.
+    self:drain_permissions()
     -- meta (provider/agent) persists across reset: it belongs to the client,
     -- not the session, and is re-applied when a new session is created.
 end
