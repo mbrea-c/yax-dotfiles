@@ -75,6 +75,23 @@
           };
         };
 
+        keymaps = [
+          {
+            mode = [ "n" ];
+            key = "<leader><leader>c";
+            action = "<cmd>AgenticReactiveToggle<CR>";
+            options = {
+              desc = "Toggle chat";
+            };
+          }
+        ];
+        custom.which-key.spec = [
+          {
+            __unkeyed-1 = "<leader><leader>";
+            desc = "✨AI slop✨";
+          }
+        ];
+
         # The reactive (nui-components) UI is a separate experimental entry point;
         # register its :AgenticReactive* user commands at startup. Guarded so a
         # load error never breaks the rest of the nvim config.
