@@ -232,12 +232,10 @@ function View:new(store, opts)
         -- transcript render. Lets the per-call toggle key hit-test the tool
         -- call under the cursor without re-deriving the layout.
         _transcript_line_map = {},
-        -- 0-indexed buffer rows that are AGENT prose, rebuilt every render.
-        -- Fed to a markdown treesitter parser as included regions so only agent
-        -- text is markdown-highlighted, never our chrome (see _apply_markdown).
+        -- 0-indexed buffer rows that are AGENT prose, rebuilt every render. Only
+        -- these rows get markdown highlighting (never our chrome); coalesced into
+        -- contiguous regions and highlighted viewport-bounded (_refresh_markdown).
         _agent_rows = {},
-        -- Whether vim.treesitter.start has been called on the transcript buffer.
-        _markdown_started = false,
         -- UI-only state, separate from the session store (which mirrors ACP).
         -- show_thoughts gates whether thought entries appear in the transcript;
         -- follow keeps the transcript auto-scrolled to the bottom while content
@@ -281,6 +279,32 @@ end
 --- while staying imperceptible. (The renderer also debounces layout at 60ms,
 --- but that does not cover per-component buffer content writes.)
 local TRANSCRIPT_DEBOUNCE_MS = 40
+
+-- Our OWN extmark namespace for markdown highlights on agent prose. Deliberately
+-- NOT vim.treesitter.start: that attaches a persistent async highlighter which,
+-- on this wholesale-rewritten + shrinking buffer, re-parsed stale regions and
+-- segfaulted the C parser. We instead place extmarks ourselves from a one-shot
+-- synchronous query pass (see _highlight_markdown_region), so nothing re-parses
+-- behind our back.
+local MARKDOWN_NS = vim.api.nvim_create_namespace("agentic_markdown")
+
+-- Markdown extmark priority. nui places its own per-line highlight extmarks at
+-- the default 4096; ours must exceed that to colour agent prose (rendered as
+-- "Normal" by nui). Layered by language depth so injected fenced-code wins over
+-- inline (bold/code spans) which wins over block markdown (headings/lists).
+local MARKDOWN_BASE_PRIORITY = 4200
+local MARKDOWN_LANG_DEPTH = { markdown = 0, markdown_inline = 1 }
+
+-- How many lines beyond the visible window to also highlight, so a small scroll
+-- reveals already-highlighted text before the scroll handler re-fires.
+local MARKDOWN_VIEWPORT_MARGIN = 40
+
+-- Trailing-throttle window (ms) for markdown refreshes. A restart-debounce would
+-- starve during continuous streaming (it would never fire until the stream
+-- paused); a trailing throttle instead guarantees a refresh roughly every this-
+-- many ms WHILE content streams, and one final refresh after it settles. Sized
+-- just above the transcript debounce so the buffer write has landed first.
+local MARKDOWN_THROTTLE_MS = 60
 
 --- A single placeholder NuiLine for the empty transcript.
 --- @return table[] lines
@@ -695,6 +719,82 @@ local function permission_lines(store)
         :start_with("(none pending)")
 end
 
+--- Coalesce a sorted list of 0-based rows into contiguous [start, end] runs.
+--- Markdown is block-structured: a heading/list/fenced-code block must be parsed
+--- as ONE multi-line range or the parser squashes disjoint single-line ranges
+--- into one document and a heading "bleeds" onto following lines. So contiguous
+--- agent rows become a single region.
+--- @param rows integer[] sorted, 0-based
+--- @return integer[][] list of { start_row, end_row }
+local function coalesce_rows(rows)
+    local runs = {}
+    local i = 1
+    while i <= #rows do
+        local start_row = rows[i]
+        local end_row = start_row
+        while i + 1 <= #rows and rows[i + 1] == end_row + 1 do
+            i = i + 1
+            end_row = rows[i]
+        end
+        runs[#runs + 1] = { start_row, end_row }
+        i = i + 1
+    end
+    return runs
+end
+
+--- Highlight one contiguous agent region [start_row, end_row] (0-based,
+--- inclusive) by extracting its text, parsing it with a DETACHED string parser
+--- (no buffer attachment, no persistent highlighter — the crash-safe property),
+--- and placing markdown highlight extmarks in MARKDOWN_NS, offset back to buffer
+--- rows. Clears the namespace over the region first so a re-highlight never
+--- stacks duplicate marks. Walks every tree (block markdown + injected
+--- markdown_inline + fenced-code languages), layering priority by depth.
+--- @param buf integer transcript buffer
+--- @param start_row integer 0-based inclusive
+--- @param end_row integer 0-based inclusive
+local function highlight_region(buf, start_row, end_row)
+    local text = table.concat(
+        vim.api.nvim_buf_get_lines(buf, start_row, end_row + 1, false),
+        "\n"
+    )
+    if text == "" then
+        return
+    end
+
+    local ok, parser = pcall(vim.treesitter.get_string_parser, text, "markdown")
+    if not ok or not parser then
+        return
+    end
+    pcall(parser.parse, parser, true)
+
+    -- Re-highlight is idempotent: drop this region's prior marks before placing.
+    vim.api.nvim_buf_clear_namespace(buf, MARKDOWN_NS, start_row, end_row + 1)
+
+    parser:for_each_tree(function(tstree, langtree)
+        local lang = langtree:lang()
+        local query = vim.treesitter.query.get(lang, "highlights")
+        if not query then
+            return
+        end
+        local priority = MARKDOWN_BASE_PRIORITY + (MARKDOWN_LANG_DEPTH[lang] or 2)
+        local root = tstree:root()
+        for id, node in query:iter_captures(root, text, 0, -1) do
+            local name = query.captures[id]
+            -- @spell/@conceal are not visible styling here (we set no
+            -- conceallevel); skip them so they don't bloat the extmark count.
+            if not (name:find("^spell") or name:find("^nospell") or name:find("^conceal")) then
+                local sr, sc, er, ec = node:range()
+                pcall(vim.api.nvim_buf_set_extmark, buf, MARKDOWN_NS, start_row + sr, sc, {
+                    end_row = start_row + er,
+                    end_col = ec,
+                    hl_group = "@" .. name .. "." .. lang,
+                    priority = priority,
+                })
+            end
+        end
+    end)
+end
+
 --- The main column: conversation transcript, status line, and prompt input.
 --- @return table component
 function View:_main_column()
@@ -708,6 +808,12 @@ function View:_main_column()
         n.paragraph({
             id = "transcript",
             flex = 1,
+            -- No trailing-space fill: the bg is painted by winhighlight (below),
+            -- not padding, and padded lines wrap into spurious blank rows when the
+            -- window shrinks (on_update doesn't re-run on a pure resize). Without
+            -- fill, line length is width-independent so `wrap` reflows live. See
+            -- the fill adaptation in nui-components/paragraph.lua.
+            fill = false,
             lines = transcript_lines(
                 store,
                 self._ui,
@@ -871,6 +977,9 @@ function View:_sidebar()
         }),
         n.paragraph({
             id = "hint",
+            -- Wraps (wrap set at mount); no fill so a resize doesn't leave
+            -- stale-width padding that wraps into blank rows (see transcript).
+            fill = false,
             -- Fixed-height strip above Tasks. A hint is one sentence that wraps
             -- (wrap set on this window at render) across ~2 rows; size = 4 =
             -- border + 2 content rows. Relies on our nui-components Size patch
@@ -1159,6 +1268,9 @@ function View:render()
             vim.wo[transcript.winid][0].linebreak = true
             self:_harden_transcript_buffer(transcript.bufnr)
             self:_setup_follow()
+            -- Highlight whatever markdown is already on screen (e.g. a restored
+            -- session renders its full transcript before any streaming).
+            self:_refresh_markdown()
         end
 
         -- Hints are full sentences in a narrow sidebar; wrap so they're legible.
@@ -1209,6 +1321,25 @@ function View:render()
                     self:_schedule_sync_size()
                     return
                 end
+            end
+        end,
+    })
+
+    -- Scrolling the transcript into not-yet-highlighted territory: re-fire the
+    -- viewport-bounded markdown refresh. Cheap because already-highlighted
+    -- regions keep their extmarks (minimal-update patch) — this only colours
+    -- newly-revealed prose. Throttled like the streaming path.
+    vim.api.nvim_create_autocmd("WinScrolled", {
+        group = self._augroup,
+        callback = function()
+            if self._closing then
+                return
+            end
+            local transcript = self._renderer:get_component_by_id("transcript")
+            local winid = transcript and transcript.winid
+            -- v:event is keyed by window id; only react to our transcript's scroll.
+            if winid and vim.v.event[tostring(winid)] then
+                self:_schedule_markdown()
             end
         end,
     })
@@ -1343,22 +1474,36 @@ function View:_setup_follow()
             end
             self._follow_timer = vim.defer_fn(function()
                 self._follow_timer = nil
-                -- markdown regions first (cheap), then scroll.
-                self:_apply_markdown()
                 self:_maybe_follow()
             end, TRANSCRIPT_DEBOUNCE_MS + 20)
+            -- Re-highlight visible markdown as prose streams in. Throttled and
+            -- viewport-bounded (see _refresh_markdown), so it stays sub-ms even
+            -- on a thousand-line transcript. Independent of follow: markdown
+            -- should update whether or not the view is pinned to the bottom.
+            self:_schedule_markdown()
         end)
 end
 
---- Apply markdown treesitter highlighting to ONLY the agent-prose rows of the
---- transcript (recorded in self._agent_rows during render). Our chrome (user
---- prefixes, tool headers, sidebar-ish lines) is excluded by setting the
---- markdown parser's included_regions to the agent rows, so it never gets
---- markdown captures. nui's own per-line extmark highlights live in a separate
---- namespace and coexist. Agent rows are rendered flush-left (no prefix), so
---- regions start at column 0 — required for markdown block detection
---- (headings/lists/fenced code).
-function View:_apply_markdown()
+--- Re-highlight the agent-prose markdown that is CURRENTLY VISIBLE (plus a small
+--- margin). Crash-safe and scale-safe:
+---
+---   * Crash-safe: no vim.treesitter.start. Each region is parsed by a DETACHED
+---     string parser and we place the extmarks ourselves (highlight_region). The
+---     original SIGSEGV was a persistent attached highlighter re-parsing a
+---     shrinking buffer with stale included_regions; nothing of that exists here.
+---
+---   * Scale-safe: sessions reach thousands of lines (1M-token context). We only
+---     ever highlight the agent regions intersecting the viewport (+margin), so
+---     the per-refresh cost is bounded by WINDOW HEIGHT, not transcript length.
+---     This is viable precisely because the minimal-update paragraph patch keeps
+---     extmarks on unchanged lines — so a region highlighted once stays
+---     highlighted while it scrolls off and back, and we never redo it. A scroll
+---     into fresh territory re-fires this via the WinScrolled autocmd.
+---
+--- Agent rows are rendered flush-left, so block elements (headings/lists/fenced
+--- code) parse at column 0. _agent_rows is rebuilt every transcript render.
+--- @private
+function View:_refresh_markdown()
     if self._closing then
         return
     end
@@ -1368,59 +1513,60 @@ function View:_apply_markdown()
             transcript
             and transcript.bufnr
             and vim.api.nvim_buf_is_valid(transcript.bufnr)
+            and transcript.winid
+            and vim.api.nvim_win_is_valid(transcript.winid)
         )
     then
         return
     end
     local buf = transcript.bufnr
+    local win = transcript.winid
 
-    -- Build included regions from the agent rows. CONTIGUOUS rows are coalesced
-    -- into one multi-line range: markdown is block-structured, so a heading/list
-    -- spanning several lines must be ONE range, else the parser treats disjoint
-    -- single-line ranges as one squashed document and a heading "bleeds" onto
-    -- following lines. Sorted + merged into [start_row..end_row] runs.
+    -- Visible row band (0-based, inclusive), padded by the margin and clamped.
     local line_count = vim.api.nvim_buf_line_count(buf)
+    local info = vim.api.nvim_win_call(win, function()
+        return { top = vim.fn.line("w0"), bot = vim.fn.line("w$") }
+    end)
+    local view_top = math.max(0, info.top - 1 - MARKDOWN_VIEWPORT_MARGIN)
+    local view_bot = math.min(line_count - 1, info.bot - 1 + MARKDOWN_VIEWPORT_MARGIN)
+
+    -- Agent rows within the visible band, coalesced into contiguous regions so
+    -- block markdown isn't squashed. A region is highlighted whole if ANY of it
+    -- is visible (it was added to `rows` only for its visible portion, but
+    -- coalescing reconnects a run that straddles the band edge — acceptable: the
+    -- margin already over-covers, and a region is at most a single agent reply).
     local rows = {}
     for _, r in ipairs(self._agent_rows) do
-        if r < line_count then
+        if r >= view_top and r <= view_bot and r < line_count then
             rows[#rows + 1] = r
         end
     end
-    table.sort(rows)
-
-    local function line_len(row)
-        return #(vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or "")
-    end
-
-    local ranges = {}
-    local i = 1
-    while i <= #rows do
-        local start_row = rows[i]
-        local end_row = start_row
-        while i + 1 <= #rows and rows[i + 1] == end_row + 1 do
-            i = i + 1
-            end_row = rows[i]
-        end
-        -- one range spanning the contiguous run, col 0 to the last row's end
-        ranges[#ranges + 1] = { start_row, 0, end_row, line_len(end_row) }
-        i = i + 1
-    end
-
-    local ok, parser = pcall(vim.treesitter.get_parser, buf, "markdown")
-    if not ok or not parser then
+    if #rows == 0 then
         return
     end
-    -- One region = list of ranges; restricts the whole markdown tree to them.
-    parser:set_included_regions({ ranges })
+    table.sort(rows)
 
-    if not self._markdown_started then
-        self._markdown_started = true
-        pcall(vim.treesitter.start, buf, "markdown")
-    else
-        pcall(function()
-            parser:parse()
-        end)
+    for _, run in ipairs(coalesce_rows(rows)) do
+        highlight_region(buf, run[1], run[2])
     end
+end
+
+--- Throttled _refresh_markdown for the streaming/scroll hot paths. A trailing
+--- throttle (not a restart-debounce): during continuous streaming a restart-
+--- debounce would never fire until the stream paused, so prose would stay
+--- uncoloured for the whole turn. This guarantees a refresh ~every
+--- MARKDOWN_THROTTLE_MS while content flows, plus a final one after it settles.
+--- @private
+function View:_schedule_markdown()
+    if self._md_timer then
+        return -- a refresh is already pending within this throttle window
+    end
+    self._md_timer = vim.defer_fn(function()
+        self._md_timer = nil
+        if not self._closing then
+            self:_refresh_markdown()
+        end
+    end, MARKDOWN_THROTTLE_MS)
 end
 
 --- If follow is on, scroll the transcript window to its last line. Sets the
@@ -1607,6 +1753,11 @@ function View:close()
     if self._follow_timer then
         self._follow_timer:stop()
         self._follow_timer = nil
+    end
+
+    if self._md_timer then
+        self._md_timer:stop()
+        self._md_timer = nil
     end
 
     if self._augroup then

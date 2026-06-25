@@ -206,6 +206,12 @@ function Registry.current_session()
     return tab_session[vim.api.nvim_get_current_tabpage()]
 end
 
+--- The current tab's view, if any (test/inspection hook).
+--- @return agentic.reactive.View|nil
+function Registry.current_view()
+    return views[vim.api.nvim_get_current_tabpage()]
+end
+
 --- Reset all registry state (test hook). Closes any open views first so their
 --- windows don't linger as orphans; does NOT cancel sessions' ACP clients.
 function Registry._reset()

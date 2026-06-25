@@ -20,6 +20,10 @@ function Paragraph:init(props, popup_options)
       align = "left",
       truncate = false,
       max_lines = nil,
+      -- LOCAL ADAPTATION (agentic.nvim): when false, left-aligned lines are not
+      -- right-padded with trailing spaces to the window width. Default true
+      -- preserves upstream behaviour. See _calculate_gap_width.
+      fill = true,
     }, props),
     fn.deep_merge({
       buf_options = {
@@ -38,12 +42,28 @@ function Paragraph:prop_types()
     align = "string",
     truncate = "boolean",
     max_lines = "number",
+    fill = "boolean",
   }
 end
 
 function Paragraph:_calculate_gap_width(max_width, text_width)
   local props = self:get_props()
   local align, truncate = props.align, props.truncate
+
+  -- LOCAL ADAPTATION (agentic.nvim): `fill = false` suppresses the right-gap
+  -- padding that left-aligned lines otherwise get (padding each line with
+  -- trailing spaces out to the window width). That padding is baked into the
+  -- buffer text at render time, so it's sized to the width AT RENDER — and
+  -- on_update does NOT re-run on a pure window resize. With `wrap` on, a line
+  -- still padded to a now-wider width wraps into spurious blank rows when the
+  -- window shrinks (the "layout corruption after resize"). We don't need the
+  -- fill at all: the transcript's background is painted by winhighlight
+  -- (Normal -> AgenticTranscriptBg) across the whole window, not by space
+  -- characters. With no padding, line length is width-independent and Neovim's
+  -- own `wrap` reflows live on resize — no re-render needed.
+  if align == "left" and props.fill == false then
+    return 0, 0
+  end
 
   local gap_width = max_width - text_width
   if align == "left" and not truncate then
@@ -151,6 +171,24 @@ function Paragraph:on_layout()
   }
 end
 
+-- LOCAL ADAPTATION (agentic.nvim): a stable string fingerprint of a NuiLine
+-- capturing both its text and its highlighting, used by the minimal-update
+-- diff in on_update so a highlight-only change still forces a re-render. Each
+-- segment contributes its content + hl_group + hl_eol (the extmark fields we
+-- vary); cheap to build and compare.
+function Paragraph:_line_signature(line)
+  local parts = {}
+  for _, text in ipairs(line._texts or {}) do
+    local ex = text.extmark or {}
+    parts[#parts + 1] = text:content()
+      .. "\1"
+      .. tostring(ex.hl_group)
+      .. "\1"
+      .. tostring(ex.hl_eol)
+  end
+  return table.concat(parts, "\2")
+end
+
 function Paragraph:on_update()
   self:modify_buffer_content(function()
     local renderer = self:get_renderer()
@@ -164,6 +202,22 @@ function Paragraph:on_update()
     end
 
     local width = (self._private.last_width or size.width) - border_delta_size.width
+
+    -- LOCAL ADAPTATION (agentic.nvim): MINIMAL UPDATE. Only rewrite a line when
+    -- it actually changed since the last render. Upstream unconditionally
+    -- `nvim_buf_set_lines`-rewrote EVERY line every render; during streaming
+    -- (a render every ~40ms) that churned the whole buffer constantly —
+    -- corrupting any extmarks we (or features like markdown highlighting) place
+    -- on stable lines, and adding flicker. Skipping unchanged lines leaves their
+    -- text AND extmarks intact.
+    --
+    -- "Changed" is decided by a per-line SIGNATURE (content + each segment's
+    -- highlight), compared against the previous render's signatures cached on
+    -- the component. This catches highlight-only changes too (same text, new
+    -- colour — e.g. a tool-call status recolour), so no stale highlight survives.
+    -- See modules/.../agentic/default.nix note on vendored nui-components patches.
+    local prev_sigs = self._private.line_signatures or {}
+    local new_sigs = {}
 
     fn.ieach(lines, function(line, index)
       local new_line = Line()
@@ -184,8 +238,16 @@ function Paragraph:on_update()
         new_line:append(string.rep(" ", right_gap_width))
       end
 
-      new_line:render(self.bufnr, -1, index)
+      local sig = self:_line_signature(new_line)
+      new_sigs[index] = sig
+
+      -- Re-render only when this row's content or highlighting changed.
+      if prev_sigs[index] ~= sig then
+        new_line:render(self.bufnr, -1, index)
+      end
     end)
+
+    self._private.line_signatures = new_sigs
 
     -- LOCAL ADAPTATION (agentic.nvim): truncate the buffer to the new line
     -- count. Line:render writes each line by index but never shrinks the buffer,

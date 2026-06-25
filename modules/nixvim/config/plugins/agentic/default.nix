@@ -18,9 +18,20 @@
       #   - lua/nui-components/component/size.lua: honour a leaf component's
       #     fixed `size` over its content height (upstream ignored `size` when
       #     a component reported a content layout, collapsing fixed-size boxes).
-      #   - lua/nui-components/paragraph.lua: truncate the buffer to the rendered
-      #     line count on update (upstream wrote lines by index but never shrank
-      #     the buffer, leaving stale trailing lines when content got shorter).
+      #   - lua/nui-components/paragraph.lua: (1) truncate the buffer to the
+      #     rendered line count on update (upstream wrote lines by index but
+      #     never shrank the buffer, leaving stale trailing lines when content
+      #     got shorter); (2) minimal update — only rewrite a line when its
+      #     content (or highlighting) changed, so stable lines keep their text +
+      #     extmarks and the whole buffer isn't churned every ~40ms streaming
+      #     render (this is also what lets markdown highlight extmarks persist on
+      #     unchanged lines, so the markdown pass stays viewport-bounded); (3) a
+      #     `fill` prop (default true) — when false, left-aligned lines aren't
+      #     right-padded with trailing spaces to the window width. on_update does
+      #     NOT re-run on a pure resize, so that padding goes stale and, with
+      #     `wrap`, wraps into blank rows when the window shrinks (the resize
+      #     corruption). The transcript bg is painted by winhighlight, not
+      #     padding, so fill=false is purely beneficial there.
       #   - lua/nui-components/component/init.lua + lua/nui/layout/init.lua: lower
       #     the panel's float zindex (30 / 29) so transient popups like
       #     vim.ui.select render above it (upstream's 100 was >= snacks' picker
