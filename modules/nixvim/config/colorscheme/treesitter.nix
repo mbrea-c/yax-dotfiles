@@ -230,10 +230,10 @@
             fg = desaturate 0.2 palette.color3;
           };
           "@markup.raw" = {
-            fg = palette.red;
+            fg = palette.foreground |> (darken 0.23);
           };
           "@markup.raw.block" = {
-            fg = palette.red;
+            fg = palette.foreground |> (darken 0.23);
           };
           # Fence (```) and code-span (`) delimiters, separate from code body.
           "@markup.raw.delimiter" = {
