@@ -994,6 +994,16 @@ function View:_main_column()
             max_lines = 10,
             border_label = "Prompt",
             is_focusable = true,
+            -- Seed the border highlight (FloatBorder → the normal-mode group) so
+            -- the prompt window starts WITH a winhighlight. nui's
+            -- Border:set_highlight parses the existing winhighlight, which crashes
+            -- on nil — so the border must be seeded here for the mode-driven
+            -- recolour (_apply_prompt_border) to work. Also sets the initial colour.
+            window = {
+                highlight = {
+                    FloatBorder = PROMPT_BORDER_HL.normal,
+                },
+            },
             mappings = function(component)
                 -- Send the prompt's value via `action` (submit or steer), then
                 -- clear the buffer. The value is buffer-backed (an on_lines
@@ -1770,33 +1780,26 @@ function View:_schedule_markdown()
     end, MARKDOWN_THROTTLE_MS)
 end
 
---- Recolour the prompt window's border to reflect the permission `mode` (the
---- border doubles as a mode indicator). Per-window via winhighlight (FloatBorder
---- → the mode's group), so it never recolours a shared group globally — safe
---- with multiple views on different sessions. Preserves any other winhighlight
---- the prompt window already carries by only replacing the FloatBorder mapping.
+--- Recolour the prompt's border to reflect the permission `mode` (the border
+--- doubles as a mode indicator). The border is rendered in a SEPARATE window
+--- from the content (nui Border), with its own winhighlight — so setting the
+--- content window's winhighlight does nothing to the border. nui's
+--- Border:set_highlight is the correct API: it remaps FloatBorder on the border
+--- window (and the popup's stored win_options). Per-component, so it never
+--- recolours a shared group globally — safe with multiple views.
 --- @param mode agentic.reactive.PermissionMode
 function View:_apply_prompt_border(mode)
     if self._closing then
         return
     end
     local prompt = self._renderer:get_component_by_id("prompt")
-    if not (prompt and prompt.winid and vim.api.nvim_win_is_valid(prompt.winid)) then
+    if not (prompt and prompt.border and type(prompt.border.set_highlight) == "function") then
         return
     end
     local group = PROMPT_BORDER_HL[mode] or PROMPT_BORDER_HL.normal
-
-    -- Rebuild winhighlight, replacing only the FloatBorder entry and keeping the
-    -- rest (split on ",", drop any existing FloatBorder:..., append ours).
-    local current = vim.wo[prompt.winid].winhighlight or ""
-    local parts = {}
-    for entry in current:gmatch("[^,]+") do
-        if not entry:match("^FloatBorder:") then
-            parts[#parts + 1] = entry
-        end
-    end
-    parts[#parts + 1] = "FloatBorder:" .. group
-    vim.wo[prompt.winid][0].winhighlight = table.concat(parts, ",")
+    pcall(function()
+        prompt.border:set_highlight(group)
+    end)
 end
 
 --- Subscribe the prompt border to the permission-mode signal so it recolours

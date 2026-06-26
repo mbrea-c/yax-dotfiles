@@ -323,13 +323,46 @@ end
 --- merged — by-name merging across two lists is ambiguous; a provider wanting
 --- "global + extras" restates them). Returns {} when neither is set. The AGENT
 --- spawns these; we only pass the spec through ACP (session/new mcpServers).
+---
+--- Each server entry gets $NVIM (this editor's socket) injected into its OWN
+--- `env` so a server like nvim-mcp's shim can connect back here — UNLESS it
+--- already sets NVIM. This is deliberately per-server, NOT on the agent's
+--- process env: Kiro treats a set $NVIM as "inside a Neovim terminal" and exits
+--- (breaks session creation). Per-server env reaches only that subprocess.
 --- @return agentic.acp.McpServer[]
 function Session:_resolve_mcp_servers()
     local provider_cfg = Config.acp_providers[self._provider_name]
-    if provider_cfg and provider_cfg.mcpServers then
-        return provider_cfg.mcpServers
+    local servers = (provider_cfg and provider_cfg.mcpServers)
+        or Config.mcp_servers
+        or {}
+
+    local socket = vim.v.servername
+    if not socket or socket == "" then
+        return servers
     end
-    return Config.mcp_servers or {}
+
+    -- Copy + ensure each server's env carries NVIM (don't mutate config tables).
+    local resolved = {}
+    for _, srv in ipairs(servers) do
+        local env = {}
+        local has_nvim = false
+        for _, e in ipairs(srv.env or {}) do
+            env[#env + 1] = e
+            if e.name == "NVIM" then
+                has_nvim = true
+            end
+        end
+        if not has_nvim then
+            env[#env + 1] = { name = "NVIM", value = socket }
+        end
+        resolved[#resolved + 1] = {
+            name = srv.name,
+            command = srv.command,
+            args = srv.args,
+            env = env,
+        }
+    end
+    return resolved
 end
 
 --- Show a picker of restorable sessions for the current cwd and restore the
