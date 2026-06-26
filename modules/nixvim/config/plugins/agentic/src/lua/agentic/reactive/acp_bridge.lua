@@ -13,63 +13,16 @@ local AcpBridge = {}
 --
 -- ACP HAS a standard plan channel (sessionUpdate="plan" → PlanEntry[]), which we
 -- handle in apply_session_update and surface in the Tasks sidebar. But Kiro does
--- NOT emit plan updates — it ships its todo list as a regular TOOL CALL (a
--- Kiro-internal "task list" tool). Plans are optional in ACP, so this is a
--- legitimate-but-non-standard choice; a generic ACP client sees nothing in the
--- plan channel. This adapter recognizes that tool call and mirrors its tasks
--- into the plan store so the Tasks sidebar populates (the tool call still also
--- renders inline in the transcript).
+-- NOT emit plan updates — it drives a STATEFUL task-list TOOL (commands: create,
+-- complete, update) as regular tool calls. Plans are optional in ACP, so this is
+-- a legitimate-but-non-standard choice; a generic ACP client sees nothing in the
+-- plan channel. We mirror Kiro's task tool into the plan store so the Tasks
+-- sidebar populates (the tool call also still renders inline in the transcript).
 --
--- Identified structurally (not by tool name, which we don't retain): the tool's
--- `output.items[].Json.tasks` is a list of { id, task_description, completed },
--- carrying the LIVE completion state — so it updates as Kiro progresses (each
--- create/update/complete call re-emits the full list). We also fall back to
--- `input.tasks` ({ task_description, details }) for the create call before output
--- lands, though those have no completion state (all pending).
-
---- Extract a plan (agentic.acp.PlanEntry[]) from a Kiro task-list tool call, or
---- nil if this tool call isn't one. Prefers `output` (has completion state).
---- @param tc table tool call block (with .input / .output)
---- @return agentic.acp.PlanEntry[]|nil
-local function kiro_tasks_to_plan(tc)
-    -- Prefer output.items[*].Json.tasks (live completed flags).
-    local out = type(tc.output) == "table" and tc.output or nil
-    local items = out and out.items
-    if type(items) == "table" then
-        for _, item in ipairs(items) do
-            local json = type(item) == "table" and item.Json
-            local tasks = type(json) == "table" and json.tasks
-            if type(tasks) == "table" and #tasks > 0 then
-                local plan = {}
-                for _, t in ipairs(tasks) do
-                    plan[#plan + 1] = {
-                        content = t.task_description or t.content or "(task)",
-                        status = t.completed and "completed" or "pending",
-                        priority = "medium",
-                    }
-                end
-                return plan
-            end
-        end
-    end
-
-    -- Fallback: input.tasks (create call, before output) — no completion state.
-    local input = type(tc.input) == "table" and tc.input or nil
-    local in_tasks = input and input.tasks
-    if type(in_tasks) == "table" and #in_tasks > 0 then
-        local plan = {}
-        for _, t in ipairs(in_tasks) do
-            plan[#plan + 1] = {
-                content = t.task_description or t.content or "(task)",
-                status = "pending",
-                priority = "medium",
-            }
-        end
-        return plan
-    end
-
-    return nil
-end
+-- The intelligence lives in SessionStore:apply_kiro_task_command — it must be
+-- STATEFUL because `complete` sends only completed_task_ids with an EMPTY output,
+-- so completion can't be read from a single call; it's applied against the
+-- remembered task list. The bridge just forwards each tool call's input there.
 
 --- Map an ACP session/update message onto store mutations.
 --- Tool calls and permissions arrive via dedicated handlers, so this only
@@ -135,25 +88,20 @@ function AcpBridge.build_handlers(store, opts)
 
         on_tool_call = function(tool_call)
             store:upsert_tool_call(tool_call)
-            -- Mirror a Kiro task-list tool call into the plan store (Kiro doesn't
-            -- use ACP's plan channel; see kiro_tasks_to_plan). Source "tool" defers
-            -- to a real ACP plan if the agent ever sends one (set_plan rules).
-            local plan = kiro_tasks_to_plan(tool_call)
-            if plan then
-                store:set_plan(plan, "tool")
-            end
+            -- Mirror Kiro's stateful task-list tool into the plan store (Kiro
+            -- doesn't use ACP's plan channel). create/complete/update are applied
+            -- against remembered state — crucially the `complete` command carries
+            -- only completed_task_ids with an EMPTY output, so it must be applied
+            -- from input. See SessionStore:apply_kiro_task_command.
+            store:apply_kiro_task_command(tool_call.input)
         end,
 
         on_tool_call_update = function(tool_call_update)
             store:upsert_tool_call(tool_call_update)
-            -- Re-mirror on updates so task completion state tracks live. The
-            -- store keeps the FULL tool call (upsert merges), so read it back to
-            -- get input+output together rather than just this delta.
+            -- The merged tool call carries the full input (upsert deep-merges);
+            -- re-apply so a task command seen across call/update still lands.
             local merged = store.signal.tool_calls:get_value()[tool_call_update.tool_call_id]
-            local plan = kiro_tasks_to_plan(merged or tool_call_update)
-            if plan then
-                store:set_plan(plan, "tool")
-            end
+            store:apply_kiro_task_command((merged or tool_call_update).input)
 
             local status = tool_call_update.status
             if status == "completed" or status == "failed" then

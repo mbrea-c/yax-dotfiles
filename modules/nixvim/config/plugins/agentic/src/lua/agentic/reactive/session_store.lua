@@ -356,6 +356,76 @@ function SessionStore:set_plan(entries, source)
     return true
 end
 
+-- ── Kiro task-list tool (stateful) ──────────────────────────────────────────
+--
+-- Kiro doesn't use ACP's plan channel; it drives a STATEFUL task-list tool with
+-- commands. We keep the canonical task list here (id-ordered) and re-project it
+-- into the plan signal (source "tool") after each command, so completion deltas
+-- are applied against remembered state:
+--   create   — input.tasks = [{ task_description, ... }]; (re)establishes the
+--              list. ids are assigned 1..N (Kiro's output uses string ids "1"..).
+--   complete — input.completed_task_ids = ["1","3"]; marks those done. Output is
+--              EMPTY on this command, so it MUST be applied from input against
+--              the remembered list (the bug this fixes).
+--   update   — input.tasks may replace/extend; treated like create if present.
+-- Unknown/!tool commands are ignored. Defers to an ACP plan via set_plan source.
+
+--- Apply a Kiro task-list tool-call input to the remembered task state and
+--- re-project the plan. Returns true if this was a recognized task command.
+--- @param input table the tool call's rawInput (.command, .tasks, .completed_task_ids)
+--- @return boolean handled
+function SessionStore:apply_kiro_task_command(input)
+    if type(input) ~= "table" or type(input.command) ~= "string" then
+        return false
+    end
+    local cmd = input.command
+
+    if cmd == "create" or cmd == "update" then
+        local tasks = input.tasks
+        if type(tasks) ~= "table" then
+            return false
+        end
+        -- (Re)build the id-ordered task list. Kiro numbers tasks "1".."N".
+        local list = {}
+        for i, t in ipairs(tasks) do
+            list[#list + 1] = {
+                id = tostring(i),
+                content = t.task_description or t.content or "(task)",
+                completed = t.completed == true,
+            }
+        end
+        self._kiro_tasks = list
+    elseif cmd == "complete" then
+        local ids = input.completed_task_ids
+        if type(ids) ~= "table" or not self._kiro_tasks then
+            return false
+        end
+        local done = {}
+        for _, id in ipairs(ids) do
+            done[tostring(id)] = true
+        end
+        for _, t in ipairs(self._kiro_tasks) do
+            if done[t.id] then
+                t.completed = true
+            end
+        end
+    else
+        return false -- unrecognized command (e.g. delete/clear not yet modeled)
+    end
+
+    -- Project to PlanEntry[] and publish via the source-aware setter.
+    local plan = {}
+    for _, t in ipairs(self._kiro_tasks or {}) do
+        plan[#plan + 1] = {
+            content = t.content,
+            status = t.completed and "completed" or "pending",
+            priority = "medium",
+        }
+    end
+    self:set_plan(plan, "tool")
+    return true
+end
+
 --- @param status "idle" | "thinking" | "generating" | "busy"
 function SessionStore:set_status(status)
     self.signal.status = status
@@ -515,6 +585,7 @@ function SessionStore:reset()
     self.signal.expanded = {}
     self.signal.plan = {}
     self._plan_source = nil -- forget which source owned the plan
+    self._kiro_tasks = nil -- forget remembered Kiro task-list state
     self.signal.status = "idle"
     self.signal.queued = {}
     -- Cancel + clear pending permissions so the agent isn't left waiting; this
