@@ -707,7 +707,10 @@ local function transcript_lines(store, ui, line_map, agent_rows, diff_rows)
                         -- unchanged by alignment, so agent_rows tracking is intact.
                         local agent_lines = vim.split(entry.text, "\n")
                         if conceal_markdown then
-                            agent_lines = MarkdownTable.format_lines(agent_lines)
+                            -- conceal=true: measure cell widths by VISIBLE width so
+                            -- columns align to what the user sees once markdown
+                            -- markers (**, `, _) inside cells are concealed.
+                            agent_lines = MarkdownTable.format_lines(agent_lines, true)
                         end
                         for _, text in ipairs(agent_lines) do
                             out[#out + 1] = hl_line(text, ENTRY_HL.agent or "Normal")
@@ -928,32 +931,63 @@ local function highlight_region(buf, start_row, end_row, language, col_offset, c
     -- Re-highlight is idempotent: drop this region's prior marks before placing.
     vim.api.nvim_buf_clear_namespace(buf, MARKDOWN_NS, start_row, end_row + 1)
 
+    -- Replicate nvim's own treesitter highlighter ordering so overlapping captures
+    -- resolve EXACTLY as in a normal markdown buffer. The highlighter places marks
+    -- with priority + an incrementing `_subpriority`, so a capture iterated LATER
+    -- wins its cell over an earlier one of equal priority (e.g. @markup.heading.marker
+    -- over @markup.heading.1 on the `#`). Our marks are PERSISTENT (not ephemeral),
+    -- so without an explicit subpriority they tie-break by extmark id — which our
+    -- clear+re-place-per-refresh churn reassigns unpredictably, causing the
+    -- non-deterministic "heading.1 overrides the marker" we saw. An incrementing
+    -- _subpriority in iteration order removes that dependence on id entirely.
+    -- (See nvim runtime lua/vim/treesitter/highlighter.lua: _subpriority.)
+    local subpriority = 0
     parser:for_each_tree(function(tstree, langtree)
         local lang = langtree:lang()
         local query = vim.treesitter.query.get(lang, "highlights")
         if not query then
             return
         end
-        local priority = MARKDOWN_BASE_PRIORITY + (MARKDOWN_LANG_DEPTH[lang] or 2)
+        -- Deeper language layers (injected inline/code) sit above the block layer.
+        local base = MARKDOWN_BASE_PRIORITY + (MARKDOWN_LANG_DEPTH[lang] or 2) * 1000
         local root = tstree:root()
-        -- Line lengths of the parsed region text, for clamping multi-row captures.
+        -- Line texts of the parsed region, for clamping multi-row captures below.
         local region_lines = vim.split(text, "\n")
         for id, node in query:iter_captures(root, text, 0, -1) do
             local name = query.captures[id]
             local sr, sc, er, ec = node:range()
-            -- CLAMP multi-row captures to their START line. Some markdown captures
-            -- (notably @markup.heading.N) span to the NEXT line's col 0 when a body
-            -- line follows — so the SAME heading is single-line when alone and
-            -- multi-line when followed by text. A multi-line extmark resolves
-            -- overlap at its start cell differently than a single-line one, so the
-            -- heading marker (@markup.heading.marker, placed later, should win) got
-            -- non-deterministically overridden by @markup.heading.N as text
-            -- streamed in or the viewport region shifted. Ending every capture at
-            -- its own line keeps overlap resolution stable + matches a normal
-            -- markdown buffer (where the whole doc is parsed once with fixed ranges).
+            subpriority = subpriority + 1
+            -- ENCODE "later capture wins" VIA PRIORITY. nvim's own highlighter
+            -- resolves overlapping captures so the one emitted LATER by the query
+            -- wins (e.g. @markup.heading.marker over @markup.heading.1 on the `#`).
+            -- It does this with ephemeral extmarks + an internal _subpriority, which
+            -- does NOT reliably carry over to our PERSISTENT extmarks (verified: at
+            -- equal priority our marks tie-break by extmark id, which our
+            -- clear+re-place churn reorders — giving the wrong, non-deterministic
+            -- winner). Priority is the only DOCUMENTED, reliable lever ("highest
+            -- priority drawn last"), so we make priority strictly increase in
+            -- emission order: a later capture always outranks the earlier ones it
+            -- overlaps. This reproduces canonical "last wins" deterministically.
+            local priority = base + subpriority
+            -- CLAMP multi-row captures to their start line so a heading body
+            -- highlight can't bleed onto the next line (it spans to next-row col 0
+            -- when a body line follows).
             if er > sr then
                 er = sr
                 ec = #(region_lines[sr + 1] or "")
+            end
+            -- SUPPRESS injected-language captures on a code FENCE line. The
+            -- markdown injection range for a fenced block can include the closing
+            -- ``` line, so the embedded language parses the fence as code (e.g.
+            -- python reads ``` as an unterminated string → @string.python on the
+            -- fence). Markdown's own @markup.raw.delimiter should own the fence, so
+            -- drop any non-markdown capture landing on a fence row.
+            local is_injected = lang ~= "markdown" and lang ~= "markdown_inline"
+            if is_injected then
+                local line_text = region_lines[sr + 1] or ""
+                if line_text:match("^%s*```") or line_text:match("^%s*~~~") then
+                    goto continue
+                end
             end
             if name:find("^conceal") then
                 -- @conceal marks the syntax markers (**, `, _, #). Hide them with
@@ -977,6 +1011,7 @@ local function highlight_region(buf, start_row, end_row, language, col_offset, c
                     priority = priority,
                 })
             end
+            ::continue::
         end
     end)
 end

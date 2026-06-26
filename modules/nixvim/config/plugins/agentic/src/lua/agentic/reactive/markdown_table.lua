@@ -14,15 +14,63 @@
 
 local M = {}
 
---- Display width of a string (wide chars count as 2). Falls back to byte length
---- if vim isn't available (keeps the module unit-testable in plain Lua).
+--- Raw display width of a string (wide chars count as 2). Falls back to byte
+--- length if vim isn't available (keeps the module unit-testable in plain Lua).
 --- @param s string
 --- @return integer
-local function width(s)
+local function raw_width(s)
     if vim and vim.fn and vim.fn.strdisplaywidth then
         return vim.fn.strdisplaywidth(s)
     end
     return #s
+end
+
+--- Number of display cells a markdown marker run would CONCEAL in `s` — the
+--- @conceal-captured characters the markdown_inline parser identifies (the `**`,
+--- `_`, `` ` ``, `~~` delimiters). Used so column widths/padding reflect what the
+--- user actually SEES when conceal is on (e.g. `**bold**` displays as 4 cells,
+--- not 8). Only parses when `s` contains a potential marker char (cheap guard).
+--- @param s string
+--- @return integer concealed display cells
+local function concealed_width(s)
+    if not (vim and vim.treesitter) then
+        return 0
+    end
+    if not s:find("[%*_`~]") then
+        return 0 -- no marker chars → nothing concealed; skip the parse
+    end
+    local ok, parser = pcall(vim.treesitter.get_string_parser, s, "markdown_inline")
+    if not ok or not parser then
+        return 0
+    end
+    pcall(parser.parse, parser, true)
+    local hidden = 0
+    parser:for_each_tree(function(tstree, langtree)
+        local q = vim.treesitter.query.get(langtree:lang(), "highlights")
+        if not q then
+            return
+        end
+        for id, node in q:iter_captures(tstree:root(), s, 0, -1) do
+            if q.captures[id]:find("^conceal") then
+                local _, sc, _, ec = node:range()
+                hidden = hidden + (ec - sc)
+            end
+        end
+    end)
+    return hidden
+end
+
+--- Visible display width of a cell. When `conceal` is true, subtracts the markdown
+--- markers that conceal hides, so aligned columns match what the user sees.
+--- @param s string
+--- @param conceal boolean|nil
+--- @return integer
+local function width(s, conceal)
+    local w = raw_width(s)
+    if conceal then
+        w = w - concealed_width(s)
+    end
+    return w
 end
 
 local function trim(s)
@@ -123,12 +171,15 @@ function M.parse_delimiter(line)
 end
 
 --- Pad `s` to display `target_width`, honoring alignment. Never truncates.
+--- `conceal` makes the width measurement account for hidden markdown markers, so
+--- the gap reflects the cell's VISIBLE width (more padding for `**bold**` etc).
 --- @param s string
 --- @param target_width integer
 --- @param align "left"|"right"|"center"|"none"
+--- @param conceal boolean|nil
 --- @return string
-local function pad(s, target_width, align)
-    local gap = target_width - width(s)
+local function pad(s, target_width, align, conceal)
+    local gap = target_width - width(s, conceal)
     if gap <= 0 then
         return s
     end
@@ -160,9 +211,12 @@ end
 --- Align a contiguous block of table lines (header, delimiter, then data rows).
 --- Returns the reformatted lines, or nil if `block` is not a valid table (caller
 --- then leaves the lines untouched). The block must be at least header+delimiter.
+--- `conceal` measures cell widths by their VISIBLE width (markdown markers like
+--- `**`/`` ` `` hidden), so columns align to what the user sees when conceal is on.
 --- @param block string[] raw table lines
+--- @param conceal boolean|nil
 --- @return string[]|nil
-function M.align_block(block)
+function M.align_block(block, conceal)
     if #block < 2 then
         return nil
     end
@@ -198,7 +252,7 @@ function M.align_block(block)
     end
     for _, r in ipairs(rows) do
         for c = 1, ncol do
-            w[c] = math.max(w[c], width(r[c] or ""))
+            w[c] = math.max(w[c], width(r[c] or "", conceal))
         end
     end
 
@@ -208,7 +262,7 @@ function M.align_block(block)
     do
         local cells = {}
         for c = 1, ncol do
-            cells[c] = pad(header[c] or "", w[c], align_of(c))
+            cells[c] = pad(header[c] or "", w[c], align_of(c), conceal)
         end
         out[#out + 1] = "| " .. table.concat(cells, " | ") .. " |"
     end
@@ -224,7 +278,7 @@ function M.align_block(block)
     for k = 2, #rows do
         local cells = {}
         for c = 1, ncol do
-            cells[c] = pad(rows[k][c] or "", w[c], align_of(c))
+            cells[c] = pad(rows[k][c] or "", w[c], align_of(c), conceal)
         end
         out[#out + 1] = "| " .. table.concat(cells, " | ") .. " |"
     end
@@ -238,8 +292,9 @@ end
 --- delimiter). Returns a NEW list of lines (may differ in length per line, never
 --- in count — alignment changes widths, not row counts).
 --- @param lines string[]
+--- @param conceal boolean|nil measure cell widths by visible (post-conceal) width
 --- @return string[]
-function M.format_lines(lines)
+function M.format_lines(lines, conceal)
     local out = {}
     local i = 1
     local n = #lines
@@ -265,7 +320,7 @@ function M.format_lines(lines)
             for k = i, j - 1 do
                 block[#block + 1] = lines[k]
             end
-            local aligned = M.align_block(block)
+            local aligned = M.align_block(block, conceal)
             if aligned and #aligned == #block then
                 for _, l in ipairs(aligned) do
                     out[#out + 1] = l
