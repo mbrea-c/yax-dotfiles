@@ -326,6 +326,7 @@
 --- @field command? string Command to spawn agent (for stdio)
 --- @field args? string[] Arguments for agent command
 --- @field env? table<string, string|nil> Environment variables
+--- @field mcpServers? agentic.acp.McpServer[] MCP servers to hand the agent for this provider. When present, OVERRIDES the global config.mcp_servers (not merged); absent means the global list applies. The agent spawns/connects these; see Session and create_session.
 --- @field timeout? number Request timeout in milliseconds
 --- @field reconnect? boolean Enable auto-reconnect
 --- @field max_reconnect_attempts? number Maximum reconnection attempts

@@ -619,12 +619,13 @@ end
 
 --- @param handlers agentic.acp.ClientHandlers
 --- @param callback fun(result: agentic.acp.SessionCreationResponse|nil, err: agentic.acp.ACPError|nil)
-function ACPClient:create_session(handlers, callback)
+--- @param mcp_servers? agentic.acp.McpServer[] MCP servers for the agent to spawn (session/new mcpServers). Defaults to none.
+function ACPClient:create_session(handlers, callback, mcp_servers)
     local cwd = vim.fn.getcwd()
 
     self:_send_request("session/new", {
         cwd = cwd,
-        mcpServers = {},
+        mcpServers = mcp_servers or {},
     }, function(result, err)
         if err then
             Logger.notify(

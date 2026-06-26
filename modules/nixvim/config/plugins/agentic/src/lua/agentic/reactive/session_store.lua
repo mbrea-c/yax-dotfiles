@@ -27,6 +27,7 @@ local n = require("nui-components")
 --- @field hint string Rotating UI hint shown in the sidebar (rotated each turn)
 --- @field commands agentic.acp.CompletionItem[] Slash-command completion items (always includes /new)
 --- @field meta agentic.reactive.SessionMeta Provider/agent/model/mode metadata
+--- @field permission_mode agentic.reactive.PermissionMode How incoming permission requests are answered (see PERMISSION_MODES)
 
 --- @class agentic.reactive.SessionMeta
 --- @field provider? string Provider display name (e.g. "Kiro ACP")
@@ -76,13 +77,93 @@ local HINTS = {
     "Prompts sent mid-turn are queued and run when the turn ends",
     ";;1..;;9 answer a permission prompt by its option number",
     ";;m picks the model · ;;M picks the mode",
+    ";;p cycles permission mode (ask · auto · allow-edits)",
 }
+
+-- ── Permission modes ────────────────────────────────────────────────────────
+--
+-- A session-level policy for how incoming `session/request_permission` requests
+-- are answered, analogous to Claude Code's permission modes. The mode lives in
+-- the store (session-scoped, shared across views, rendered in the sidebar), and
+-- is consulted by AcpBridge.on_request_permission via `auto_option_for`.
+--
+--   normal      — every request is surfaced to the user (today's behaviour).
+--   auto        — auto-allow ALL requests.
+--   allow_edits — auto-allow EDIT tool calls; everything else is surfaced.
+--
+-- Auto-allowing never fabricates an outcome: it selects one of the request's OWN
+-- options (preferring kind "allow_once", else "allow_always"). If a request
+-- carries no allow option, it falls through to the user regardless of mode — we
+-- never invent an optionId the agent didn't offer.
+--
+-- WHY allow_ONCE, not allow_always: "allow_always" tells the AGENT to persist a
+-- standing grant for that tool. If the mode auto-selected it, switching back to
+-- Normal would NOT restore prompting — the agent keeps the permanent grant and
+-- runs the tool unprompted forever. "allow_once" grants exactly this invocation,
+-- so the mode is the only thing keeping tools auto-allowed: turn it off and the
+-- next request prompts again. The mode must be fully reversible.
+--- @alias agentic.reactive.PermissionMode "normal" | "auto" | "allow_edits"
+
+--- Ordered for cycling in the UI (e.g. a ;;p keybind steps through these).
+--- @type agentic.reactive.PermissionMode[]
+local PERMISSION_MODES = { "normal", "auto", "allow_edits" }
+
+--- Short human label per mode for the sidebar.
+--- @type table<agentic.reactive.PermissionMode, string>
+local PERMISSION_MODE_LABEL = {
+    normal = "Normal (ask)",
+    auto = "Auto (allow all)",
+    allow_edits = "Allow edits",
+}
+
+--- Pick the agent-offered option to auto-select for `request` under `mode`, or
+--- nil to surface the request to the user. Pure (no store access) so it's unit-
+--- testable. Prefers an "allow_once" option, then "allow_always" (see the WHY
+--- note above — once keeps the mode reversible); returns nil if the mode doesn't
+--- auto-allow this request or no allow option exists.
+--- @param request agentic.acp.RequestPermission
+--- @param mode agentic.reactive.PermissionMode
+--- @return string|nil option_id
+local function auto_option_for(request, mode)
+    if mode == "normal" or not request then
+        return nil
+    end
+
+    if mode == "allow_edits" then
+        local tc = request.toolCall
+        if not (tc and tc.kind == "edit") then
+            return nil -- only edits auto-allow in this mode
+        end
+    end
+    -- mode == "auto" allows everything; allow_edits has passed the edit gate.
+
+    -- Match on the ACP-standard PermissionOptionKind (verified against the spec:
+    -- allow_once/allow_always/reject_once/reject_always, snake_case, NOT provider-
+    -- specific). The spec calls `kind` a "hint", though, so a provider COULD omit
+    -- or mis-set it: if no allow_* kind is found we return nil and surface the
+    -- request to the user — never guess an option to auto-allow.
+    local fallback
+    for _, opt in ipairs(request.options or {}) do
+        if opt.kind == "allow_once" then
+            return opt.optionId -- reversible grant, prefer it (see WHY note)
+        elseif opt.kind == "allow_always" and not fallback then
+            fallback = opt.optionId -- only if the agent offers no once-option
+        end
+    end
+    return fallback
+end
 
 --- @class agentic.reactive.SessionStore
 --- @field signal table The nui-components signal object (one key per Data field)
 --- @field _permission_queue agentic.reactive.PendingPermission[] FIFO of pending permission requests; signal.permission mirrors the head (see the queue-pattern note above)
 local SessionStore = {}
 SessionStore.__index = SessionStore
+
+-- Expose the mode metadata + pure decision on the module for the bridge, the
+-- view (sidebar label / cycle), and unit tests.
+SessionStore.PERMISSION_MODES = PERMISSION_MODES
+SessionStore.PERMISSION_MODE_LABEL = PERMISSION_MODE_LABEL
+SessionStore.auto_option_for = auto_option_for
 
 --- A random hint from HINTS. Varying by call (not deterministic) is intended —
 --- this is UI flavour, not workflow logic.
@@ -151,6 +232,7 @@ function SessionStore:new()
         hint = random_hint(),
         commands = to_completion_items({}),
         meta = {},
+        permission_mode = "normal",
     }
 
     local instance = {
@@ -278,6 +360,37 @@ end
 function SessionStore:_publish_permission_head()
     self.signal.permission = self._permission_queue[1]
     self.signal.permission_count = #self._permission_queue
+end
+
+--- Current permission mode (read synchronously by the bridge to decide whether
+--- to auto-answer an incoming request).
+--- @return agentic.reactive.PermissionMode
+function SessionStore:get_permission_mode()
+    return self.signal.permission_mode:get_value()
+end
+
+--- Set the permission mode (validated against PERMISSION_MODES; ignored if not).
+--- @param mode agentic.reactive.PermissionMode
+function SessionStore:set_permission_mode(mode)
+    if PERMISSION_MODE_LABEL[mode] then
+        self.signal.permission_mode = mode
+    end
+end
+
+--- Advance to the next permission mode (for a cycle keybind) and return it.
+--- @return agentic.reactive.PermissionMode mode the new mode
+function SessionStore:cycle_permission_mode()
+    local current = self.signal.permission_mode:get_value()
+    local idx = 1
+    for i, m in ipairs(PERMISSION_MODES) do
+        if m == current then
+            idx = i
+            break
+        end
+    end
+    local next_mode = PERMISSION_MODES[(idx % #PERMISSION_MODES) + 1]
+    self.signal.permission_mode = next_mode
+    return next_mode
 end
 
 --- Enqueue a permission request (FIFO). Never overwrites an in-flight request —

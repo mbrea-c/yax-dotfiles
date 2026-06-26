@@ -4,6 +4,7 @@
 -- This is the reactive replacement for SessionManager:_build_handlers.
 
 local Logger = require("agentic.utils.logger")
+local SessionStore = require("agentic.reactive.session_store")
 
 --- @class agentic.reactive.AcpBridge
 local AcpBridge = {}
@@ -97,6 +98,20 @@ function AcpBridge.build_handlers(store, opts)
         end,
 
         on_request_permission = function(request, callback)
+            -- Permission mode may auto-answer this request (Auto / Allow-edits)
+            -- by selecting one of the agent's OWN allow options. We still want the
+            -- tool call to render (the user should see what was auto-allowed) —
+            -- but that arrives via on_tool_call/on_tool_call_update, not here, so
+            -- auto-answering simply skips the enqueue + surfacing. If no option is
+            -- chosen (Normal, or no allow option offered), fall through to the
+            -- queue as before. See PERMISSION_MODES in session_store.lua.
+            local auto_id =
+                SessionStore.auto_option_for(request, store:get_permission_mode())
+            if auto_id then
+                callback(auto_id)
+                return
+            end
+
             store:set_status("idle")
             -- Enqueue (never overwrite): the agent may have several requests in
             -- flight at once. Each keeps its own respond closure that answers

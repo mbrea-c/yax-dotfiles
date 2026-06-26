@@ -94,7 +94,21 @@ function Session:view_handlers()
         on_pick_mode = function()
             self:show_config_picker("mode")
         end,
+        on_cycle_permission_mode = function()
+            self:cycle_permission_mode()
+        end,
     }
+end
+
+--- Cycle the permission mode (Normal → Auto → Allow-edits → …) and notify. The
+--- mode governs how incoming permission requests are answered (see the bridge).
+function Session:cycle_permission_mode()
+    local mode = self._store:cycle_permission_mode()
+    local SessionStore = require("agentic.reactive.session_store")
+    Logger.notify(
+        "Permission mode: " .. (SessionStore.PERMISSION_MODE_LABEL[mode] or mode),
+        vim.log.levels.INFO
+    )
 end
 
 --- Connect to the provider and create the ACP session. Sets status "busy" until
@@ -172,7 +186,7 @@ function Session:_on_client_ready(client)
                 session_id = response.sessionId,
             })
         end)
-    end)
+    end, self:_resolve_mcp_servers())
 end
 
 --- Show a picker for a config kind ("model" | "mode") and apply the choice via
@@ -304,6 +318,20 @@ function Session:_build_handlers()
     })
 end
 
+--- Resolve the MCP servers to hand the agent at session creation/load. A
+--- provider's own `mcpServers` OVERRIDES the global `config.mcp_servers` (not
+--- merged — by-name merging across two lists is ambiguous; a provider wanting
+--- "global + extras" restates them). Returns {} when neither is set. The AGENT
+--- spawns these; we only pass the spec through ACP (session/new mcpServers).
+--- @return agentic.acp.McpServer[]
+function Session:_resolve_mcp_servers()
+    local provider_cfg = Config.acp_providers[self._provider_name]
+    if provider_cfg and provider_cfg.mcpServers then
+        return provider_cfg.mcpServers
+    end
+    return Config.mcp_servers or {}
+end
+
 --- Show a picker of restorable sessions for the current cwd and restore the
 --- chosen one. Discovery is provider-aware (ACP session/list, or the Kiro
 --- filesystem fallback); see SessionSource. No-op with a friendly notify when
@@ -368,7 +396,7 @@ function Session:restore(session_id)
     local handlers = self:_build_handlers()
     local cwd = vim.fn.getcwd()
 
-    self._client:load_session(session_id, cwd, {}, handlers, function(err, result)
+    self._client:load_session(session_id, cwd, self:_resolve_mcp_servers(), handlers, function(err, result)
         -- vim.schedule so this runs AFTER the replayed session/update
         -- notifications (which are dispatched via vim.schedule) have landed.
         vim.schedule(function()
@@ -618,7 +646,7 @@ function Session:new_conversation()
             self:_capture_config(response)
             self._store:set_meta({ session_id = response.sessionId })
         end)
-    end)
+    end, self:_resolve_mcp_servers())
 end
 
 return Session

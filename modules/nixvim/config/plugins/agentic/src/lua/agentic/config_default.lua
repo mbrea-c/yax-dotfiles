@@ -293,6 +293,7 @@
 --- @field debug boolean Enable printing debug messages which can be read via `:messages`
 --- @field provider agentic.UserConfig.ProviderName
 --- @field acp_providers table<agentic.UserConfig.ProviderName, agentic.acp.ACPProviderConfig|nil>
+--- @field mcp_servers? agentic.acp.McpServer[] MCP servers handed to EVERY provider over ACP (session/new), unless a provider sets its own `mcpServers` (which overrides this). The agent spawns/connects them.
 --- @field windows agentic.UserConfig.Windows
 --- @field keymaps agentic.UserConfig.Keymaps
 --- @field spinner_chars agentic.UserConfig.SpinnerChars
@@ -418,6 +419,13 @@ local ConfigDefault = {
             env = {},
         },
     },
+
+    -- MCP servers handed to every ACP provider at session creation (session/new
+    -- mcpServers), unless a provider entry sets its own `mcpServers` (which
+    -- overrides this). The AGENT spawns/connects these subprocesses — this is not
+    -- our own Neovim MCP connection. Shape per entry: { name, command, args, env }
+    -- where env is a list of { name, value }. Empty by default.
+    mcp_servers = {},
 
     windows = {
         position = "right",

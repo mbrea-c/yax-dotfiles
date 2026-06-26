@@ -102,6 +102,16 @@ function M.create_stdio_transport(config, callbacks)
         env_map["NODE_NO_WARNINGS"] = "1"
         env_map["IS_AI_TERMINAL"] = "1"
 
+        -- Point $NVIM at this editor so the agent — and crucially any MCP server
+        -- it spawns from the session/new mcpServers list — can connect back to
+        -- us. nvim auto-injects $NVIM into :terminal children (that's how the
+        -- toggleterm-launched CLIs reach the nvim-mcp shim), but uv.spawn here
+        -- starts from vim.fn.environ() which has no $NVIM, so set it explicitly.
+        -- An MCP stdio server (e.g. nvim-mcp's shim) inherits it transitively.
+        if vim.v.servername and vim.v.servername ~= "" then
+            env_map["NVIM"] = vim.v.servername
+        end
+
         -- Apply user-provided env overrides/additions (overwrites defaults)
         if env then
             for k, v in pairs(env) do

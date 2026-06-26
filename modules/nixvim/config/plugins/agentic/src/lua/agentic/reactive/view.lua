@@ -120,6 +120,22 @@ vim.api.nvim_set_hl(0, USER_MSG_HL, { fg = "#7aa2f7", italic = true, default = t
 local TRANSCRIPT_BG_HL = "AgenticTranscriptBg"
 vim.api.nvim_set_hl(0, TRANSCRIPT_BG_HL, { link = "NormalFloat", default = true })
 
+-- Prompt border colour doubles as a PERMISSION-MODE indicator: the input box's
+-- border signals at a glance whether tools are being auto-allowed. One standalone
+-- group per mode (default = true so each is user-overridable). Normal links to
+-- the theme's FloatBorder (looks unchanged); auto is yellow (everything allowed),
+-- allow_edits is purple (edits allowed) — reusing the mode palette from
+-- STATUS_DEFAULT_FG (amber/purple). Applied per-window via winhighlight so it's
+-- per-view (multi-tab safe), never a global recolor. See _apply_prompt_border.
+local PROMPT_BORDER_HL = {
+    normal = "AgenticPromptBorderNormal",
+    auto = "AgenticPromptBorderAuto",
+    allow_edits = "AgenticPromptBorderAllowEdits",
+}
+vim.api.nvim_set_hl(0, PROMPT_BORDER_HL.normal, { link = "FloatBorder", default = true })
+vim.api.nvim_set_hl(0, PROMPT_BORDER_HL.auto, { fg = "#e0af68", default = true })
+vim.api.nvim_set_hl(0, PROMPT_BORDER_HL.allow_edits, { fg = "#bb9af7", default = true })
+
 local Line = require("nui.line")
 
 --- A nui-components SignalValue (the object returned by signal.<key> and its
@@ -137,6 +153,7 @@ local Line = require("nui.line")
 --- @field _on_permission fun(index: integer): nil Respond to the pending permission by 1-based option index
 --- @field _on_pick_model fun(): nil Show the model picker
 --- @field _on_pick_mode fun(): nil Show the mode picker
+--- @field _on_cycle_permission_mode fun(): nil Cycle the permission mode
 --- @field _width number Docked panel width in columns
 --- @field _sidebar_min_width number Min sidebar width (columns)
 --- @field _sidebar_max_width number Max sidebar width (columns)
@@ -197,7 +214,7 @@ local PANEL_MIN_WIDTH = 50
 local PANEL_MIN_HEIGHT = 10
 
 --- @param store agentic.reactive.SessionStore
---- @param opts { width?: number, sidebar_min_width?: number, sidebar_max_width?: number, on_submit?: fun(text: string): nil, on_steer?: fun(text: string): nil, on_cancel?: fun(): nil, on_restore?: fun(): nil, on_permission?: fun(index: integer): nil, on_pick_model?: fun(): nil, on_pick_mode?: fun(): nil }|nil
+--- @param opts { width?: number, sidebar_min_width?: number, sidebar_max_width?: number, on_submit?: fun(text: string): nil, on_steer?: fun(text: string): nil, on_cancel?: fun(): nil, on_restore?: fun(): nil, on_permission?: fun(index: integer): nil, on_pick_model?: fun(): nil, on_pick_mode?: fun(): nil, on_cycle_permission_mode?: fun(): nil }|nil
 --- @return agentic.reactive.View view
 function View:new(store, opts)
     opts = opts or {}
@@ -216,6 +233,7 @@ function View:new(store, opts)
         _on_permission = opts.on_permission or function(_index) end,
         _on_pick_model = opts.on_pick_model or function() end,
         _on_pick_mode = opts.on_pick_mode or function() end,
+        _on_cycle_permission_mode = opts.on_cycle_permission_mode or function() end,
         _width = width,
         _sidebar_min_width = opts.sidebar_min_width or SIDEBAR_DEFAULT_MIN,
         _sidebar_max_width = opts.sidebar_max_width or SIDEBAR_DEFAULT_MAX,
@@ -787,30 +805,39 @@ local function plan_lines(store)
         :start_with("(no tasks)")
 end
 
---- The permission prompt block. Shows the HEAD request's tool + options, and a
---- "1 of N" line when more permissions are queued behind it (concurrent
---- requests; see the queue-pattern note in session_store.lua). Header label
---- comes from the sidebar border.
+--- The permission block. Always shows the active permission MODE (so the user
+--- can see whether requests are auto-allowed, and toggle it with ;;p); plus the
+--- HEAD request's tool + options when one is pending, with a "1 of N" line when
+--- more are queued (see the queue-pattern note in session_store.lua). Header
+--- label comes from the sidebar border.
 --- @param store agentic.reactive.SessionStore
 --- @return agentic.reactive.SignalValue lines SignalValue producing a string
 local function permission_lines(store)
+    local SessionStore = require("agentic.reactive.session_store")
     return store.signal.permission
-        :combine_latest(store.signal.permission_count, function(perm, count)
-            if not perm then
-                return "(none pending)"
+        :combine_latest(
+            store.signal.permission_count,
+            store.signal.permission_mode,
+            function(perm, count, mode)
+                local out = {
+                    "Mode: " .. (SessionStore.PERMISSION_MODE_LABEL[mode] or mode)
+                        .. "  (;;p)",
+                }
+                if not perm then
+                    return table.concat(out, "\n")
+                end
+                if (count or 1) > 1 then
+                    table.insert(out, string.format("(1 of %d pending)", count))
+                end
+                local tc = perm.request.toolCall
+                table.insert(out, tc.title or tc.toolCallId or "tool call")
+                for i, opt in ipairs(perm.request.options) do
+                    table.insert(out, string.format("[%d] %s", i, opt.name))
+                end
+                return table.concat(out, "\n")
             end
-            local out = {}
-            if (count or 1) > 1 then
-                table.insert(out, string.format("(1 of %d pending)", count))
-            end
-            local tc = perm.request.toolCall
-            table.insert(out, tc.title or tc.toolCallId or "tool call")
-            for i, opt in ipairs(perm.request.options) do
-                table.insert(out, string.format("[%d] %s", i, opt.name))
-            end
-            return table.concat(out, "\n")
-        end)
-        :start_with("(none pending)")
+        )
+        :start_with("Mode: " .. SessionStore.PERMISSION_MODE_LABEL.normal .. "  (;;p)")
 end
 
 --- Coalesce a sorted list of 0-based rows into contiguous [start, end] runs.
@@ -1108,14 +1135,16 @@ function View:_sidebar()
         }),
         n.paragraph({
             id = "permission",
-            -- Grows to fit the active prompt; collapses to a thin strip when
-            -- none is pending so Tasks reclaims the space.
+            -- Always shows the mode line (+border); grows to fit the active
+            -- prompt's options when one is pending, then collapses back so Tasks
+            -- reclaims the space. +1 over the prompt count vs. before to account
+            -- for the always-present mode line.
             size = store.signal.permission:map(function(perm)
                 if not perm then
-                    return 1
+                    return 3 -- border + the mode line
                 end
-                return #perm.request.options + 4
-            end),
+                return #perm.request.options + 5
+            end):start_with(3),
             lines = permission_lines(store),
             is_focusable = false,
             border_label = "Permissions",
@@ -1320,6 +1349,15 @@ function View:render()
                 self._on_pick_mode()
             end,
         },
+        -- Cycle the permission mode (Normal → Auto → Allow-edits). Shown in the
+        -- Permissions sidebar block; governs whether requests are auto-allowed.
+        {
+            mode = { "n" },
+            key = ";;p",
+            handler = function()
+                self._on_cycle_permission_mode()
+            end,
+        },
     }
 
     -- <C-w> window motions from inside the panel. The component floats aren't in
@@ -1395,6 +1433,10 @@ function View:render()
         if prompt and prompt.bufnr then
             self:_setup_prompt_completion(prompt.bufnr)
         end
+
+        -- Colour the prompt border by permission mode, and keep it in sync.
+        self:_apply_prompt_border(self._store:get_permission_mode())
+        self:_setup_prompt_border()
     end)
 
     -- Float closed on its own (e.g. <Esc> close keymap) → close the split too,
@@ -1633,12 +1675,16 @@ function View:_refresh_markdown()
     local win = transcript.winid
 
     -- Visible row band (0-based, inclusive), padded by the margin and clamped.
+    -- getwininfo reads topline/botline WITHOUT entering the window — important so
+    -- this hot-path (every streaming frame) doesn't trigger a global-statusline
+    -- recompute (the flicker that nvim_win_call caused). See _maybe_follow.
     local line_count = vim.api.nvim_buf_line_count(buf)
-    local info = vim.api.nvim_win_call(win, function()
-        return { top = vim.fn.line("w0"), bot = vim.fn.line("w$") }
-    end)
-    local view_top = math.max(0, info.top - 1 - MARKDOWN_VIEWPORT_MARGIN)
-    local view_bot = math.min(line_count - 1, info.bot - 1 + MARKDOWN_VIEWPORT_MARGIN)
+    local info = vim.fn.getwininfo(win)[1]
+    if not info then
+        return
+    end
+    local view_top = math.max(0, info.topline - 1 - MARKDOWN_VIEWPORT_MARGIN)
+    local view_bot = math.min(line_count - 1, info.botline - 1 + MARKDOWN_VIEWPORT_MARGIN)
 
     -- Agent rows within the visible band, coalesced into contiguous regions so
     -- block markdown isn't squashed. A region is highlighted whole if ANY of it
@@ -1687,12 +1733,14 @@ function View:_refresh_diffs()
     local buf = transcript.bufnr
     local win = transcript.winid
 
+    -- Viewport band via getwininfo (no window-enter, no statusline flicker).
     local line_count = vim.api.nvim_buf_line_count(buf)
-    local info = vim.api.nvim_win_call(win, function()
-        return { top = vim.fn.line("w0"), bot = vim.fn.line("w$") }
-    end)
-    local view_top = math.max(0, info.top - 1 - MARKDOWN_VIEWPORT_MARGIN)
-    local view_bot = math.min(line_count - 1, info.bot - 1 + MARKDOWN_VIEWPORT_MARGIN)
+    local info = vim.fn.getwininfo(win)[1]
+    if not info then
+        return
+    end
+    local view_top = math.max(0, info.topline - 1 - MARKDOWN_VIEWPORT_MARGIN)
+    local view_bot = math.min(line_count - 1, info.botline - 1 + MARKDOWN_VIEWPORT_MARGIN)
 
     for _, entry in ipairs(self._diff_rows) do
         local r = entry.row
@@ -1722,6 +1770,54 @@ function View:_schedule_markdown()
     end, MARKDOWN_THROTTLE_MS)
 end
 
+--- Recolour the prompt window's border to reflect the permission `mode` (the
+--- border doubles as a mode indicator). Per-window via winhighlight (FloatBorder
+--- → the mode's group), so it never recolours a shared group globally — safe
+--- with multiple views on different sessions. Preserves any other winhighlight
+--- the prompt window already carries by only replacing the FloatBorder mapping.
+--- @param mode agentic.reactive.PermissionMode
+function View:_apply_prompt_border(mode)
+    if self._closing then
+        return
+    end
+    local prompt = self._renderer:get_component_by_id("prompt")
+    if not (prompt and prompt.winid and vim.api.nvim_win_is_valid(prompt.winid)) then
+        return
+    end
+    local group = PROMPT_BORDER_HL[mode] or PROMPT_BORDER_HL.normal
+
+    -- Rebuild winhighlight, replacing only the FloatBorder entry and keeping the
+    -- rest (split on ",", drop any existing FloatBorder:..., append ours).
+    local current = vim.wo[prompt.winid].winhighlight or ""
+    local parts = {}
+    for entry in current:gmatch("[^,]+") do
+        if not entry:match("^FloatBorder:") then
+            parts[#parts + 1] = entry
+        end
+    end
+    parts[#parts + 1] = "FloatBorder:" .. group
+    vim.wo[prompt.winid][0].winhighlight = table.concat(parts, ",")
+end
+
+--- Subscribe the prompt border to the permission-mode signal so it recolours
+--- live when the mode is cycled (;;p). Idempotent — wired once at mount.
+--- @private
+function View:_setup_prompt_border()
+    if self._prompt_border_subscribed then
+        return
+    end
+    self._prompt_border_subscribed = true
+    self._store.signal.permission_mode
+        :get_observable()
+        :subscribe(function(mode)
+            -- Scheduled: the subscribe may fire before the prompt window exists
+            -- at mount, and winhighlight must be set on a valid window.
+            vim.schedule(function()
+                self:_apply_prompt_border(mode)
+            end)
+        end)
+end
+
 --- If follow is on, scroll the transcript window to its last line. Sets the
 --- cursor in the transcript window WITHOUT focusing it (nvim_win_set_cursor on
 --- another window moves its view), so streaming keeps the latest content
@@ -1748,16 +1844,20 @@ function View:_maybe_follow()
     then
         return
     end
-    -- Scroll the transcript to the bottom. `normal! G` in the window's context
-    -- is the only method that reliably scrolls an UNFOCUSED float AND is
-    -- wrap-aware (winrestview/topline silently no-ops on an unfocused float, and
-    -- topline arithmetic is wrong under wrap where one logical line spans many
-    -- rows). This moves the TRANSCRIPT window's own cursor — not the user's:
-    -- they're focused in the prompt (or elsewhere), so it's invisible. keepjumps
-    -- avoids touching the jumplist.
-    pcall(vim.api.nvim_win_call, transcript.winid, function()
-        vim.cmd("keepjumps normal! G")
-    end)
+    -- Scroll the transcript to the bottom by placing its cursor at the END of
+    -- the last line. nvim_win_set_cursor does NOT enter the window (unlike a
+    -- `nvim_win_call(... "normal! G")`), which matters: entering the window —
+    -- even transiently — makes a global statusline (laststatus=3 / lualine)
+    -- recompute, and during streaming this fires ~every frame, reading as a
+    -- statusline flicker. Targeting the last COLUMN (not col 0) reveals the
+    -- final wrapped screen-row of a long line, matching `G`'s wrap-aware scroll
+    -- (verified: cursor lands on the window's last row for a line that wraps).
+    -- This moves the transcript window's own cursor, not the user's (they're in
+    -- the prompt), so it's invisible.
+    local buf, win = transcript.bufnr, transcript.winid
+    local last = vim.api.nvim_buf_line_count(buf)
+    local last_text = vim.api.nvim_buf_get_lines(buf, last - 1, last, false)[1] or ""
+    pcall(vim.api.nvim_win_set_cursor, win, { last, math.max(0, #last_text - 1) })
 end
 
 --- Wire slash-command completion on the prompt buffer: native completefunc fed
