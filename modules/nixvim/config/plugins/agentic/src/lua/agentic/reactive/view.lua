@@ -5,6 +5,7 @@
 
 local n = require("nui-components")
 local BufHelpers = require("agentic.utils.buf_helpers")
+local MarkdownTable = require("agentic.reactive.markdown_table")
 
 --- Glyphs for tool-call status. Kept here (not Theme) so the reactive view is
 --- self-contained while the experiment lives alongside the legacy UI.
@@ -162,9 +163,9 @@ local Line = require("nui.line")
 --- @field _augroup? integer Autocmd group for resize/close sync
 --- @field _id integer Unique view id (for a per-view augroup name)
 --- @field _closing? boolean Guards re-entrant teardown
---- @field _ui table View-owned UI-state signal (show_thoughts). A nui signal
----  object: reads via .key (SignalValue), writes by assigning the raw value —
----  an asymmetry not expressible in LuaCATS, hence `table`.
+--- @field _ui table View-owned UI-state signal (show_thoughts/show_diffs/follow).
+---  A nui signal object: reads via .key (SignalValue), writes by assigning the
+---  raw value — an asymmetry not expressible in LuaCATS, hence `table`.
 local View = {}
 View.__index = View
 
@@ -260,9 +261,16 @@ function View:new(store, opts)
         _diff_rows = {},
         -- UI-only state, separate from the session store (which mirrors ACP).
         -- show_thoughts gates whether thought entries appear in the transcript;
+        -- show_diffs gates whether edit tool-call diff previews are rendered;
+        -- conceal_markdown hides markdown markers (**, `, _, #) in agent prose;
         -- follow keeps the transcript auto-scrolled to the bottom while content
-        -- streams in (a per-view preference, like show_thoughts).
-        _ui = n.create_signal({ show_thoughts = true, follow = true }),
+        -- streams in (all per-view preferences).
+        _ui = n.create_signal({
+            show_thoughts = true,
+            show_diffs = true,
+            conceal_markdown = true,
+            follow = true,
+        }),
         -- nui-components is float-only (every component is a NuiPopup), so a
         -- real split isn't possible. Instead we open a vsplit window and render
         -- this float `relative = "win"` over it: the editor reflows like a true
@@ -545,7 +553,8 @@ end
 --- @param line_map table<integer, string> 1-based row -> tool_call_id (mutated)
 --- @param effective_status string Status incl. derived "awaiting_permission"
 --- @param diff_rows table[] accumulator of { row, lang } for diff syntax hl (mutated)
-local function append_tool_call(out, tc, is_expanded, line_map, effective_status, diff_rows)
+--- @param show_diffs boolean Whether to render edit diff previews (UI toggle)
+local function append_tool_call(out, tc, is_expanded, line_map, effective_status, diff_rows, show_diffs)
     local status_icon = STATUS_ICON[effective_status] or "○"
     local kind_icon = KIND_ICON[tc.kind or "other"] or KIND_ICON.other
     local chevron = is_expanded and CHEVRON.expanded or CHEVRON.collapsed
@@ -566,11 +575,11 @@ local function append_tool_call(out, tc, is_expanded, line_map, effective_status
     -- Record the header's row so the toggle key can map cursor -> tool call.
     line_map[#out] = tc.tool_call_id
 
-    -- The diff is an edit's whole point, so it renders ALWAYS — not behind the
-    -- expand toggle. Hiding it would mean uncollapsing every edit to see what
-    -- changed, inverting the common case. Expand instead reveals the SECONDARY
-    -- metadata below (kind/file/status/raw I/O).
-    if tc.diff then
+    -- The diff renders inline (not behind the expand toggle) so an edit shows
+    -- what changed at a glance — but it's gated by the show_diffs UI toggle
+    -- (;;d) so the user can collapse all diffs when they want a compact view.
+    -- Expand still reveals the SECONDARY metadata below (kind/file/status/raw I/O).
+    if tc.diff and show_diffs then
         append_diff_preview(out, tc.diff, lang_for_path(tc.file_path), diff_rows)
     end
 
@@ -628,7 +637,9 @@ local function transcript_lines(store, ui, line_map, agent_rows, diff_rows)
             store.signal.expanded,
             store.signal.queued,
             ui.show_thoughts,
-            function(entries, tool_calls, permission, expanded, queued, show_thoughts)
+            ui.show_diffs,
+            ui.conceal_markdown,
+            function(entries, tool_calls, permission, expanded, queued, show_thoughts, show_diffs, conceal_markdown)
                 local out = {}
 
                 -- A pending permission request targets one tool call; that call
@@ -670,7 +681,8 @@ local function transcript_lines(store, ui, line_map, agent_rows, diff_rows)
                                 expanded[entry.tool_call_id] == true,
                                 line_map,
                                 effective_status,
-                                diff_rows
+                                diff_rows,
+                                show_diffs
                             )
                         end
                     elseif entry.kind == "thought" then
@@ -687,8 +699,17 @@ local function transcript_lines(store, ui, line_map, agent_rows, diff_rows)
                         -- Agent prose is rendered FLUSH-LEFT (no marker/indent)
                         -- so markdown block elements (headings, lists, fenced
                         -- code) parse at column 0. Each row is recorded for the
-                        -- markdown treesitter region (see _apply_markdown).
-                        for _, text in ipairs(vim.split(entry.text, "\n")) do
+                        -- markdown treesitter region (see _refresh_markdown).
+                        --
+                        -- When conceal_markdown is on, GFM tables are column-
+                        -- aligned (pure text transform, valid markdown out) so
+                        -- Claude's ragged tables stay readable. Line COUNT is
+                        -- unchanged by alignment, so agent_rows tracking is intact.
+                        local agent_lines = vim.split(entry.text, "\n")
+                        if conceal_markdown then
+                            agent_lines = MarkdownTable.format_lines(agent_lines)
+                        end
+                        for _, text in ipairs(agent_lines) do
                             out[#out + 1] = hl_line(text, ENTRY_HL.agent or "Normal")
                             agent_rows[#agent_rows + 1] = #out - 1
                         end
@@ -879,7 +900,9 @@ end
 --- @param end_row integer 0-based inclusive
 --- @param language string|nil treesitter language (default "markdown")
 --- @param col_offset integer|nil columns to shift extmarks right (default 0)
-local function highlight_region(buf, start_row, end_row, language, col_offset)
+--- @param conceal boolean|nil when true, hide markdown markers (**, `, _, #) via
+---  conceal extmarks on @conceal captures (needs conceallevel>=2 on the window).
+local function highlight_region(buf, start_row, end_row, language, col_offset, conceal)
     language = language or "markdown"
     col_offset = col_offset or 0
 
@@ -913,12 +936,40 @@ local function highlight_region(buf, start_row, end_row, language, col_offset)
         end
         local priority = MARKDOWN_BASE_PRIORITY + (MARKDOWN_LANG_DEPTH[lang] or 2)
         local root = tstree:root()
+        -- Line lengths of the parsed region text, for clamping multi-row captures.
+        local region_lines = vim.split(text, "\n")
         for id, node in query:iter_captures(root, text, 0, -1) do
             local name = query.captures[id]
-            -- @spell/@conceal are not visible styling here (we set no
-            -- conceallevel); skip them so they don't bloat the extmark count.
-            if not (name:find("^spell") or name:find("^nospell") or name:find("^conceal")) then
-                local sr, sc, er, ec = node:range()
+            local sr, sc, er, ec = node:range()
+            -- CLAMP multi-row captures to their START line. Some markdown captures
+            -- (notably @markup.heading.N) span to the NEXT line's col 0 when a body
+            -- line follows — so the SAME heading is single-line when alone and
+            -- multi-line when followed by text. A multi-line extmark resolves
+            -- overlap at its start cell differently than a single-line one, so the
+            -- heading marker (@markup.heading.marker, placed later, should win) got
+            -- non-deterministically overridden by @markup.heading.N as text
+            -- streamed in or the viewport region shifted. Ending every capture at
+            -- its own line keeps overlap resolution stable + matches a normal
+            -- markdown buffer (where the whole doc is parsed once with fixed ranges).
+            if er > sr then
+                er = sr
+                ec = #(region_lines[sr + 1] or "")
+            end
+            if name:find("^conceal") then
+                -- @conceal marks the syntax markers (**, `, _, #). Hide them with
+                -- a conceal extmark when the toggle is on; otherwise ignore (they
+                -- carry no visible styling of their own).
+                if conceal then
+                    pcall(vim.api.nvim_buf_set_extmark, buf, MARKDOWN_NS, start_row + sr, sc + col_offset, {
+                        end_row = start_row + er,
+                        end_col = ec + col_offset,
+                        conceal = "",
+                        priority = priority,
+                    })
+                end
+            elseif not (name:find("^spell") or name:find("^nospell")) then
+                -- @spell/@nospell are not visible styling here; skip them so they
+                -- don't bloat the extmark count.
                 pcall(vim.api.nvim_buf_set_extmark, buf, MARKDOWN_NS, start_row + sr, sc + col_offset, {
                     end_row = start_row + er,
                     end_col = ec + col_offset,
@@ -1105,7 +1156,32 @@ function View:_sidebar()
                 ui.show_thoughts = checked
             end,
             -- Not focusable: <Tab> should cycle only transcript <-> prompt. The
-            -- checkbox stays a live indicator; toggle it with ;;t (and ;;f).
+            -- checkbox stays a live indicator; toggle it with ;;t (and ;;d/;;f).
+            is_focusable = false,
+        }),
+        n.checkbox({
+            id = "toggle_diffs",
+            size = 1,
+            label = "Show edit diffs",
+            -- Two-way bound like show_thoughts; gates edit diff previews in the
+            -- transcript (see append_tool_call). Toggle with ;;d.
+            value = ui.show_diffs,
+            on_change = function(checked)
+                ui.show_diffs = checked
+            end,
+            is_focusable = false,
+        }),
+        n.checkbox({
+            id = "toggle_conceal",
+            size = 1,
+            label = "Prettify markdown",
+            -- Two-way bound; hides markdown markers (**, `, _, #) AND column-aligns
+            -- GFM tables in agent prose. A change re-renders the transcript (it's a
+            -- combine_latest input) and re-runs the conceal pass (_setup_conceal). ;;c.
+            value = ui.conceal_markdown,
+            on_change = function(checked)
+                ui.conceal_markdown = checked
+            end,
             is_focusable = false,
         }),
         n.checkbox({
@@ -1283,10 +1359,29 @@ function View:render()
             mode = { "n" },
             key = ";;t",
             handler = function()
-                -- Read via the SignalValue, write back the raw boolean (the nui
-                -- signal read/write asymmetry; _ui is typed `table`).
-                local sv = self._ui.show_thoughts --[[@as agentic.reactive.SignalValue]]
-                self._ui.show_thoughts = not sv:get_value()
+                -- Toggle thinking, preserving the reading position (a naive flip
+                -- would jump the cursor/scroll on a long transcript — see
+                -- _toggle_preserving_view).
+                self:_toggle_preserving_view("show_thoughts")
+            end,
+        },
+        {
+            mode = { "n" },
+            key = ";;d",
+            handler = function()
+                -- Toggle edit diffs, preserving the reading position.
+                self:_toggle_preserving_view("show_diffs")
+            end,
+        },
+        {
+            mode = { "n" },
+            key = ";;c",
+            handler = function()
+                -- Toggle markdown conceal. No position preservation needed:
+                -- conceal hides chars WITHIN lines, so line counts don't change.
+                -- The _setup_conceal subscription re-runs the markdown pass.
+                local sv = self._ui.conceal_markdown --[[@as agentic.reactive.SignalValue]]
+                self._ui.conceal_markdown = not sv:get_value()
             end,
         },
         {
@@ -1423,8 +1518,16 @@ function View:render()
         then
             vim.wo[transcript.winid][0].wrap = true
             vim.wo[transcript.winid][0].linebreak = true
+            -- conceallevel 2 hides markdown markers carrying a conceal extmark
+            -- (set by the markdown pass when conceal_markdown is on). concealcursor
+            -- "nvic" keeps them hidden even on the cursor's line — the transcript
+            -- cursor isn't the user's focus (they're in the prompt), so revealing
+            -- on the cursor line would just show stray markers mid-conversation.
+            vim.wo[transcript.winid][0].conceallevel = 2
+            vim.wo[transcript.winid][0].concealcursor = "nvic"
             self:_harden_transcript_buffer(transcript.bufnr)
             self:_setup_follow()
+            self:_setup_conceal()
             -- Highlight whatever markdown / diff code is already on screen (e.g.
             -- a restored session renders its full transcript before streaming).
             self:_refresh_markdown()
@@ -1646,6 +1749,25 @@ function View:_setup_follow()
         end)
 end
 
+--- Re-run the markdown pass when the conceal toggle flips, so markers appear /
+--- disappear immediately. conceal_markdown isn't a transcript-render input (it
+--- doesn't change the text, only extmarks), so it needs its own subscription.
+--- Idempotent — wired once at mount.
+--- @private
+function View:_setup_conceal()
+    if self._conceal_subscribed then
+        return
+    end
+    self._conceal_subscribed = true
+    self._ui.conceal_markdown
+        :get_observable()
+        :subscribe(function()
+            if not self._closing then
+                self:_schedule_markdown()
+            end
+        end)
+end
+
 --- Re-highlight the agent-prose markdown that is CURRENTLY VISIBLE (plus a small
 --- margin). Crash-safe and scale-safe:
 ---
@@ -1693,6 +1815,14 @@ function View:_refresh_markdown()
     if not info then
         return
     end
+
+    -- Drop extmarks stranded PAST the buffer end. When content shrinks (hiding
+    -- thoughts/diffs, collapsing a tool call), nvim_buf_set_lines truncation
+    -- collapses extmarks on deleted lines onto the last line instead of removing
+    -- them — they'd otherwise accumulate and mis-highlight if the buffer regrew.
+    -- Cheap and runs before both highlight passes (markdown then diffs).
+    vim.api.nvim_buf_clear_namespace(buf, MARKDOWN_NS, line_count, -1)
+
     local view_top = math.max(0, info.topline - 1 - MARKDOWN_VIEWPORT_MARGIN)
     local view_bot = math.min(line_count - 1, info.botline - 1 + MARKDOWN_VIEWPORT_MARGIN)
 
@@ -1712,8 +1842,9 @@ function View:_refresh_markdown()
     end
     table.sort(rows)
 
+    local conceal = self._ui.conceal_markdown:get_value()
     for _, run in ipairs(coalesce_rows(rows)) do
-        highlight_region(buf, run[1], run[2])
+        highlight_region(buf, run[1], run[2], "markdown", 0, conceal)
     end
 end
 
@@ -1759,6 +1890,108 @@ function View:_refresh_diffs()
             highlight_region(buf, r, r, entry.lang, DIFF_CODE_COL_OFFSET)
         end
     end
+end
+
+--- Toggle a view UI signal (show_thoughts / show_diffs) while PRESERVING the
+--- reading position. A naive toggle shifts line counts above the viewport, so
+--- the cursor's line number points elsewhere — and if the cursor sat on a line
+--- that the toggle removes (a thought/diff line), nvim clamps it to the buffer
+--- end, dumping the user far from where they were.
+---
+--- Fix: anchor on STABLE CONTENT, not a line number. Before the toggle, record
+--- the text of the first non-blank line at-or-above the viewport top that will
+--- SURVIVE the toggle (agent prose, tool-call headers, user messages — never a
+--- thought/diff line), plus the cursor's row offset below the viewport top.
+--- After the re-render (async — the transcript binding debounces), find that
+--- text again and restore topline + cursor offset. Best-effort: if the anchor
+--- can't be relocated, leave the view as-is rather than guess.
+--- @param key "show_thoughts" | "show_diffs"
+function View:_toggle_preserving_view(key)
+    local transcript = self._renderer:get_component_by_id("transcript")
+    if
+        not (
+            transcript
+            and transcript.winid
+            and vim.api.nvim_win_is_valid(transcript.winid)
+            and transcript.bufnr
+            and vim.api.nvim_buf_is_valid(transcript.bufnr)
+        )
+    then
+        -- No window to preserve against; just flip the signal.
+        local sv = self._ui[key] --[[@as agentic.reactive.SignalValue]]
+        self._ui[key] = not sv:get_value()
+        return
+    end
+    local win, buf = transcript.winid, transcript.bufnr
+
+    -- A line is a stable anchor if it's non-blank and survives the toggle. Diff
+    -- preview rows (indented "@/+/-/│" gutter) and thought rows ("[thinking]" tag
+    -- or its indented body) are toggle-volatile; plain agent prose, user "❯" and
+    -- tool "●" markers survive.
+    local function is_stable(text)
+        if text == "" then
+            return false
+        end
+        if text:match("^    [@%+%-]") or text:match("^    │") or text:match("^%[thinking%]") then
+            return false
+        end
+        return true
+    end
+
+    -- Anchor on the CURSOR's line if it's stable; else the nearest stable line
+    -- ABOVE it (so after re-render we put that same content back under the cursor).
+    -- Record the cursor's offset below the viewport top to keep its screen row.
+    local info = vim.fn.getwininfo(win)[1]
+    local topline = info and info.topline or 1
+    local cursor_row = vim.api.nvim_win_get_cursor(win)[1]
+    local cursor_screen_offset = cursor_row - topline
+
+    local anchor_text, anchor_to_cursor
+    for ln = cursor_row, 1, -1 do
+        local text = vim.api.nvim_buf_get_lines(buf, ln - 1, ln, false)[1] or ""
+        if is_stable(text) then
+            anchor_text = text
+            anchor_to_cursor = cursor_row - ln -- rows from anchor down to cursor
+            break
+        end
+    end
+
+    -- Flip the signal (drives the async re-render).
+    local sv = self._ui[key] --[[@as agentic.reactive.SignalValue]]
+    self._ui[key] = not sv:get_value()
+
+    if not anchor_text then
+        return -- nothing stable to anchor to; leave the view alone
+    end
+
+    -- After the re-render settles, relocate the anchor and restore the view.
+    -- Deferred past the transcript debounce + paragraph write (same budget the
+    -- follow timer uses).
+    vim.defer_fn(function()
+        if self._closing or not vim.api.nvim_win_is_valid(win) then
+            return
+        end
+        local lc = vim.api.nvim_buf_line_count(buf)
+        local found
+        for ln = 1, lc do
+            if (vim.api.nvim_buf_get_lines(buf, ln - 1, ln, false)[1] or "") == anchor_text then
+                found = ln
+                break
+            end
+        end
+        if not found then
+            return
+        end
+        -- Cursor returns to the anchor (+ its original distance below it, if the
+        -- in-between lines survived — clamped to the buffer). Topline keeps the
+        -- cursor on the same screen row it was on before the toggle.
+        local new_cursor = math.min(lc, found + anchor_to_cursor)
+        local new_topline = math.max(1, new_cursor - cursor_screen_offset)
+        pcall(vim.api.nvim_win_set_cursor, win, { new_cursor, 0 })
+        pcall(vim.api.nvim_win_call, win, function()
+            vim.fn.winrestview({ topline = new_topline, lnum = new_cursor, leftcol = 0 })
+        end)
+    end, TRANSCRIPT_DEBOUNCE_MS + 30)
 end
 
 --- Throttled _refresh_markdown for the streaming/scroll hot paths. A trailing

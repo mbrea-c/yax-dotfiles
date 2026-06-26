@@ -73,7 +73,7 @@ local HINTS = {
     "za toggles a tool call · zR expand all · zM collapse all",
     "<C-s> submits · <C-x> steers (interrupts the current turn)",
     "<C-c> cancels the running turn",
-    ";;t toggles thinking · ;;f follows streaming · ;;r restores",
+    ";;t thinking · ;;d edit diffs · ;;c prettify markdown · ;;f follow",
     "Prompts sent mid-turn are queued and run when the turn ends",
     ";;1..;;9 answer a permission prompt by its option number",
     ";;m picks the model · ;;M picks the mode",
