@@ -113,6 +113,24 @@ vim.api.nvim_set_hl(0, THINKING_TAG_HL, { link = "@comment", default = true })
 local USER_MSG_HL = "AgenticUserMessage"
 vim.api.nvim_set_hl(0, USER_MSG_HL, { fg = "#7aa2f7", italic = true, default = true })
 
+-- Completed task in the Tasks sidebar: struck through + dimmed. A highlight can't
+-- BOTH link and carry its own attrs (the link wins, dropping strikethrough), so
+-- derive the dim colour from @comment's fg and set it explicitly with
+-- strikethrough. Re-derived on ColorScheme so it tracks the active theme.
+-- default = true keeps a user override authoritative. Pending/in_progress tasks
+-- render plain.
+local TASK_DONE_HL = "AgenticTaskDone"
+local function define_task_done_hl()
+    local comment = vim.api.nvim_get_hl(0, { name = "@comment", link = false })
+    local fg = comment.fg or vim.api.nvim_get_hl(0, { name = "Comment", link = false }).fg
+    vim.api.nvim_set_hl(0, TASK_DONE_HL, { fg = fg, strikethrough = true, default = true })
+end
+define_task_done_hl()
+vim.api.nvim_create_autocmd("ColorScheme", {
+    group = vim.api.nvim_create_augroup("AgenticTaskDoneHl", { clear = true }),
+    callback = define_task_done_hl,
+})
+
 -- Transcript background: a darker panel fill that visually delimits the
 -- conversation now that the transcript has no border (saves the 2 border rows/
 -- cols). Default-links to NormalFloat (the standard, theme-aware "darker than
@@ -810,23 +828,29 @@ local function hint_lines(store)
         :start_with(store.signal.hint:get_value() or "")
 end
 
---- The plan/tasks block. Header comes from the sidebar's border label.
+--- The plan/tasks block. Returns NuiLine[] (not a plain string) so COMPLETED
+--- tasks render struck-through + dimmed (TASK_DONE_HL) while pending/in_progress
+--- stay plain. Header comes from the sidebar's border label.
 --- @param store agentic.reactive.SessionStore
---- @return agentic.reactive.SignalValue lines SignalValue producing a string
+--- @return agentic.reactive.SignalValue lines SignalValue producing NuiLine[]
 local function plan_lines(store)
     return store.signal.plan
         :map(function(entries)
             if not entries or #entries == 0 then
-                return "(no tasks)"
+                return { hl_line("(no tasks)", "@comment") }
             end
             local out = {}
             for _, e in ipairs(entries) do
                 local icon = STATUS_ICON[e.status] or "○"
-                table.insert(out, string.format("%s %s", icon, e.content))
+                local text = icon .. " " .. (e.content or "")
+                -- Completed tasks are dimmed + struck through; the icon goes in
+                -- the same group so the whole line reads as "done".
+                local hl = (e.status == "completed") and TASK_DONE_HL or "Normal"
+                out[#out + 1] = hl_line(text, hl)
             end
-            return table.concat(out, "\n")
+            return out
         end)
-        :start_with("(no tasks)")
+        :start_with({ hl_line("(no tasks)", "@comment") })
 end
 
 --- The permission block. Always shows the active permission MODE (so the user

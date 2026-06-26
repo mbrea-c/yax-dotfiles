@@ -336,9 +336,24 @@ function SessionStore:set_all_expanded(value)
     self.signal.expanded = next_expanded
 end
 
+--- Set the task/plan list, recording its SOURCE so two providers of plan data
+--- don't clobber each other. The standard ACP plan channel ("acp") is
+--- authoritative: once an agent has sent a real ACP plan, the Kiro tool-call
+--- mirror ("tool") must NOT overwrite it (they'd otherwise last-writer-win on the
+--- single plan slot). Same-source updates always replace (ACP's contract is "send
+--- the full list each time", and Kiro re-emits its full list per call).
 --- @param entries agentic.acp.PlanEntry[]
-function SessionStore:set_plan(entries)
+--- @param source "acp" | "tool" | nil  Defaults to "acp" (the standard channel).
+--- @return boolean applied  false if a lower-priority source was ignored
+function SessionStore:set_plan(entries, source)
+    source = source or "acp"
+    -- A "tool"-sourced plan defers to an already-established "acp" plan.
+    if source == "tool" and self._plan_source == "acp" then
+        return false
+    end
+    self._plan_source = source
     self.signal.plan = entries
+    return true
 end
 
 --- @param status "idle" | "thinking" | "generating" | "busy"
@@ -499,6 +514,7 @@ function SessionStore:reset()
     self.signal.tool_call_order = {}
     self.signal.expanded = {}
     self.signal.plan = {}
+    self._plan_source = nil -- forget which source owned the plan
     self.signal.status = "idle"
     self.signal.queued = {}
     -- Cancel + clear pending permissions so the agent isn't left waiting; this
