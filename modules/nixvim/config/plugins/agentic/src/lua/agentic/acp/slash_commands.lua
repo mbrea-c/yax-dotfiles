@@ -20,49 +20,44 @@ local SlashCommands = {}
 --- @param bufnr integer
 --- @param available_commands agentic.acp.AvailableCommand[]
 function SlashCommands.setCommands(bufnr, available_commands)
-    --- @type agentic.acp.CompletionItem[]
-    local commands = {}
+  --- @type agentic.acp.CompletionItem[]
+  local commands = {}
 
-    local has_new_command = false
+  local has_new_command = false
 
-    for _, cmd in ipairs(available_commands) do
-        if
-            cmd.name
-            and cmd.description
-            and not cmd.name:match("%s")
-            and cmd.name ~= "clear"
-        then
-            if cmd.name == "new" then
-                has_new_command = true
-            end
+  for _, cmd in ipairs(available_commands) do
+    if cmd.name and cmd.description and not cmd.name:match("%s") and cmd.name ~= "clear" then
+      if cmd.name == "new" then
+        has_new_command = true
+      end
 
-            --- @type agentic.acp.CompletionItem
-            local completion_item = {
-                word = cmd.name,
-                menu = cmd.description,
-                info = cmd.description,
-                kind = "/",
-                icase = 1,
-            }
-            table.insert(commands, completion_item)
-        end
+      --- @type agentic.acp.CompletionItem
+      local completion_item = {
+        word = cmd.name,
+        menu = cmd.description,
+        info = cmd.description,
+        kind = "/",
+        icase = 1,
+      }
+      table.insert(commands, completion_item)
     end
+  end
 
-    -- Add /new command if not provided by agent
-    if not has_new_command then
-        --- @type agentic.acp.CompletionItem
-        local new_command = {
-            word = "new",
-            menu = "Start a new session",
-            info = "Start a new session",
-            kind = "/",
-            icase = 1,
-        }
-        table.insert(commands, new_command)
-    end
+  -- Add /new command if not provided by agent
+  if not has_new_command then
+    --- @type agentic.acp.CompletionItem
+    local new_command = {
+      word = "new",
+      menu = "Start a new session",
+      info = "Start a new session",
+      kind = "/",
+      icase = 1,
+    }
+    table.insert(commands, new_command)
+  end
 
-    -- must be set at the end, as it gets serialized and loses the reference
-    States.setSlashCommands(bufnr, commands)
+  -- must be set at the end, as it gets serialized and loses the reference
+  States.setSlashCommands(bufnr, commands)
 end
 
 --- Setup native Neovim completion for slash commands in the input buffer
@@ -70,50 +65,45 @@ end
 --- Neovim handles fuzzy filtering automatically via completeopt
 --- @param bufnr integer The input buffer number
 function SlashCommands.setup_completion(bufnr)
-    vim.bo[bufnr].completeopt = "menu,menuone,noinsert,popup,fuzzy"
+  vim.bo[bufnr].completeopt = "menu,menuone,noinsert,popup,fuzzy"
 
-    -- Include `-` as keyword character so completion doesn't close when typing it
-    vim.bo[bufnr].iskeyword = vim.bo[bufnr].iskeyword .. ",-"
+  -- Include `-` as keyword character so completion doesn't close when typing it
+  vim.bo[bufnr].iskeyword = vim.bo[bufnr].iskeyword .. ",-"
 
-    -- Set completefunc to return our commands
-    -- CRITICAL: v:lua syntax does NOT support parens in require call
-    vim.bo[bufnr].completefunc =
-        "v:lua.require'agentic.acp.slash_commands'.complete_func"
+  -- Set completefunc to return our commands
+  -- CRITICAL: v:lua syntax does NOT support parens in require call
+  vim.bo[bufnr].completefunc = "v:lua.require'agentic.acp.slash_commands'.complete_func"
 
-    if not Config.slash_commands.auto_trigger then
+  if not Config.slash_commands.auto_trigger then
+    return
+  end
+
+  vim.api.nvim_create_autocmd("TextChangedI", {
+    buffer = bufnr,
+    callback = function()
+      local commands = States.getSlashCommands()
+      if #commands == 0 then
         return
-    end
+      end
 
-    vim.api.nvim_create_autocmd("TextChangedI", {
-        buffer = bufnr,
-        callback = function()
-            local commands = States.getSlashCommands()
-            if #commands == 0 then
-                return
-            end
+      local cursor = vim.api.nvim_win_get_cursor(0)
+      local row = cursor[1]
+      local col = cursor[2]
 
-            local cursor = vim.api.nvim_win_get_cursor(0)
-            local row = cursor[1]
-            local col = cursor[2]
+      if row ~= 1 or col < 1 then
+        return
+      end
 
-            if row ~= 1 or col < 1 then
-                return
-            end
+      local line = vim.api.nvim_get_current_line()
 
-            local line = vim.api.nvim_get_current_line()
+      if not line:match("^/") or line:match("%s") then
+        return
+      end
 
-            if not line:match("^/") or line:match("%s") then
-                return
-            end
-
-            -- Feed <C-x><C-u> to trigger completefunc
-            vim.api.nvim_feedkeys(
-                vim.api.nvim_replace_termcodes("<C-x><C-u>", true, false, true),
-                "n",
-                false
-            )
-        end,
-    })
+      -- Feed <C-x><C-u> to trigger completefunc
+      vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-x><C-u>", true, false, true), "n", false)
+    end,
+  })
 end
 
 --- Completion function for completefunc
@@ -121,12 +111,12 @@ end
 --- @param _base string The text to match when findstart=0
 --- @return number|table Start column when findstart=1, completion items when findstart=0
 function SlashCommands.complete_func(findstart, _base)
-    if findstart == 1 then
-        -- Return the column where the completion starts (after the "/")
-        return 1
-    end
+  if findstart == 1 then
+    -- Return the column where the completion starts (after the "/")
+    return 1
+  end
 
-    return States.getSlashCommands()
+  return States.getSlashCommands()
 end
 
 return SlashCommands

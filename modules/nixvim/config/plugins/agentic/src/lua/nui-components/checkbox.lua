@@ -45,7 +45,7 @@ function Checkbox:mappings()
   end
 
   local mappings = {
-    { mode = { "n" }, key = props.press_key, handler = on_change  },
+    { mode = { "n" }, key = props.press_key, handler = on_change },
   }
 
   if props.global_press_key then

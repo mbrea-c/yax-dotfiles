@@ -13,41 +13,41 @@ local M = {}
 --- ACP has no "cancelled" status; the protocol enum is pending / in_progress /
 --- completed / failed.
 M.STATUS_ICON = {
-	pending = "○",
-	in_progress = "◐",
-	completed = "●",
-	failed = "✗",
-	awaiting_permission = "",
+  pending = "○",
+  in_progress = "◐",
+  completed = "●",
+  failed = "✗",
+  awaiting_permission = "",
 }
 
 -- One glyph per ACP ToolKind so a tool-call header is self-describing even when
 -- the agent sends no title. Unknown kinds fall back to the "other" glyph.
 M.KIND_ICON = {
-	read = " ",
-	edit = " ",
-	delete = " ",
-	move = " ",
-	search = " ",
-	execute = " ",
-	think = " ",
-	fetch = " ",
-	other = " ",
+  read = " ",
+  edit = " ",
+  delete = " ",
+  move = " ",
+  search = " ",
+  execute = " ",
+  think = " ",
+  fetch = " ",
+  other = " ",
 }
 
 -- Collapsed/expanded affordance drawn at the head of every tool-call row.
 M.CHEVRON = { collapsed = "", expanded = "" }
 
 M.ENTRY_PREFIX = {
-	user = "❯ ",
-	agent = "⏺ ",
-	thought = "  ", -- thoughts render dimmed/indented, no marker
+  user = "❯ ",
+  agent = "⏺ ",
+  thought = "  ", -- thoughts render dimmed/indented, no marker
 }
 
 -- Highlight group per non-thought entry kind. Thoughts render via
 -- append_thought_block (a set-apart [thinking] block), not this table.
 M.ENTRY_HL = {
-	user = "Normal",
-	agent = "Normal",
+  user = "Normal",
+  agent = "Normal",
 }
 
 -- Italic highlight for the [thinking] tag. @comment can't be made italic by
@@ -61,11 +61,11 @@ M.THINKING_TAG_HL = "AgenticThinkingTag"
 -- ~Normal fg, which read as white). Users are expected to set these groups
 -- explicitly — the defaults are just sensible initial colours.
 local STATUS_DEFAULT_FG = {
-	pending = "#7aa2f7", -- blue
-	in_progress = "#e0af68", -- amber
-	completed = "#9ece6a", -- green
-	failed = "#f7768e", -- red
-	awaiting_permission = "#bb9af7", -- purple
+  pending = "#7aa2f7", -- blue
+  in_progress = "#e0af68", -- amber
+  completed = "#9ece6a", -- green
+  failed = "#f7768e", -- red
+  awaiting_permission = "#bb9af7", -- purple
 }
 
 --- status -> header highlight group name (plain, status colour).
@@ -76,17 +76,17 @@ M.HEADER_HL = {}
 M.KIND_TAG_HL = {}
 
 local function status_suffix(status)
-	return status
-		:gsub("_(%l)", function(c)
-			return c:upper()
-		end)
-		:gsub("^%l", string.upper)
+  return status
+    :gsub("_(%l)", function(c)
+      return c:upper()
+    end)
+    :gsub("^%l", string.upper)
 end
 
 for status in pairs(STATUS_DEFAULT_FG) do
-	local suffix = status_suffix(status)
-	M.HEADER_HL[status] = "AgenticToolHeader" .. suffix
-	M.KIND_TAG_HL[status] = "AgenticToolKindTag" .. suffix
+  local suffix = status_suffix(status)
+  M.HEADER_HL[status] = "AgenticToolHeader" .. suffix
+  M.KIND_TAG_HL[status] = "AgenticToolKindTag" .. suffix
 end
 
 -- Define the user-facing highlight groups ONCE with { default = true }, so an
@@ -95,8 +95,8 @@ end
 -- user, not values tracked from the active theme. (The thinking tag below DOES
 -- track @comment, since it's dim styling rather than a user-facing state colour.)
 for status, fg in pairs(STATUS_DEFAULT_FG) do
-	vim.api.nvim_set_hl(0, M.HEADER_HL[status], { fg = fg, default = true })
-	vim.api.nvim_set_hl(0, M.KIND_TAG_HL[status], { fg = fg, bold = true, default = true })
+  vim.api.nvim_set_hl(0, M.HEADER_HL[status], { fg = fg, default = true })
+  vim.api.nvim_set_hl(0, M.KIND_TAG_HL[status], { fg = fg, bold = true, default = true })
 end
 
 -- Thinking tag: link to @comment as a default so it tracks the theme's comment
@@ -118,14 +118,14 @@ vim.api.nvim_set_hl(0, M.USER_MSG_HL, { fg = "#7aa2f7", italic = true, default =
 -- render plain.
 M.TASK_DONE_HL = "AgenticTaskDone"
 local function define_task_done_hl()
-	local comment = vim.api.nvim_get_hl(0, { name = "@comment", link = false })
-	local fg = comment.fg or vim.api.nvim_get_hl(0, { name = "Comment", link = false }).fg
-	vim.api.nvim_set_hl(0, M.TASK_DONE_HL, { fg = fg, strikethrough = true, default = true })
+  local comment = vim.api.nvim_get_hl(0, { name = "@comment", link = false })
+  local fg = comment.fg or vim.api.nvim_get_hl(0, { name = "Comment", link = false }).fg
+  vim.api.nvim_set_hl(0, M.TASK_DONE_HL, { fg = fg, strikethrough = true, default = true })
 end
 define_task_done_hl()
 vim.api.nvim_create_autocmd("ColorScheme", {
-	group = vim.api.nvim_create_augroup("AgenticTaskDoneHl", { clear = true }),
-	callback = define_task_done_hl,
+  group = vim.api.nvim_create_augroup("AgenticTaskDoneHl", { clear = true }),
+  callback = define_task_done_hl,
 })
 
 -- Transcript background: a darker panel fill that visually delimits the
@@ -144,9 +144,9 @@ vim.api.nvim_set_hl(0, M.TRANSCRIPT_BG_HL, { link = "NormalFloat", default = tru
 -- STATUS_DEFAULT_FG (amber/purple). Applied per-window via winhighlight so it's
 -- per-view (multi-tab safe), never a global recolor. See _apply_prompt_border.
 M.PROMPT_BORDER_HL = {
-	normal = "AgenticPromptBorderNormal",
-	auto = "AgenticPromptBorderAuto",
-	allow_edits = "AgenticPromptBorderAllowEdits",
+  normal = "AgenticPromptBorderNormal",
+  auto = "AgenticPromptBorderAuto",
+  allow_edits = "AgenticPromptBorderAllowEdits",
 }
 vim.api.nvim_set_hl(0, M.PROMPT_BORDER_HL.normal, { link = "FloatBorder", default = true })
 vim.api.nvim_set_hl(0, M.PROMPT_BORDER_HL.auto, { fg = "#e0af68", default = true })

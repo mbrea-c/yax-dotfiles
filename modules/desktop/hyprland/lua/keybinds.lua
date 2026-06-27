@@ -35,7 +35,6 @@ hl.bind(mod_shift("b"), hl.dsp.layout("preselect l"))
 hl.bind(mod("slash"), hl.dsp.layout("togglesplit"))
 hl.bind(mod_shift("space"), hl.dsp.window.float({ action = "toggle" }))
 
-
 -- Reload desktop configs
 hl.bind(mod_shift("c"), function()
   hl.dispatch(hl.dsp.exec_cmd("hyprctl reload"))
@@ -74,9 +73,13 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.global("caelestia:brightnessDown"), { lo
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
 
-hl.bind("XF86AudioRaiseVolume",
+hl.bind(
+  "XF86AudioRaiseVolume",
   hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
-  { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume",
+  { locked = true, repeating = true }
+)
+hl.bind(
+  "XF86AudioLowerVolume",
   hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
-  { locked = true, repeating = true })
+  { locked = true, repeating = true }
+)

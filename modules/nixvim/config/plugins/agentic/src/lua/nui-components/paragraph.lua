@@ -180,11 +180,7 @@ function Paragraph:_line_signature(line)
   local parts = {}
   for _, text in ipairs(line._texts or {}) do
     local ex = text.extmark or {}
-    parts[#parts + 1] = text:content()
-      .. "\1"
-      .. tostring(ex.hl_group)
-      .. "\1"
-      .. tostring(ex.hl_eol)
+    parts[#parts + 1] = text:content() .. "\1" .. tostring(ex.hl_group) .. "\1" .. tostring(ex.hl_eol)
   end
   return table.concat(parts, "\2")
 end

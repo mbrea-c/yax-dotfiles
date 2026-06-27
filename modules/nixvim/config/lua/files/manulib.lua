@@ -1,6 +1,6 @@
 local nix_config = require("nix-config")
 
-local M = {};
+local M = {}
 
 function M.is_in(value, list)
   for _, val in ipairs(list) do

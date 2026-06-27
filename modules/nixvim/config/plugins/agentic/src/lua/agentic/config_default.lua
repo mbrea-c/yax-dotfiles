@@ -314,195 +314,195 @@
 --- @field settings agentic.UserConfig.Settings
 --- @field provider_switcher agentic.UserConfig.ProviderSwitcher
 local ConfigDefault = {
-    debug = false,
+  debug = false,
 
-    provider = "claude-agent-acp",
+  provider = "claude-agent-acp",
 
-    acp_providers = {
-        ["claude-agent-acp"] = {
-            name = "Claude Agent ACP",
-            command = "claude-agent-acp",
-            env = {},
-        },
-
-        ["claude-acp"] = {
-            name = "Claude ACP",
-            command = "claude-code-acp",
-            env = {},
-        },
-
-        ["gemini-acp"] = {
-            name = "Gemini ACP",
-            command = "gemini",
-            args = { "--acp" },
-            env = {},
-        },
-
-        ["codex-acp"] = {
-            name = "Codex ACP",
-            -- https://github.com/zed-industries/codex-acp/releases
-            -- xattr -dr com.apple.quarantine ~/.local/bin/codex-acp
-            command = "codex-acp",
-            args = {
-                -- "-c",
-                -- "features.web_search_request=true", -- disabled as it doesn't send proper tool call messages
-            },
-            env = {},
-        },
-
-        ["opencode-acp"] = {
-            name = "OpenCode ACP",
-            command = "opencode",
-            args = { "acp" },
-            env = {},
-        },
-
-        ["cursor-acp"] = {
-            name = "Cursor Agent ACP",
-            command = "cursor-agent",
-            args = {
-                "acp",
-            },
-            env = {},
-        },
-
-        ["copilot-acp"] = {
-            name = "Copilot ACP",
-            command = "copilot",
-            args = {
-                "--acp",
-                "--stdio",
-            },
-            env = {},
-        },
-
-        ["auggie-acp"] = {
-            name = "Auggie ACP",
-            command = "auggie",
-            args = {
-                "--acp",
-            },
-            env = {},
-        },
-
-        ["mistral-vibe-acp"] = {
-            name = "Mistral Vibe ACP",
-            command = "vibe-acp",
-            args = {},
-            env = {},
-        },
-
-        ["cline-acp"] = {
-            name = "Cline ACP",
-            command = "cline",
-            args = { "--acp" },
-            env = {},
-        },
-
-        ["goose-acp"] = {
-            name = "Goose ACP",
-            command = "goose",
-            args = { "acp" },
-            env = {},
-        },
-
-        ["kiro-acp"] = {
-            name = "Kiro ACP",
-            command = "kiro-cli",
-            args = { "acp" },
-            env = {},
-        },
-
-        ["pi-acp"] = {
-            name = "Pi ACP",
-            command = "pi-acp",
-            env = {},
-        },
+  acp_providers = {
+    ["claude-agent-acp"] = {
+      name = "Claude Agent ACP",
+      command = "claude-agent-acp",
+      env = {},
     },
 
-    -- MCP servers handed to every ACP provider at session creation (session/new
-    -- mcpServers), unless a provider entry sets its own `mcpServers` (which
-    -- overrides this). The AGENT spawns/connects these subprocesses — this is not
-    -- our own Neovim MCP connection. Shape per entry: { name, command, args, env }
-    -- where env is a list of { name, value }. Empty by default.
-    mcp_servers = {},
-
-    windows = {
-        position = "right",
-        width = "40%",
-        height = "30%",
-        stack_width_ratio = 0.4,
-        chat = { win_opts = {} },
-        input = { height = 10, win_opts = {} },
-        code = { max_height = 15, win_opts = {} },
-        files = { max_height = 10, win_opts = {} },
-        diagnostics = { max_height = 10, win_opts = {} },
-        todos = { display = true, max_height = 10, win_opts = {} },
+    ["claude-acp"] = {
+      name = "Claude ACP",
+      command = "claude-code-acp",
+      env = {},
     },
 
-    keymaps = {
-        --- Keys bindings for ALL buffers in the widget
-        widget = {
-            close = "q",
-            change_mode = {
-                {
-                    "<S-Tab>",
-                    mode = { "i", "n", "v" },
-                },
-            },
-            switch_provider = "<localLeader>s",
-            switch_model = "<localLeader>m",
-            change_thought_level = "<localLeader>t",
-        },
-
-        --- Keys bindings for the prompt buffer
-        prompt = {
-            submit = {
-                "<CR>",
-                {
-                    "<C-s>",
-                    mode = { "i", "n", "v" },
-                },
-            },
-
-            paste_image = {
-                {
-                    "<localLeader>p",
-                    mode = { "n" },
-                },
-                {
-                    "<C-v>", -- Same as Claude-code in insert mode
-                    mode = { "i" },
-                },
-            },
-
-            accept_completion = {
-                {
-                    "<Tab>",
-                    mode = { "i" },
-                },
-            },
-        },
-
-        --- Keys bindings for chat buffer navigation
-        chat = {
-            next_heading = "]]",
-            prev_heading = "[[",
-            next_tool_call = "]t",
-            prev_tool_call = "[t",
-        },
-
-        --- Keys bindings for diff preview navigation
-        diff_preview = {
-            next_hunk = "]c",
-            prev_hunk = "[c",
-        },
-
-        permission = {
-            cycle_next = "<C-n>",
-            cycle_prev = "<C-p>",
-        },
+    ["gemini-acp"] = {
+      name = "Gemini ACP",
+      command = "gemini",
+      args = { "--acp" },
+      env = {},
     },
+
+    ["codex-acp"] = {
+      name = "Codex ACP",
+      -- https://github.com/zed-industries/codex-acp/releases
+      -- xattr -dr com.apple.quarantine ~/.local/bin/codex-acp
+      command = "codex-acp",
+      args = {
+        -- "-c",
+        -- "features.web_search_request=true", -- disabled as it doesn't send proper tool call messages
+      },
+      env = {},
+    },
+
+    ["opencode-acp"] = {
+      name = "OpenCode ACP",
+      command = "opencode",
+      args = { "acp" },
+      env = {},
+    },
+
+    ["cursor-acp"] = {
+      name = "Cursor Agent ACP",
+      command = "cursor-agent",
+      args = {
+        "acp",
+      },
+      env = {},
+    },
+
+    ["copilot-acp"] = {
+      name = "Copilot ACP",
+      command = "copilot",
+      args = {
+        "--acp",
+        "--stdio",
+      },
+      env = {},
+    },
+
+    ["auggie-acp"] = {
+      name = "Auggie ACP",
+      command = "auggie",
+      args = {
+        "--acp",
+      },
+      env = {},
+    },
+
+    ["mistral-vibe-acp"] = {
+      name = "Mistral Vibe ACP",
+      command = "vibe-acp",
+      args = {},
+      env = {},
+    },
+
+    ["cline-acp"] = {
+      name = "Cline ACP",
+      command = "cline",
+      args = { "--acp" },
+      env = {},
+    },
+
+    ["goose-acp"] = {
+      name = "Goose ACP",
+      command = "goose",
+      args = { "acp" },
+      env = {},
+    },
+
+    ["kiro-acp"] = {
+      name = "Kiro ACP",
+      command = "kiro-cli",
+      args = { "acp" },
+      env = {},
+    },
+
+    ["pi-acp"] = {
+      name = "Pi ACP",
+      command = "pi-acp",
+      env = {},
+    },
+  },
+
+  -- MCP servers handed to every ACP provider at session creation (session/new
+  -- mcpServers), unless a provider entry sets its own `mcpServers` (which
+  -- overrides this). The AGENT spawns/connects these subprocesses — this is not
+  -- our own Neovim MCP connection. Shape per entry: { name, command, args, env }
+  -- where env is a list of { name, value }. Empty by default.
+  mcp_servers = {},
+
+  windows = {
+    position = "right",
+    width = "40%",
+    height = "30%",
+    stack_width_ratio = 0.4,
+    chat = { win_opts = {} },
+    input = { height = 10, win_opts = {} },
+    code = { max_height = 15, win_opts = {} },
+    files = { max_height = 10, win_opts = {} },
+    diagnostics = { max_height = 10, win_opts = {} },
+    todos = { display = true, max_height = 10, win_opts = {} },
+  },
+
+  keymaps = {
+    --- Keys bindings for ALL buffers in the widget
+    widget = {
+      close = "q",
+      change_mode = {
+        {
+          "<S-Tab>",
+          mode = { "i", "n", "v" },
+        },
+      },
+      switch_provider = "<localLeader>s",
+      switch_model = "<localLeader>m",
+      change_thought_level = "<localLeader>t",
+    },
+
+    --- Keys bindings for the prompt buffer
+    prompt = {
+      submit = {
+        "<CR>",
+        {
+          "<C-s>",
+          mode = { "i", "n", "v" },
+        },
+      },
+
+      paste_image = {
+        {
+          "<localLeader>p",
+          mode = { "n" },
+        },
+        {
+          "<C-v>", -- Same as Claude-code in insert mode
+          mode = { "i" },
+        },
+      },
+
+      accept_completion = {
+        {
+          "<Tab>",
+          mode = { "i" },
+        },
+      },
+    },
+
+    --- Keys bindings for chat buffer navigation
+    chat = {
+      next_heading = "]]",
+      prev_heading = "[[",
+      next_tool_call = "]t",
+      prev_tool_call = "[t",
+    },
+
+    --- Keys bindings for diff preview navigation
+    diff_preview = {
+      next_hunk = "]c",
+      prev_hunk = "[c",
+    },
+
+    permission = {
+      cycle_next = "<C-n>",
+      cycle_prev = "<C-p>",
+    },
+  },
 
     -- stylua: ignore start
     spinner_chars = {
@@ -511,103 +511,103 @@ local ConfigDefault = {
         searching = { "🔎. . .", ". 🔎. .", ". . 🔎." },
         busy = { "⡀", "⠄", "⠂", "⠁", "⠈", "⠐", "⠠", "⢀", "⣀", "⢄", "⢂", "⢁", "⢈", "⢐", "⢠", "⣠", "⢤", "⢢", "⢡", "⢨", "⢰", "⣰", "⢴", "⢲", "⢱", "⢸", "⣸", "⢼", "⢺", "⢹", "⣹", "⢽", "⢻", "⣻", "⢿", "⣿", },
     },
-    -- stylua: ignore end
+  -- stylua: ignore end
 
-    status_icons = {
-        pending = "󰔛",
-        in_progress = "󰔛",
-        completed = "✔",
-        failed = "",
-    },
+  status_icons = {
+    pending = "󰔛",
+    in_progress = "󰔛",
+    completed = "✔",
+    failed = "",
+  },
 
-    diagnostic_icons = {
-        error = "❌",
-        warn = "⚠️",
-        info = "ℹ️",
-        hint = "✨",
-    },
+  diagnostic_icons = {
+    error = "❌",
+    warn = "⚠️",
+    info = "ℹ️",
+    hint = "✨",
+  },
 
-    permission_icons = {
-        allow_once = "",
-        allow_always = "",
-        reject_once = "",
-        reject_always = "󰜺",
-    },
+  permission_icons = {
+    allow_once = "",
+    allow_always = "",
+    reject_once = "",
+    reject_always = "󰜺",
+  },
 
-    chat_icons = {
-        user = " ",
-        agent = "󱚠 ",
-    },
+  chat_icons = {
+    user = " ",
+    agent = "󱚠 ",
+  },
 
-    message_icons = {
-        thinking = "🧠",
-        finished = "🏁",
-        stopped = "🛑",
-        error = "❌",
-    },
+  message_icons = {
+    thinking = "🧠",
+    finished = "🏁",
+    stopped = "🛑",
+    error = "❌",
+  },
 
-    file_picker = {
-        enabled = true,
-        auto_trigger = true,
-    },
+  file_picker = {
+    enabled = true,
+    auto_trigger = true,
+  },
 
-    slash_commands = {
-        auto_trigger = true,
-    },
+  slash_commands = {
+    auto_trigger = true,
+  },
 
-    image_paste = {
-        enabled = true,
-    },
+  image_paste = {
+    enabled = true,
+  },
 
-    auto_scroll = {
-        threshold = 10,
-    },
+  auto_scroll = {
+    threshold = 10,
+  },
 
-    diff_preview = {
-        enabled = true,
-        layout = "split",
-        center_on_navigate_hunks = true,
-    },
+  diff_preview = {
+    enabled = true,
+    layout = "split",
+    center_on_navigate_hunks = true,
+  },
 
-    folding = {
-        tool_calls = {
-            enabled = true,
-            threshold = 10,
-            fold_on_error = false,
-        },
-    },
-
+  folding = {
     tool_calls = {
-        title = {
-            max_length = 50,
-            truncate_title_kinds = {
-                "execute",
-                "think",
-                "SubAgent",
-                "fetch",
-                "search",
-            },
-        },
+      enabled = true,
+      threshold = 10,
+      fold_on_error = false,
     },
+  },
 
-    hooks = {
-        on_create_session_response = nil,
-        on_prompt_submit = nil,
-        on_response_complete = nil,
-        on_session_update = nil,
-        on_file_edit = nil,
-        on_request_permission = nil,
+  tool_calls = {
+    title = {
+      max_length = 50,
+      truncate_title_kinds = {
+        "execute",
+        "think",
+        "SubAgent",
+        "fetch",
+        "search",
+      },
     },
+  },
 
-    headers = {},
+  hooks = {
+    on_create_session_response = nil,
+    on_prompt_submit = nil,
+    on_response_complete = nil,
+    on_session_update = nil,
+    on_file_edit = nil,
+    on_request_permission = nil,
+  },
 
-    settings = {
-        move_cursor_to_chat_on_submit = true,
-    },
+  headers = {},
 
-    provider_switcher = {
-        hide_unhealthy_providers = false,
-    },
+  settings = {
+    move_cursor_to_chat_on_submit = true,
+  },
+
+  provider_switcher = {
+    hide_unhealthy_providers = false,
+  },
 }
 
 return ConfigDefault

@@ -23,45 +23,43 @@ AgentInstance._instances = {}
 --- @param provider_name agentic.UserConfig.ProviderName
 --- @param on_ready fun(client: agentic.acp.ACPClient)
 function AgentInstance.get_instance(provider_name, on_ready)
-    local client = AgentInstance._instances[provider_name]
+  local client = AgentInstance._instances[provider_name]
 
-    if client then
-        if on_ready then
-            on_ready(client)
-        end
-        return client
+  if client then
+    if on_ready then
+      on_ready(client)
     end
-
-    local config = Config.acp_providers[provider_name]
-
-    if not config then
-        error("No ACP provider configuration found for: " .. provider_name)
-        return nil
-    end
-
-    Logger.debug(
-        "Creating new ACP agent instance for provider: " .. provider_name
-    )
-
-    client = ACPClient:new(config, on_ready)
-    AgentInstance._instances[provider_name] = client
-
     return client
+  end
+
+  local config = Config.acp_providers[provider_name]
+
+  if not config then
+    error("No ACP provider configuration found for: " .. provider_name)
+    return nil
+  end
+
+  Logger.debug("Creating new ACP agent instance for provider: " .. provider_name)
+
+  client = ACPClient:new(config, on_ready)
+  AgentInstance._instances[provider_name] = client
+
+  return client
 end
 
 --- Cleanup all active instances and processes
 --- This is called automatically on VimLeavePre and signal handlers
 --- Can also be called manually if needed
 function AgentInstance:cleanup_all()
-    for _name, instance in pairs(self._instances) do
-        if instance then
-            pcall(function()
-                instance:stop()
-            end)
-        end
+  for _name, instance in pairs(self._instances) do
+    if instance then
+      pcall(function()
+        instance:stop()
+      end)
     end
+  end
 
-    self._instances = {}
+  self._instances = {}
 end
 
 return AgentInstance

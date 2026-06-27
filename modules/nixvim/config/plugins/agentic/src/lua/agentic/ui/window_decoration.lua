@@ -32,26 +32,26 @@ local WindowDecoration = {}
 
 --- @type agentic.ui.ChatWidget.Headers
 local WINDOW_HEADERS = {
-    chat = {
-        title = "󰻞 Agentic Chat",
-        suffix = "<S-Tab>: change mode",
-    },
-    input = { title = "󰦨 Prompt", suffix = "<C-s>: submit" },
-    code = {
-        title = "󰪸 Selected Code Snippets",
-        suffix = "d: remove block",
-    },
-    files = {
-        title = " Referenced Files",
-        suffix = "d: remove file",
-    },
-    diagnostics = {
-        title = " Diagnostics",
-        suffix = "d: remove diagnostic",
-    },
-    todos = {
-        title = " Tasks list",
-    },
+  chat = {
+    title = "󰻞 Agentic Chat",
+    suffix = "<S-Tab>: change mode",
+  },
+  input = { title = "󰦨 Prompt", suffix = "<C-s>: submit" },
+  code = {
+    title = "󰪸 Selected Code Snippets",
+    suffix = "d: remove block",
+  },
+  files = {
+    title = " Referenced Files",
+    suffix = "d: remove file",
+  },
+  diagnostics = {
+    title = " Diagnostics",
+    suffix = "d: remove diagnostic",
+  },
+  todos = {
+    title = " Tasks list",
+  },
 }
 
 --- @class agentic.ui.WindowDecoration.Config
@@ -59,42 +59,42 @@ local WINDOW_HEADERS = {
 --- @field hl? string Highlight group for the header text
 --- @field reverse_hl? string Highlight group for the separator
 local default_config = {
-    align = "center",
-    hl = Theme.HL_GROUPS.WIN_BAR_TITLE,
-    reverse_hl = "NormalFloat",
+  align = "center",
+  hl = Theme.HL_GROUPS.WIN_BAR_TITLE,
+  reverse_hl = "NormalFloat",
 }
 
 --- Concatenates header parts (title, context, suffix) into a single string
 --- @param parts agentic.ui.ChatWidget.HeaderParts
 --- @return string header_text
 local function concat_header_parts(parts)
-    local pieces = { parts.title }
-    if parts.context ~= nil then
-        table.insert(pieces, parts.context)
-    end
-    if parts.suffix ~= nil then
-        table.insert(pieces, parts.suffix)
-    end
-    return table.concat(pieces, " | ")
+  local pieces = { parts.title }
+  if parts.context ~= nil then
+    table.insert(pieces, parts.context)
+  end
+  if parts.suffix ~= nil then
+    table.insert(pieces, parts.suffix)
+  end
+  return table.concat(pieces, " | ")
 end
 
 --- Gets or initializes headers for a tabpage
 --- @param tab_page_id integer
 --- @return agentic.ui.ChatWidget.Headers
 function WindowDecoration.get_headers_state(tab_page_id)
-    if vim.t[tab_page_id].agentic_headers == nil then
-        vim.t[tab_page_id].agentic_headers = WINDOW_HEADERS
-    end
-    return vim.t[tab_page_id].agentic_headers
+  if vim.t[tab_page_id].agentic_headers == nil then
+    vim.t[tab_page_id].agentic_headers = WINDOW_HEADERS
+  end
+  return vim.t[tab_page_id].agentic_headers
 end
 
 --- Sets headers for a tabpage
 --- @param tab_page_id integer
 --- @param headers agentic.ui.ChatWidget.Headers
 function WindowDecoration.set_headers_state(tab_page_id, headers)
-    if vim.api.nvim_tabpage_is_valid(tab_page_id) then
-        vim.t[tab_page_id].agentic_headers = headers
-    end
+  if vim.api.nvim_tabpage_is_valid(tab_page_id) then
+    vim.t[tab_page_id].agentic_headers = headers
+  end
 end
 
 --- Calls a user-supplied function expected to return `string|nil`, capturing
@@ -106,29 +106,17 @@ end
 --- @return string|nil result The returned string, or nil on error/nil-return
 --- @return string|nil error_message Formatted error, or nil when valid
 local function call_string_fn(fn, arg, label, name)
-    local ok, result = pcall(fn, arg)
-    if not ok then
-        return nil,
-            string.format(
-                "Error in %s function for '%s': %s",
-                label,
-                name,
-                result
-            )
-    end
-    if result == nil then
-        return nil, nil
-    end
-    if type(result) ~= "string" then
-        return nil,
-            string.format(
-                "%s function for '%s' must return string|nil, got %s",
-                label,
-                name,
-                type(result)
-            )
-    end
-    return result, nil
+  local ok, result = pcall(fn, arg)
+  if not ok then
+    return nil, string.format("Error in %s function for '%s': %s", label, name, result)
+  end
+  if result == nil then
+    return nil, nil
+  end
+  if type(result) ~= "string" then
+    return nil, string.format("%s function for '%s' must return string|nil, got %s", label, name, type(result))
+  end
+  return result, nil
 end
 
 --- Resolves the final header text applying user customization
@@ -138,42 +126,33 @@ end
 --- @return string|nil header_text The resolved header text or nil for empty
 --- @return string|nil error_message Error message if user function failed
 local function resolve_header_text(dynamic_header, window_name)
-    local user_header = Config.headers and Config.headers[window_name]
-    -- No user customization: use default parts
-    if user_header == nil then
-        return concat_header_parts(dynamic_header), nil
-    end
+  local user_header = Config.headers and Config.headers[window_name]
+  -- No user customization: use default parts
+  if user_header == nil then
+    return concat_header_parts(dynamic_header), nil
+  end
 
-    -- User function: call it and validate return
-    if type(user_header) == "function" then
-        local result, err = call_string_fn(
-            user_header,
-            dynamic_header,
-            "custom header",
-            window_name
-        )
-        if err then
-            return concat_header_parts(dynamic_header), err
-        end
-        if result == nil or result == "" then
-            return nil, nil -- User explicitly wants no header
-        end
-        return result, nil
+  -- User function: call it and validate return
+  if type(user_header) == "function" then
+    local result, err = call_string_fn(user_header, dynamic_header, "custom header", window_name)
+    if err then
+      return concat_header_parts(dynamic_header), err
     end
-
-    -- User table: merge with dynamic header
-    if type(user_header) == "table" then
-        local merged = vim.tbl_extend("force", dynamic_header, user_header) --[[@as agentic.ui.ChatWidget.HeaderParts]]
-        return concat_header_parts(merged), nil
+    if result == nil or result == "" then
+      return nil, nil -- User explicitly wants no header
     end
+    return result, nil
+  end
 
-    -- Invalid type: warn and use default
-    return concat_header_parts(dynamic_header),
-        string.format(
-            "Header for '%s' must be function|table|nil, got %s",
-            window_name,
-            type(user_header)
-        )
+  -- User table: merge with dynamic header
+  if type(user_header) == "table" then
+    local merged = vim.tbl_extend("force", dynamic_header, user_header) --[[@as agentic.ui.ChatWidget.HeaderParts]]
+    return concat_header_parts(merged), nil
+  end
+
+  -- Invalid type: warn and use default
+  return concat_header_parts(dynamic_header),
+    string.format("Header for '%s' must be function|table|nil, got %s", window_name, type(user_header))
 end
 
 --- Cache if there's a lualine like plugin managing the winbar
@@ -183,42 +162,42 @@ local has_line_plugin = nil
 --- @param winid integer
 --- @param text string
 local function set_winbar(winid, text)
-    if not winid or not vim.api.nvim_win_is_valid(winid) then
-        return
-    end
+  if not winid or not vim.api.nvim_win_is_valid(winid) then
+    return
+  end
 
-    -- If winbar is already set (not empty), a plugin like lualine is managing it
-    -- Skip setting ours to prevent flickering
-    if has_line_plugin == nil then
-        local current_winbar = vim.wo[winid].winbar
-        has_line_plugin = current_winbar ~= ""
-    end
+  -- If winbar is already set (not empty), a plugin like lualine is managing it
+  -- Skip setting ours to prevent flickering
+  if has_line_plugin == nil then
+    local current_winbar = vim.wo[winid].winbar
+    has_line_plugin = current_winbar ~= ""
+  end
 
-    if has_line_plugin then
-        return
-    end
+  if has_line_plugin then
+    return
+  end
 
-    -- Handle empty string case - disable winbar completely
-    if text == "" then
-        vim.wo[winid][0].winbar = ""
-        return
-    end
+  -- Handle empty string case - disable winbar completely
+  if text == "" then
+    vim.wo[winid][0].winbar = ""
+    return
+  end
 
-    local opts = default_config
+  local opts = default_config
 
-    local winbar_text = string.format("%%#%s# %s %%#Normal#", opts.hl, text)
+  local winbar_text = string.format("%%#%s# %s %%#Normal#", opts.hl, text)
 
-    if opts.align == "left" then
-        winbar_text = winbar_text .. "%="
-    elseif opts.align == "center" then
-        winbar_text = "%=" .. winbar_text .. "%="
-    elseif opts.align == "right" then
-        winbar_text = "%=" .. winbar_text
-    end
+  if opts.align == "left" then
+    winbar_text = winbar_text .. "%="
+  elseif opts.align == "center" then
+    winbar_text = "%=" .. winbar_text .. "%="
+  elseif opts.align == "right" then
+    winbar_text = "%=" .. winbar_text
+  end
 
-    winbar_text = "%#Normal#" .. winbar_text
+  winbar_text = "%#Normal#" .. winbar_text
 
-    vim.wo[winid][0].winbar = winbar_text
+  vim.wo[winid][0].winbar = winbar_text
 end
 
 --- Returns a normalized path comparable across nvim's stored buffer
@@ -227,7 +206,7 @@ end
 --- @param name string
 --- @return string
 local function normalize(name)
-    return vim.fn.resolve(vim.fn.fnamemodify(name, ":p"))
+  return vim.fn.resolve(vim.fn.fnamemodify(name, ":p"))
 end
 
 --- Returns the buffer that would collide with `name` on
@@ -237,16 +216,16 @@ end
 --- @param exclude_bufnr integer|nil
 --- @return integer|nil
 local function find_buf_by_name(name, exclude_bufnr)
-    local target = normalize(name)
-    for _, b in ipairs(vim.api.nvim_list_bufs()) do
-        if b ~= exclude_bufnr then
-            local existing = vim.api.nvim_buf_get_name(b)
-            if existing ~= "" and normalize(existing) == target then
-                return b
-            end
-        end
+  local target = normalize(name)
+  for _, b in ipairs(vim.api.nvim_list_bufs()) do
+    if b ~= exclude_bufnr then
+      local existing = vim.api.nvim_buf_get_name(b)
+      if existing ~= "" and normalize(existing) == target then
+        return b
+      end
     end
-    return nil
+  end
+  return nil
 end
 
 --- Assigns `buf_name` to `bufnr`, renaming any pre-existing buffer
@@ -258,23 +237,23 @@ end
 --- @param bufnr integer
 --- @param buf_name string
 function WindowDecoration._set_buffer_name(bufnr, buf_name)
-    if normalize(vim.api.nvim_buf_get_name(bufnr)) == normalize(buf_name) then
-        return
+  if normalize(vim.api.nvim_buf_get_name(bufnr)) == normalize(buf_name) then
+    return
+  end
+
+  local collider = find_buf_by_name(buf_name, bufnr)
+  local n = 1
+
+  while collider do
+    local candidate = buf_name .. "-old-" .. n
+    if not find_buf_by_name(candidate, bufnr) then
+      vim.api.nvim_buf_set_name(collider, candidate)
+      break
     end
+    n = n + 1
+  end
 
-    local collider = find_buf_by_name(buf_name, bufnr)
-    local n = 1
-
-    while collider do
-        local candidate = buf_name .. "-old-" .. n
-        if not find_buf_by_name(candidate, bufnr) then
-            vim.api.nvim_buf_set_name(collider, candidate)
-            break
-        end
-        n = n + 1
-    end
-
-    vim.api.nvim_buf_set_name(bufnr, buf_name)
+  vim.api.nvim_buf_set_name(bufnr, buf_name)
 end
 
 --- Resolves the buffer name from config, supporting string or function values
@@ -283,41 +262,32 @@ end
 --- @param fallback string|nil Fallback name (resolved header text) when buffer_name is not set
 --- @return string|nil name
 local function resolve_buffer_name(window_name, header_parts, fallback)
-    local win_cfg = Config.windows[window_name]
-    local buffer_name = win_cfg and win_cfg.buffer_name
+  local win_cfg = Config.windows[window_name]
+  local buffer_name = win_cfg and win_cfg.buffer_name
 
-    if buffer_name == nil then
-        return fallback
-    end
-
-    if type(buffer_name) == "string" then
-        return buffer_name
-    end
-
-    if type(buffer_name) == "function" then
-        local result, err = call_string_fn(
-            buffer_name,
-            header_parts,
-            "buffer_name",
-            window_name
-        )
-        if err then
-            Logger.notify(err)
-        end
-        if result == nil then
-            return fallback
-        end
-        return result
-    end
-
-    Logger.notify(
-        string.format(
-            "buffer_name for '%s' must be string|function|nil, got %s",
-            window_name,
-            type(buffer_name)
-        )
-    )
+  if buffer_name == nil then
     return fallback
+  end
+
+  if type(buffer_name) == "string" then
+    return buffer_name
+  end
+
+  if type(buffer_name) == "function" then
+    local result, err = call_string_fn(buffer_name, header_parts, "buffer_name", window_name)
+    if err then
+      Logger.notify(err)
+    end
+    if result == nil then
+      return fallback
+    end
+    return result
+  end
+
+  Logger.notify(
+    string.format("buffer_name for '%s' must be string|function|nil, got %s", window_name, type(buffer_name))
+  )
+  return fallback
 end
 
 --- Sets the buffer name based on header text and tab count
@@ -326,30 +296,24 @@ end
 --- @param tab_page_id integer Tab page ID for suffix
 --- @param window_name string Window name for Config.windows[name].buffer_name lookup
 --- @param header_parts agentic.ui.ChatWidget.HeaderParts Header parts for function-type buffer_name
-local function set_buffer_name(
-    bufnr,
-    header_text,
-    tab_page_id,
-    window_name,
-    header_parts
-)
-    local name = resolve_buffer_name(window_name, header_parts, header_text)
-    if not name or name == "" then
-        return
-    end
+local function set_buffer_name(bufnr, header_text, tab_page_id, window_name, header_parts)
+  local name = resolve_buffer_name(window_name, header_parts, header_text)
+  if not name or name == "" then
+    return
+  end
 
-    -- Determine if we should show tab suffix based on total tab count
-    local total_tabs = #vim.api.nvim_list_tabpages()
+  -- Determine if we should show tab suffix based on total tab count
+  local total_tabs = #vim.api.nvim_list_tabpages()
 
-    --- @type string
-    local buf_name
-    if total_tabs > 1 then
-        buf_name = string.format("%s (Tab %d)", name, tab_page_id)
-    else
-        buf_name = name
-    end
+  --- @type string
+  local buf_name
+  if total_tabs > 1 then
+    buf_name = string.format("%s (Tab %d)", name, tab_page_id)
+  else
+    buf_name = name
+  end
 
-    WindowDecoration._set_buffer_name(bufnr, buf_name)
+  WindowDecoration._set_buffer_name(bufnr, buf_name)
 end
 
 --- Renders a header for a window, handling user customization, winbar, and buffer naming
@@ -358,53 +322,41 @@ end
 --- @param window_name string Name of the window (for Config.headers lookup and error messages)
 --- @param context string|nil Optional context to set in header (e.g., "Mode: chat", "3 files")
 function WindowDecoration.render_header(bufnr, window_name, context)
-    vim.schedule(function()
-        local winid = vim.fn.bufwinid(bufnr)
-        if winid == -1 then
-            -- Buffer not displayed in any window, skip rendering
-            return
-        end
+  vim.schedule(function()
+    local winid = vim.fn.bufwinid(bufnr)
+    if winid == -1 then
+      -- Buffer not displayed in any window, skip rendering
+      return
+    end
 
-        local tab_page_id = vim.api.nvim_win_get_tabpage(winid)
+    local tab_page_id = vim.api.nvim_win_get_tabpage(winid)
 
-        local headers = WindowDecoration.get_headers_state(tab_page_id)
-        local dynamic_header = headers[window_name]
+    local headers = WindowDecoration.get_headers_state(tab_page_id)
+    local dynamic_header = headers[window_name]
 
-        if not dynamic_header then
-            Logger.debug(
-                string.format(
-                    "No header configuration found for window name '%s'",
-                    window_name
-                )
-            )
-            return
-        end
+    if not dynamic_header then
+      Logger.debug(string.format("No header configuration found for window name '%s'", window_name))
+      return
+    end
 
-        -- Set context if provided (must reassign to vim.t due to copy semantics)
-        if context ~= nil then
-            dynamic_header.context = context
-            headers[window_name] = dynamic_header
-            WindowDecoration.set_headers_state(tab_page_id, headers)
-        end
+    -- Set context if provided (must reassign to vim.t due to copy semantics)
+    if context ~= nil then
+      dynamic_header.context = context
+      headers[window_name] = dynamic_header
+      WindowDecoration.set_headers_state(tab_page_id, headers)
+    end
 
-        local header_text, err =
-            resolve_header_text(dynamic_header, window_name)
+    local header_text, err = resolve_header_text(dynamic_header, window_name)
 
-        if err then
-            Logger.notify(err)
-        end
+    if err then
+      Logger.notify(err)
+    end
 
-        local text = (header_text and header_text ~= "") and header_text or ""
+    local text = (header_text and header_text ~= "") and header_text or ""
 
-        set_winbar(winid, text)
-        set_buffer_name(
-            bufnr,
-            header_text,
-            tab_page_id,
-            window_name,
-            dynamic_header
-        )
-    end)
+    set_winbar(winid, text)
+    set_buffer_name(bufnr, header_text, tab_page_id, window_name, dynamic_header)
+  end)
 end
 
 return WindowDecoration

@@ -6,91 +6,91 @@ local M = {}
 --- @param text string|string[]
 --- @return agentic.acp.UserMessageChunk
 function M.generate_user_message(text)
-    return M._generate_message_chunk(text, "user_message_chunk") --[[@as agentic.acp.UserMessageChunk]]
+  return M._generate_message_chunk(text, "user_message_chunk") --[[@as agentic.acp.UserMessageChunk]]
 end
 
 --- @param text string|string[]
 --- @return agentic.acp.AgentMessageChunk
 function M.generate_agent_message(text)
-    return M._generate_message_chunk(text, "agent_message_chunk") --[[@as agentic.acp.AgentMessageChunk]]
+  return M._generate_message_chunk(text, "agent_message_chunk") --[[@as agentic.acp.AgentMessageChunk]]
 end
 
 --- @param text string|string[]
 --- @param role "user_message_chunk" | "agent_message_chunk" | "agent_thought_chunk"
 function M._generate_message_chunk(text, role)
-    local content_text
+  local content_text
 
-    if type(text) == "string" then
-        content_text = text
-    elseif type(text) == "table" then
-        content_text = table.concat(text, "\n")
-    else
-        content_text = vim.inspect(text)
-    end
+  if type(text) == "string" then
+    content_text = text
+  elseif type(text) == "table" then
+    content_text = table.concat(text, "\n")
+  else
+    content_text = vim.inspect(text)
+  end
 
-    return { --- @type agentic.acp.UserMessageChunk|agentic.acp.AgentMessageChunk|agentic.acp.AgentThoughtChunk
-        sessionUpdate = role,
-        content = {
-            type = "text",
-            text = content_text,
-        },
-    }
+  return { --- @type agentic.acp.UserMessageChunk|agentic.acp.AgentMessageChunk|agentic.acp.AgentThoughtChunk
+    sessionUpdate = role,
+    content = {
+      type = "text",
+      text = content_text,
+    },
+  }
 end
 
 --- @param path string
 --- @return agentic.acp.Content
 function M.create_file_content(path)
-    local abs_path = FileSystem.to_absolute_path(path)
-    local uri = "file://" .. abs_path
-    local ext = FileSystem.get_file_extension(path)
+  local abs_path = FileSystem.to_absolute_path(path)
+  local uri = "file://" .. abs_path
+  local ext = FileSystem.get_file_extension(path)
 
-    local mime = FileSystem.IMAGE_MIMES[ext]
+  local mime = FileSystem.IMAGE_MIMES[ext]
 
-    -- It's an image file
-    if mime then
-        --- @type agentic.acp.ImageContent
-        local content = {
-            type = "image",
-            mimeType = mime,
-            uri = uri,
-            data = FileSystem.read_file_base64(abs_path),
-        }
+  -- It's an image file
+  if mime then
+    --- @type agentic.acp.ImageContent
+    local content = {
+      type = "image",
+      mimeType = mime,
+      uri = uri,
+      data = FileSystem.read_file_base64(abs_path),
+    }
 
-        return content
-    end
+    return content
+  end
 
-    mime = FileSystem.AUDIO_MIMES[ext]
+  mime = FileSystem.AUDIO_MIMES[ext]
 
-    -- It's an audio file
-    if mime then
-        --- @type agentic.acp.AudioContent
-        local content = {
-            type = "audio",
-            mimeType = mime,
-            uri = uri,
-            data = FileSystem.read_file_base64(abs_path),
-        }
+  -- It's an audio file
+  if mime then
+    --- @type agentic.acp.AudioContent
+    local content = {
+      type = "audio",
+      mimeType = mime,
+      uri = uri,
+      data = FileSystem.read_file_base64(abs_path),
+    }
 
-        return content
-    end
+    return content
+  end
 
-    return M.create_resource_link_content(path)
+  return M.create_resource_link_content(path)
 end
 
 --- @param path string
 --- @return agentic.acp.ResourceLinkContent
 function M.create_resource_link_content(path)
-    local uri = "file://" .. FileSystem.to_absolute_path(path)
-    local name = FileSystem.base_name(path)
+  local uri = "file://" .. FileSystem.to_absolute_path(path)
+  local name = FileSystem.base_name(path)
 
-    --- @type agentic.acp.ResourceLinkContent
-    local resource = {
-        type = "resource_link",
-        uri = uri,
-        name = name,
-    }
+  --- @type agentic.acp.ResourceLinkContent
+  local resource = {
+    type = "resource_link",
+    uri = uri,
+    name = name,
+  }
 
-    return resource
+  return resource
 end
 
 return M

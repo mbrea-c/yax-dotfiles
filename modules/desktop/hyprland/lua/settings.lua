@@ -84,7 +84,7 @@ local monitor_profiles = {
         scale = 1.33,
       })
     end,
-  }
+  },
 }
 
 ---@class MonitorMatcher
@@ -100,12 +100,10 @@ local monitor_profiles = {
 ---@return integer?
 local function monitor_matches_profile(monitor, profile)
   for i, mon_matcher in ipairs(profile) do
-    if mon_matcher.desc ~= nil and
-        mon_matcher.desc == monitor.description then
+    if mon_matcher.desc ~= nil and mon_matcher.desc == monitor.description then
       return i
     end
-    if mon_matcher.name ~= nil and
-        mon_matcher.name == monitor.name then
+    if mon_matcher.name ~= nil and mon_matcher.name == monitor.name then
       return i
     end
   end
