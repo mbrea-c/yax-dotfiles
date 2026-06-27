@@ -36,37 +36,37 @@ local AcpBridge = {}
 --- @param update agentic.acp.SessionUpdateMessage
 --- @param restoring boolean
 local function apply_session_update(store, update, restoring)
-    local kind = update.sessionUpdate
+	local kind = update.sessionUpdate
 
-    if kind == "agent_message_chunk" then
-        if not restoring then
-            store:set_status("generating")
-        end
-        if update.content and update.content.text then
-            store:append_streaming_text("agent", update.content.text)
-        end
-    elseif kind == "agent_thought_chunk" then
-        if not restoring then
-            store:set_status("thinking")
-        end
-        if update.content and update.content.text then
-            store:append_streaming_text("thought", update.content.text)
-        end
-    elseif kind == "user_message_chunk" then
-        local content = update.content
-        if content and content.type == "text" and content.text ~= "" then
-            store:append_entry({ kind = "user", text = content.text })
-        end
-    elseif kind == "plan" then
-        -- Standard ACP plan channel — authoritative (see set_plan source rules).
-        store:set_plan(update.entries, "acp")
-    elseif kind == "available_commands_update" then
-        store:set_commands(update.availableCommands)
-    else
-        -- mode/model/command/usage/info updates are config-plane, not transcript.
-        -- The reactive view does not render them yet; log for visibility.
-        Logger.debug("acp_bridge: unhandled session update '" .. tostring(kind) .. "'")
-    end
+	if kind == "agent_message_chunk" then
+		if not restoring then
+			store:set_status("generating")
+		end
+		if update.content and update.content.text then
+			store:append_streaming_text("agent", update.content.text)
+		end
+	elseif kind == "agent_thought_chunk" then
+		if not restoring then
+			store:set_status("thinking")
+		end
+		if update.content and update.content.text then
+			store:append_streaming_text("thought", update.content.text)
+		end
+	elseif kind == "user_message_chunk" then
+		local content = update.content
+		if content and content.type == "text" and content.text ~= "" then
+			store:append_entry({ kind = "user", text = content.text })
+		end
+	elseif kind == "plan" then
+		-- Standard ACP plan channel — authoritative (see set_plan source rules).
+		store:set_plan(update.entries, "acp")
+	elseif kind == "available_commands_update" then
+		store:set_commands(update.availableCommands)
+	else
+		-- mode/model/command/usage/info updates are config-plane, not transcript.
+		-- The reactive view does not render them yet; log for visibility.
+		Logger.debug("acp_bridge: unhandled session update '" .. tostring(kind) .. "'")
+	end
 end
 
 --- Build the ACP client handlers backed by a reactive store.
@@ -75,94 +75,91 @@ end
 ---  it returns true (load_session replay in flight) status mutations are skipped
 --- @return agentic.acp.ClientHandlers handlers
 function AcpBridge.build_handlers(store, opts)
-    opts = opts or {}
-    local is_restoring = opts.is_restoring or function()
-        return false
-    end
+	opts = opts or {}
+	local is_restoring = opts.is_restoring or function()
+		return false
+	end
 
-    --- @type agentic.acp.ClientHandlers
-    local handlers = {
-        on_session_update = function(update)
-            apply_session_update(store, update, is_restoring())
-        end,
+	--- @type agentic.acp.ClientHandlers
+	local handlers = {
+		on_session_update = function(update)
+			apply_session_update(store, update, is_restoring())
+		end,
 
-        on_tool_call = function(tool_call)
-            store:upsert_tool_call(tool_call)
-            -- Mirror Kiro's stateful task-list tool into the plan store (Kiro
-            -- doesn't use ACP's plan channel). create/complete/update are applied
-            -- against remembered state — crucially the `complete` command carries
-            -- only completed_task_ids with an EMPTY output, so it must be applied
-            -- from input. See SessionStore:apply_kiro_task_command.
-            store:apply_kiro_task_command(tool_call.input)
-        end,
+		on_tool_call = function(tool_call)
+			store:upsert_tool_call(tool_call)
+			-- Mirror Kiro's stateful task-list tool into the plan store (Kiro
+			-- doesn't use ACP's plan channel). create/complete/update are applied
+			-- against remembered state — crucially the `complete` command carries
+			-- only completed_task_ids with an EMPTY output, so it must be applied
+			-- from input. See SessionStore:apply_kiro_task_command.
+			store:apply_kiro_task_command(tool_call.input)
+		end,
 
-        on_tool_call_update = function(tool_call_update)
-            store:upsert_tool_call(tool_call_update)
-            -- The merged tool call carries the full input (upsert deep-merges);
-            -- re-apply so a task command seen across call/update still lands.
-            local merged = store.signal.tool_calls:get_value()[tool_call_update.tool_call_id]
-            store:apply_kiro_task_command((merged or tool_call_update).input)
+		on_tool_call_update = function(tool_call_update)
+			store:upsert_tool_call(tool_call_update)
+			-- The merged tool call carries the full input (upsert deep-merges);
+			-- re-apply so a task command seen across call/update still lands.
+			local merged = store.signal.tool_calls:get_value()[tool_call_update.tool_call_id]
+			store:apply_kiro_task_command((merged or tool_call_update).input)
 
-            local status = tool_call_update.status
-            if status == "completed" or status == "failed" then
-                -- A terminal tool status means its permission request (anywhere
-                -- in the queue, not just the head) is moot. Remove it from the
-                -- queue and answer it `cancelled` so the agent's request id isn't
-                -- left waiting. remove_* takes it out of the queue; respond only
-                -- answers the agent (it does NOT touch the queue), so there's no
-                -- double-pop.
-                local removed = store:remove_permission_for_tool_call(
-                    tool_call_update.tool_call_id
-                )
-                if removed then
-                    removed.respond(nil)
-                end
-                if not store:get_permission() then
-                    store:set_status("generating")
-                end
-            end
-        end,
+			local status = tool_call_update.status
+			if status == "completed" or status == "failed" then
+				-- A terminal tool status means its permission request (anywhere
+				-- in the queue, not just the head) is moot. Remove it from the
+				-- queue and answer it `cancelled` so the agent's request id isn't
+				-- left waiting. remove_* takes it out of the queue; respond only
+				-- answers the agent (it does NOT touch the queue), so there's no
+				-- double-pop.
+				local removed = store:remove_permission_for_tool_call(tool_call_update.tool_call_id)
+				if removed then
+					removed.respond(nil)
+				end
+				if not store:get_permission() then
+					store:set_status("generating")
+				end
+			end
+		end,
 
-        on_request_permission = function(request, callback)
-            -- Permission mode may auto-answer this request (Auto / Allow-edits)
-            -- by selecting one of the agent's OWN allow options. We still want the
-            -- tool call to render (the user should see what was auto-allowed) —
-            -- but that arrives via on_tool_call/on_tool_call_update, not here, so
-            -- auto-answering simply skips the enqueue + surfacing. If no option is
-            -- chosen (Normal, or no allow option offered), fall through to the
-            -- queue as before. See PERMISSION_MODES in session_store.lua.
-            local auto_id =
-                SessionStore.auto_option_for(request, store:get_permission_mode())
-            if auto_id then
-                callback(auto_id)
-                return
-            end
+		on_request_permission = function(request, callback)
+			-- Permission mode may auto-answer this request (Auto / Allow-edits)
+			-- by selecting one of the agent's OWN allow options. We still want the
+			-- tool call to render (the user should see what was auto-allowed) —
+			-- but that arrives via on_tool_call/on_tool_call_update, not here, so
+			-- auto-answering simply skips the enqueue + surfacing. If no option is
+			-- chosen (Normal, or no allow option offered), fall through to the
+			-- queue as before. See PERMISSION_MODES in session_store.lua.
+			local auto_id = SessionStore.auto_option_for(request, store:get_permission_mode())
+			if auto_id then
+				callback(auto_id)
+				return
+			end
 
-            store:set_status("idle")
-            -- Enqueue (never overwrite): the agent may have several requests in
-            -- flight at once. Each keeps its own respond closure that answers
-            -- ONLY the agent. Queue removal is the caller's job (pop on a user
-            -- answer; remove_* on a terminal status) so respond can't double-pop.
-            -- See the queue-pattern note in session_store.lua.
-            store:enqueue_permission({
-                request = request,
-                respond = function(option_id)
-                    callback(option_id)
-                end,
-            })
-        end,
+			store:set_status("idle")
+			-- Enqueue (never overwrite): the agent may have several requests in
+			-- flight at once. Each keeps its own respond closure that answers
+			-- ONLY the agent. Queue removal is the caller's job (pop on a user
+			-- answer; remove_* on a terminal status) so respond can't double-pop.
+			-- See the queue-pattern note in session_store.lua.
+			store:enqueue_permission({
+				request = request,
+				respond = function(option_id)
+					callback(option_id)
+				end,
+			})
+		end,
 
-        on_error = function(err)
-            Logger.debug("acp_bridge: agent error ", err)
-            store:set_status("idle")
-            store:append_entry({
-                kind = "agent",
-                text = "🐞 Agent Error: " .. vim.inspect(err),
-            })
-        end,
-    }
+		on_error = function(err)
+			Logger.debug("acp_bridge: agent error ", err)
+			store:set_status("idle")
+			store:append_entry({
+				kind = "agent",
+				text = "🐞 Agent Error: " .. vim.inspect(err),
+			})
+		end,
+	}
 
-    return handlers
+	return handlers
 end
 
 return AcpBridge

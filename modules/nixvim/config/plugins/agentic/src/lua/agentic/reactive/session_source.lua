@@ -18,7 +18,7 @@ local SessionSource = {}
 --- Root of the Kiro CLI session index. Resolved from $HOME; the layout is
 --- ~/.kiro/sessions/cli/<session-id>.json (sibling .jsonl holds the transcript).
 local function kiro_sessions_dir()
-    return vim.fn.expand("~/.kiro/sessions/cli")
+	return vim.fn.expand("~/.kiro/sessions/cli")
 end
 
 --- Read + parse the Kiro session index, returning entries whose cwd matches.
@@ -28,50 +28,43 @@ end
 --- @param dir? string session index dir (defaults to ~/.kiro/sessions/cli; a test seam)
 --- @return agentic.acp.SessionInfo[] sessions
 local function kiro_sessions_for_cwd(cwd, dir)
-    dir = dir or kiro_sessions_dir()
-    if vim.fn.isdirectory(dir) == 0 then
-        return {}
-    end
+	dir = dir or kiro_sessions_dir()
+	if vim.fn.isdirectory(dir) == 0 then
+		return {}
+	end
 
-    local sessions = {}
-    -- Only the .json index files (the .jsonl/.lock siblings are not metadata).
-    for _, path in ipairs(vim.fn.globpath(dir, "*.json", false, true)) do
-        local ok, content = pcall(vim.fn.readfile, path)
-        if ok and content and #content > 0 then
-            local decoded_ok, data =
-                pcall(vim.json.decode, table.concat(content, "\n"))
-            -- A real title means the session has at least one prompt; skip the
-            -- empty just-created sessions (JSON null decodes to vim.NIL).
-            local title = type(data) == "table" and data.title
-            local has_title = type(title) == "string" and title ~= ""
-            if
-                decoded_ok
-                and type(data) == "table"
-                and data.cwd == cwd
-                and data.session_id
-                and has_title
-            then
-                --- @type agentic.acp.SessionInfo
-                sessions[#sessions + 1] = {
-                    sessionId = data.session_id,
-                    cwd = data.cwd,
-                    title = title,
-                    updatedAt = data.updated_at,
-                }
-            end
-        end
-    end
+	local sessions = {}
+	-- Only the .json index files (the .jsonl/.lock siblings are not metadata).
+	for _, path in ipairs(vim.fn.globpath(dir, "*.json", false, true)) do
+		local ok, content = pcall(vim.fn.readfile, path)
+		if ok and content and #content > 0 then
+			local decoded_ok, data = pcall(vim.json.decode, table.concat(content, "\n"))
+			-- A real title means the session has at least one prompt; skip the
+			-- empty just-created sessions (JSON null decodes to vim.NIL).
+			local title = type(data) == "table" and data.title
+			local has_title = type(title) == "string" and title ~= ""
+			if decoded_ok and type(data) == "table" and data.cwd == cwd and data.session_id and has_title then
+				--- @type agentic.acp.SessionInfo
+				sessions[#sessions + 1] = {
+					sessionId = data.session_id,
+					cwd = data.cwd,
+					title = title,
+					updatedAt = data.updated_at,
+				}
+			end
+		end
+	end
 
-    return sessions
+	return sessions
 end
 
 --- Sort sessions newest-first by updatedAt (ISO-8601 sorts lexically). Entries
 --- without a timestamp sink to the bottom.
 --- @param sessions agentic.acp.SessionInfo[]
 local function sort_recent_first(sessions)
-    table.sort(sessions, function(a, b)
-        return (a.updatedAt or "") > (b.updatedAt or "")
-    end)
+	table.sort(sessions, function(a, b)
+		return (a.updatedAt or "") > (b.updatedAt or "")
+	end)
 end
 
 --- List restorable sessions for `cwd`, newest first. Uses ACP `session/list`
@@ -83,42 +76,35 @@ end
 --- @param cwd string
 --- @param callback fun(sessions: agentic.acp.SessionInfo[]): nil
 function SessionSource.list(client, provider_name, cwd, callback)
-    local caps = client.agent_capabilities
-    local supports_list = caps
-        and caps.sessionCapabilities
-        and caps.sessionCapabilities.list
+	local caps = client.agent_capabilities
+	local supports_list = caps and caps.sessionCapabilities and caps.sessionCapabilities.list
 
-    if supports_list then
-        client:list_sessions(cwd, function(result, err)
-            if err or not result then
-                Logger.debug(
-                    "session_source: list_sessions failed, "
-                        .. (err and err.message or "no result")
-                )
-                callback({})
-                return
-            end
-            local sessions = result.sessions or {}
-            sort_recent_first(sessions)
-            callback(sessions)
-        end)
-        return
-    end
+	if supports_list then
+		client:list_sessions(cwd, function(result, err)
+			if err or not result then
+				Logger.debug("session_source: list_sessions failed, " .. (err and err.message or "no result"))
+				callback({})
+				return
+			end
+			local sessions = result.sessions or {}
+			sort_recent_first(sessions)
+			callback(sessions)
+		end)
+		return
+	end
 
-    -- No ACP listing: try a provider-specific filesystem fallback.
-    if provider_name == "kiro-acp" then
-        local sessions = kiro_sessions_for_cwd(cwd)
-        sort_recent_first(sessions)
-        callback(sessions)
-        return
-    end
+	-- No ACP listing: try a provider-specific filesystem fallback.
+	if provider_name == "kiro-acp" then
+		local sessions = kiro_sessions_for_cwd(cwd)
+		sort_recent_first(sessions)
+		callback(sessions)
+		return
+	end
 
-    Logger.debug(
-        "session_source: provider '"
-            .. provider_name
-            .. "' supports neither session/list nor a known fallback"
-    )
-    callback({})
+	Logger.debug(
+		"session_source: provider '" .. provider_name .. "' supports neither session/list nor a known fallback"
+	)
+	callback({})
 end
 
 -- Test hook: the pure Kiro index reader, exposed with an injectable dir so its
@@ -127,7 +113,7 @@ end
 --- @param dir string
 --- @return agentic.acp.SessionInfo[]
 function SessionSource._kiro_sessions_for_cwd(cwd, dir)
-    return kiro_sessions_for_cwd(cwd, dir)
+	return kiro_sessions_for_cwd(cwd, dir)
 end
 
 return SessionSource

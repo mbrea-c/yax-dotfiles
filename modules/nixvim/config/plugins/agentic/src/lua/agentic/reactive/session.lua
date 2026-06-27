@@ -45,18 +45,18 @@ Session.__index = Session
 --- @param opts { provider?: string }|nil
 --- @return agentic.reactive.Session session
 function Session:new(opts)
-    opts = opts or {}
+	opts = opts or {}
 
-    return setmetatable({
-        _store = SessionStore:new(),
-        _client = nil,
-        _session_id = nil,
-        _provider_name = opts.provider or Config.provider,
-        _turn_active = false,
-        _steer_text = nil,
-        _restoring = false,
-        _config = {},
-    }, Session)
+	return setmetatable({
+		_store = SessionStore:new(),
+		_client = nil,
+		_session_id = nil,
+		_provider_name = opts.provider or Config.provider,
+		_turn_active = false,
+		_steer_text = nil,
+		_restoring = false,
+		_config = {},
+	}, Session)
 end
 
 --- The store backing this session. Views bind to it; the registry passes it to
@@ -64,7 +64,7 @@ end
 --- depend on the session's internals.
 --- @return agentic.reactive.SessionStore
 function Session:get_store()
-    return self._store
+	return self._store
 end
 
 --- The view-callback table wiring a View's user actions to this session, so a
@@ -72,121 +72,114 @@ end
 --- merges this with view-only opts (width, ...) when constructing a View.
 --- @return table handlers
 function Session:view_handlers()
-    return {
-        on_submit = function(text)
-            self:submit(text)
-        end,
-        on_steer = function(text)
-            self:steer(text)
-        end,
-        on_cancel = function()
-            self:cancel()
-        end,
-        on_restore = function()
-            self:show_restore_picker()
-        end,
-        on_permission = function(index)
-            self:respond_permission(index)
-        end,
-        on_pick_model = function()
-            self:show_config_picker("model")
-        end,
-        on_pick_mode = function()
-            self:show_config_picker("mode")
-        end,
-        on_cycle_permission_mode = function()
-            self:cycle_permission_mode()
-        end,
-    }
+	return {
+		on_submit = function(text)
+			self:submit(text)
+		end,
+		on_steer = function(text)
+			self:steer(text)
+		end,
+		on_cancel = function()
+			self:cancel()
+		end,
+		on_restore = function()
+			self:show_restore_picker()
+		end,
+		on_permission = function(index)
+			self:respond_permission(index)
+		end,
+		on_pick_model = function()
+			self:show_config_picker("model")
+		end,
+		on_pick_mode = function()
+			self:show_config_picker("mode")
+		end,
+		on_cycle_permission_mode = function()
+			self:cycle_permission_mode()
+		end,
+	}
 end
 
 --- Cycle the permission mode (Normal → Auto → Allow-edits → …) and notify. The
 --- mode governs how incoming permission requests are answered (see the bridge).
 function Session:cycle_permission_mode()
-    local mode = self._store:cycle_permission_mode()
-    local SessionStore = require("agentic.reactive.session_store")
-    Logger.notify(
-        "Permission mode: " .. (SessionStore.PERMISSION_MODE_LABEL[mode] or mode),
-        vim.log.levels.INFO
-    )
+	local mode = self._store:cycle_permission_mode()
+	local SessionStore = require("agentic.reactive.session_store")
+	Logger.notify("Permission mode: " .. (SessionStore.PERMISSION_MODE_LABEL[mode] or mode), vim.log.levels.INFO)
 end
 
 --- Connect to the provider and create the ACP session. Sets status "busy" until
 --- the session is ready. Does NOT render any view — that's the registry's job.
 function Session:start()
-    self._store:set_status("busy")
+	self._store:set_status("busy")
 
-    local client = AgentInstance.get_instance(self._provider_name, function(c)
-        vim.schedule(function()
-            self:_on_client_ready(c)
-        end)
-    end)
+	local client = AgentInstance.get_instance(self._provider_name, function(c)
+		vim.schedule(function()
+			self:_on_client_ready(c)
+		end)
+	end)
 
-    if not client then
-        self._store:set_status("idle")
-        self._store:append_entry({
-            kind = "agent",
-            text = "⚠️ Could not start provider '" .. self._provider_name .. "'.",
-        })
-        return
-    end
+	if not client then
+		self._store:set_status("idle")
+		self._store:append_entry({
+			kind = "agent",
+			text = "⚠️ Could not start provider '" .. self._provider_name .. "'.",
+		})
+		return
+	end
 
-    self._client = client
+	self._client = client
 end
 
 --- @param client agentic.acp.ACPClient
 function Session:_on_client_ready(client)
-    if client.state == "error" or client.state == "disconnected" then
-        self._store:set_status("idle")
-        self._store:append_entry({
-            kind = "agent",
-            text = "⚠️ Failed to connect to " .. self._provider_name .. ".",
-        })
-        return
-    end
+	if client.state == "error" or client.state == "disconnected" then
+		self._store:set_status("idle")
+		self._store:append_entry({
+			kind = "agent",
+			text = "⚠️ Failed to connect to " .. self._provider_name .. ".",
+		})
+		return
+	end
 
-    local handlers = self:_build_handlers()
+	local handlers = self:_build_handlers()
 
-    client:create_session(handlers, function(response, err)
-        vim.schedule(function()
-            self._store:set_status("idle")
+	client:create_session(handlers, function(response, err)
+		vim.schedule(function()
+			self._store:set_status("idle")
 
-            if err or not response then
-                self._store:append_entry({
-                    kind = "agent",
-                    text = "⚠️ Session creation failed: "
-                        .. (err and err.message or "unknown"),
-                })
-                return
-            end
+			if err or not response then
+				self._store:append_entry({
+					kind = "agent",
+					text = "⚠️ Session creation failed: " .. (err and err.message or "unknown"),
+				})
+				return
+			end
 
-            self._session_id = response.sessionId
-            Logger.debug(
-                "reactive session: session ready " .. response.sessionId
-            )
+			self._session_id = response.sessionId
+			Logger.debug("reactive session: session ready " .. response.sessionId)
 
-            -- Surface session metadata in the sidebar. Provider name comes from
-            -- config; agent info from the client; model/mode from the session
-            -- response (Kiro uses legacy modes/models, others use configOptions).
-            local agent_info = self._client.agent_info
-            local agent = agent_info and agent_info.name or self._provider_name
-            if agent_info and agent_info.version then
-                agent = agent .. " v" .. agent_info.version
-            end
+			-- Surface session metadata in the sidebar. Provider name comes from
+			-- config; agent info from the client; model/mode from the session
+			-- response (Kiro uses legacy modes/models, others use configOptions).
+			local agent_info = self._client.agent_info
+			local agent = agent_info and agent_info.name or self._provider_name
+			if agent_info and agent_info.version then
+				agent = agent .. " v" .. agent_info.version
+			end
 
-            self:_capture_config(response)
+			self:_capture_config(response)
 
-            local provider_cfg = Config.acp_providers[self._provider_name]
-            self._store:set_meta({
-                provider = provider_cfg and provider_cfg.name
-                    or self._provider_name,
-                agent = agent,
-                model = self._config.model and self._config.model.current,
-                mode = self._config.mode and self._config.mode.current,
-                session_id = response.sessionId,
-            })
-        end)
-    end, self:_resolve_mcp_servers())
+			local provider_cfg = Config.acp_providers[self._provider_name]
+			self._store:set_meta({
+				provider = provider_cfg and provider_cfg.name or self._provider_name,
+				agent = agent,
+				model = self._config.model and self._config.model.current,
+				mode = self._config.mode and self._config.mode.current,
+				session_id = response.sessionId,
+			})
+		end)
+	end, self:_resolve_mcp_servers())
 end
 
 --- Show a picker for a config kind ("model" | "mode") and apply the choice via
@@ -194,39 +187,33 @@ end
 --- a notify when the provider exposed no options for that kind.
 --- @param kind "model" | "mode"
 function Session:show_config_picker(kind)
-    local cfg = self._config[kind]
-    if not cfg or #cfg.available == 0 then
-        Logger.notify(
-            "No selectable " .. kind .. " for this provider/session.",
-            vim.log.levels.INFO
-        )
-        return
-    end
+	local cfg = self._config[kind]
+	if not cfg or #cfg.available == 0 then
+		Logger.notify("No selectable " .. kind .. " for this provider/session.", vim.log.levels.INFO)
+		return
+	end
 
-    vim.ui.select(cfg.available, {
-        prompt = "Select " .. kind .. ":",
-        format_item = function(item)
-            local marker = item.id == cfg.current and "● " or "  "
-            return marker .. item.label
-        end,
-    }, function(choice)
-        if not choice then
-            return
-        end
-        cfg.set(choice.id, function(ok)
-            vim.schedule(function()
-                if not ok then
-                    Logger.notify(
-                        "Failed to set " .. kind .. ".",
-                        vim.log.levels.ERROR
-                    )
-                    return
-                end
-                cfg.current = choice.id
-                self._store:set_meta({ [kind] = choice.label })
-            end)
-        end)
-    end)
+	vim.ui.select(cfg.available, {
+		prompt = "Select " .. kind .. ":",
+		format_item = function(item)
+			local marker = item.id == cfg.current and "● " or "  "
+			return marker .. item.label
+		end,
+	}, function(choice)
+		if not choice then
+			return
+		end
+		cfg.set(choice.id, function(ok)
+			vim.schedule(function()
+				if not ok then
+					Logger.notify("Failed to set " .. kind .. ".", vim.log.levels.ERROR)
+					return
+				end
+				cfg.current = choice.id
+				self._store:set_meta({ [kind] = choice.label })
+			end)
+		end)
+	end)
 end
 
 --- Capture selectable model/mode options from a session-creation response into
@@ -239,70 +226,65 @@ end
 --- @private
 --- @param response agentic.acp.SessionCreationResponse
 function Session:_capture_config(response)
-    local config = {}
-    -- set() closures read self._session_id at call time (NOT the response's
-    -- sessionId): config is process/session-level and may outlive the session
-    -- it was captured from (e.g. preserved across a restore), so a set must
-    -- always target whatever session is current.
+	local config = {}
+	-- set() closures read self._session_id at call time (NOT the response's
+	-- sessionId): config is process/session-level and may outlive the session
+	-- it was captured from (e.g. preserved across a restore), so a set must
+	-- always target whatever session is current.
 
-    if response.models then
-        local available = {}
-        for _, m in ipairs(response.models.availableModels or {}) do
-            available[#available + 1] = { id = m.modelId, label = m.name }
-        end
-        config.model = {
-            current = response.models.currentModelId,
-            available = available,
-            set = function(id, cb)
-                self._client:set_model(self._session_id, id, function(_r, err)
-                    cb(not err)
-                end)
-            end,
-        }
-    end
+	if response.models then
+		local available = {}
+		for _, m in ipairs(response.models.availableModels or {}) do
+			available[#available + 1] = { id = m.modelId, label = m.name }
+		end
+		config.model = {
+			current = response.models.currentModelId,
+			available = available,
+			set = function(id, cb)
+				self._client:set_model(self._session_id, id, function(_r, err)
+					cb(not err)
+				end)
+			end,
+		}
+	end
 
-    if response.modes then
-        local available = {}
-        for _, m in ipairs(response.modes.availableModes or {}) do
-            available[#available + 1] = { id = m.id, label = m.name }
-        end
-        config.mode = {
-            current = response.modes.currentModeId,
-            available = available,
-            set = function(id, cb)
-                self._client:set_mode(self._session_id, id, function(_r, err)
-                    cb(not err)
-                end)
-            end,
-        }
-    end
+	if response.modes then
+		local available = {}
+		for _, m in ipairs(response.modes.availableModes or {}) do
+			available[#available + 1] = { id = m.id, label = m.name }
+		end
+		config.mode = {
+			current = response.modes.currentModeId,
+			available = available,
+			set = function(id, cb)
+				self._client:set_mode(self._session_id, id, function(_r, err)
+					cb(not err)
+				end)
+			end,
+		}
+	end
 
-    for _, opt in ipairs(response.configOptions or {}) do
-        local category = opt.category
-        if category == "model" or category == "mode" then
-            local available = {}
-            for _, o in ipairs(opt.options or {}) do
-                available[#available + 1] = { id = o.value, label = o.name }
-            end
-            local config_id = opt.id
-            config[category] = {
-                current = opt.currentValue,
-                available = available,
-                set = function(id, cb)
-                    self._client:set_config_option(
-                        self._session_id,
-                        config_id,
-                        id,
-                        function(_r, err)
-                            cb(not err)
-                        end
-                    )
-                end,
-            }
-        end
-    end
+	for _, opt in ipairs(response.configOptions or {}) do
+		local category = opt.category
+		if category == "model" or category == "mode" then
+			local available = {}
+			for _, o in ipairs(opt.options or {}) do
+				available[#available + 1] = { id = o.value, label = o.name }
+			end
+			local config_id = opt.id
+			config[category] = {
+				current = opt.currentValue,
+				available = available,
+				set = function(id, cb)
+					self._client:set_config_option(self._session_id, config_id, id, function(_r, err)
+						cb(not err)
+					end)
+				end,
+			}
+		end
+	end
 
-    self._config = config
+	self._config = config
 end
 
 --- Build the ACP handlers backed by this session's store, threading an
@@ -311,11 +293,11 @@ end
 --- @private
 --- @return agentic.acp.ClientHandlers
 function Session:_build_handlers()
-    return AcpBridge.build_handlers(self._store, {
-        is_restoring = function()
-            return self._restoring
-        end,
-    })
+	return AcpBridge.build_handlers(self._store, {
+		is_restoring = function()
+			return self._restoring
+		end,
+	})
 end
 
 --- Resolve the MCP servers to hand the agent at session creation/load. A
@@ -331,38 +313,36 @@ end
 --- (breaks session creation). Per-server env reaches only that subprocess.
 --- @return agentic.acp.McpServer[]
 function Session:_resolve_mcp_servers()
-    local provider_cfg = Config.acp_providers[self._provider_name]
-    local servers = (provider_cfg and provider_cfg.mcpServers)
-        or Config.mcp_servers
-        or {}
+	local provider_cfg = Config.acp_providers[self._provider_name]
+	local servers = (provider_cfg and provider_cfg.mcpServers) or Config.mcp_servers or {}
 
-    local socket = vim.v.servername
-    if not socket or socket == "" then
-        return servers
-    end
+	local socket = vim.v.servername
+	if not socket or socket == "" then
+		return servers
+	end
 
-    -- Copy + ensure each server's env carries NVIM (don't mutate config tables).
-    local resolved = {}
-    for _, srv in ipairs(servers) do
-        local env = {}
-        local has_nvim = false
-        for _, e in ipairs(srv.env or {}) do
-            env[#env + 1] = e
-            if e.name == "NVIM" then
-                has_nvim = true
-            end
-        end
-        if not has_nvim then
-            env[#env + 1] = { name = "NVIM", value = socket }
-        end
-        resolved[#resolved + 1] = {
-            name = srv.name,
-            command = srv.command,
-            args = srv.args,
-            env = env,
-        }
-    end
-    return resolved
+	-- Copy + ensure each server's env carries NVIM (don't mutate config tables).
+	local resolved = {}
+	for _, srv in ipairs(servers) do
+		local env = {}
+		local has_nvim = false
+		for _, e in ipairs(srv.env or {}) do
+			env[#env + 1] = e
+			if e.name == "NVIM" then
+				has_nvim = true
+			end
+		end
+		if not has_nvim then
+			env[#env + 1] = { name = "NVIM", value = socket }
+		end
+		resolved[#resolved + 1] = {
+			name = srv.name,
+			command = srv.command,
+			args = srv.args,
+			env = env,
+		}
+	end
+	return resolved
 end
 
 --- Show a picker of restorable sessions for the current cwd and restore the
@@ -370,42 +350,35 @@ end
 --- filesystem fallback); see SessionSource. No-op with a friendly notify when
 --- the client isn't ready or no sessions are found.
 function Session:show_restore_picker()
-    if not self._client then
-        Logger.notify(
-            "Provider not ready yet — try again in a moment.",
-            vim.log.levels.WARN
-        )
-        return
-    end
+	if not self._client then
+		Logger.notify("Provider not ready yet — try again in a moment.", vim.log.levels.WARN)
+		return
+	end
 
-    local cwd = vim.fn.getcwd()
-    SessionSource.list(self._client, self._provider_name, cwd, function(sessions)
-        vim.schedule(function()
-            if #sessions == 0 then
-                Logger.notify(
-                    "No restorable sessions found for this directory.",
-                    vim.log.levels.INFO
-                )
-                return
-            end
+	local cwd = vim.fn.getcwd()
+	SessionSource.list(self._client, self._provider_name, cwd, function(sessions)
+		vim.schedule(function()
+			if #sessions == 0 then
+				Logger.notify("No restorable sessions found for this directory.", vim.log.levels.INFO)
+				return
+			end
 
-            vim.ui.select(sessions, {
-                prompt = "Restore session:",
-                format_item = function(item)
-                    -- title (truncated) + a short timestamp; fall back to id.
-                    local title = item.title or item.sessionId
-                    title = vim.fn.strcharpart(title, 0, 60)
-                    local when = item.updatedAt and (" (" .. item.updatedAt:sub(1, 16):gsub("T", " ") .. ")")
-                        or ""
-                    return title .. when
-                end,
-            }, function(choice)
-                if choice then
-                    self:restore(choice.sessionId)
-                end
-            end)
-        end)
-    end)
+			vim.ui.select(sessions, {
+				prompt = "Restore session:",
+				format_item = function(item)
+					-- title (truncated) + a short timestamp; fall back to id.
+					local title = item.title or item.sessionId
+					title = vim.fn.strcharpart(title, 0, 60)
+					local when = item.updatedAt and (" (" .. item.updatedAt:sub(1, 16):gsub("T", " ") .. ")") or ""
+					return title .. when
+				end,
+			}, function(choice)
+				if choice then
+					self:restore(choice.sessionId)
+				end
+			end)
+		end)
+	end)
 end
 
 --- Restore a previous session by id (load_session). Resets the store, replays
@@ -413,67 +386,62 @@ end
 --- clears the guard once replay completes. Requires a ready client.
 --- @param session_id string
 function Session:restore(session_id)
-    if not self._client then
-        Logger.notify(
-            "Provider not ready yet — try restoring again in a moment.",
-            vim.log.levels.WARN
-        )
-        return
-    end
+	if not self._client then
+		Logger.notify("Provider not ready yet — try restoring again in a moment.", vim.log.levels.WARN)
+		return
+	end
 
-    self._store:reset()
-    self._session_id = nil
-    self._restoring = true
-    self._store:set_status("busy")
+	self._store:reset()
+	self._session_id = nil
+	self._restoring = true
+	self._store:set_status("busy")
 
-    local handlers = self:_build_handlers()
-    local cwd = vim.fn.getcwd()
+	local handlers = self:_build_handlers()
+	local cwd = vim.fn.getcwd()
 
-    self._client:load_session(session_id, cwd, self:_resolve_mcp_servers(), handlers, function(err, result)
-        -- vim.schedule so this runs AFTER the replayed session/update
-        -- notifications (which are dispatched via vim.schedule) have landed.
-        vim.schedule(function()
-            self._restoring = false
-            self._store:set_status("idle")
+	self._client:load_session(session_id, cwd, self:_resolve_mcp_servers(), handlers, function(err, result)
+		-- vim.schedule so this runs AFTER the replayed session/update
+		-- notifications (which are dispatched via vim.schedule) have landed.
+		vim.schedule(function()
+			self._restoring = false
+			self._store:set_status("idle")
 
-            if err then
-                self._store:append_entry({
-                    kind = "agent",
-                    text = "⚠️ Failed to restore session: "
-                        .. (err.message or "unknown"),
-                })
-                return
-            end
+			if err then
+				self._store:append_entry({
+					kind = "agent",
+					text = "⚠️ Failed to restore session: " .. (err.message or "unknown"),
+				})
+				return
+			end
 
-            self._session_id = session_id
-            Logger.debug("reactive session: session restored " .. session_id)
+			self._session_id = session_id
+			Logger.debug("reactive session: session restored " .. session_id)
 
-            -- Re-capture model/mode config from the load response when the
-            -- provider returns it (ACP allows session/load to carry the same
-            -- shape as session/new). Some providers (e.g. Kiro) return no body
-            -- on load; in that case keep the _config captured at session start —
-            -- it's process/session-level and still valid — so ;;m/;;M keep
-            -- working after a restore rather than reporting "no selectable".
-            if result and (result.models or result.modes or result.configOptions) then
-                self:_capture_config(result)
-            end
+			-- Re-capture model/mode config from the load response when the
+			-- provider returns it (ACP allows session/load to carry the same
+			-- shape as session/new). Some providers (e.g. Kiro) return no body
+			-- on load; in that case keep the _config captured at session start —
+			-- it's process/session-level and still valid — so ;;m/;;M keep
+			-- working after a restore rather than reporting "no selectable".
+			if result and (result.models or result.modes or result.configOptions) then
+				self:_capture_config(result)
+			end
 
-            local provider_cfg = Config.acp_providers[self._provider_name]
-            local agent_info = self._client.agent_info
-            local agent = agent_info and agent_info.name or self._provider_name
-            if agent_info and agent_info.version then
-                agent = agent .. " v" .. agent_info.version
-            end
-            self._store:set_meta({
-                provider = provider_cfg and provider_cfg.name
-                    or self._provider_name,
-                agent = agent,
-                model = self._config.model and self._config.model.current,
-                mode = self._config.mode and self._config.mode.current,
-                session_id = session_id,
-            })
-        end)
-    end)
+			local provider_cfg = Config.acp_providers[self._provider_name]
+			local agent_info = self._client.agent_info
+			local agent = agent_info and agent_info.name or self._provider_name
+			if agent_info and agent_info.version then
+				agent = agent .. " v" .. agent_info.version
+			end
+			self._store:set_meta({
+				provider = provider_cfg and provider_cfg.name or self._provider_name,
+				agent = agent,
+				model = self._config.model and self._config.model.current,
+				mode = self._config.mode and self._config.mode.current,
+				session_id = session_id,
+			})
+		end)
+	end)
 end
 
 --- Submit prompt text. ACP turns are sequential per session, so a prompt sent
@@ -481,36 +449,30 @@ end
 --- automatically when the current turn ends. To interrupt instead, use steer().
 --- @param text string
 function Session:submit(text)
-    -- Intercept /new BEFORE the readiness/turn guards so the user can always
-    -- start fresh, even mid-generation (mirrors legacy's /new handling).
-    if text:match("^/new%s*$") then
-        self:new_conversation()
-        return
-    end
+	-- Intercept /new BEFORE the readiness/turn guards so the user can always
+	-- start fresh, even mid-generation (mirrors legacy's /new handling).
+	if text:match("^/new%s*$") then
+		self:new_conversation()
+		return
+	end
 
-    if self._restoring then
-        Logger.notify(
-            "Session is restoring — wait for the history to finish loading.",
-            vim.log.levels.WARN
-        )
-        return
-    end
+	if self._restoring then
+		Logger.notify("Session is restoring — wait for the history to finish loading.", vim.log.levels.WARN)
+		return
+	end
 
-    if not (self._client and self._session_id) then
-        Logger.notify(
-            "Session not ready yet — wait for the agent to connect.",
-            vim.log.levels.WARN
-        )
-        return
-    end
+	if not (self._client and self._session_id) then
+		Logger.notify("Session not ready yet — wait for the agent to connect.", vim.log.levels.WARN)
+		return
+	end
 
-    if self._turn_active then
-        -- Queue: hold the prompt and surface it; drained on turn end.
-        self._store:enqueue_prompt(text)
-        return
-    end
+	if self._turn_active then
+		-- Queue: hold the prompt and surface it; drained on turn end.
+		self._store:enqueue_prompt(text)
+		return
+	end
 
-    self:_send_now(text)
+	self:_send_now(text)
 end
 
 --- Interrupt the in-flight turn and send `text` instead (the "steer" UX). Over
@@ -520,25 +482,25 @@ end
 --- is just a normal submit.
 --- @param text string
 function Session:steer(text)
-    if not (self._client and self._session_id) then
-        return self:submit(text)
-    end
-    if not self._turn_active then
-        return self:_send_now(text)
-    end
+	if not (self._client and self._session_id) then
+		return self:submit(text)
+	end
+	if not self._turn_active then
+		return self:_send_now(text)
+	end
 
-    self._steer_text = text
-    self:_cancel_turn()
+	self._steer_text = text
+	self:_cancel_turn()
 end
 
 --- Explicitly cancel the in-flight turn with no resend, and drop any queued
 --- prompts. Resolves a pending permission as cancelled (ACP requirement).
 function Session:cancel()
-    self._steer_text = nil
-    self._store:clear_queue()
-    if self._turn_active then
-        self:_cancel_turn()
-    end
+	self._steer_text = nil
+	self._store:clear_queue()
+	if self._turn_active then
+		self:_cancel_turn()
+	end
 end
 
 --- Respond to the HEAD permission by 1-based option index (as numbered in the
@@ -547,20 +509,17 @@ end
 --- request (see the queue-pattern note in session_store.lua).
 --- @param index integer
 function Session:respond_permission(index)
-    local pending = self._store:get_permission()
-    if not pending then
-        return
-    end
-    local option = pending.request.options[index]
-    if not option then
-        Logger.notify(
-            "No permission option #" .. index .. ".",
-            vim.log.levels.WARN
-        )
-        return
-    end
-    pending.respond(option.optionId)
-    self._store:pop_permission()
+	local pending = self._store:get_permission()
+	if not pending then
+		return
+	end
+	local option = pending.request.options[index]
+	if not option then
+		Logger.notify("No permission option #" .. index .. ".", vim.log.levels.WARN)
+		return
+	end
+	pending.respond(option.optionId)
+	self._store:pop_permission()
 end
 
 --- Cancel the current turn while keeping the session subscribed (cancel_turn,
@@ -568,9 +527,9 @@ end
 --- be answered `cancelled` on cancel — drain the whole queue, not just the head.
 --- @private
 function Session:_cancel_turn()
-    self._store:drain_permissions()
-    self._client:cancel_turn(self._session_id --[[@as string]])
-    self._store:set_status("idle")
+	self._store:drain_permissions()
+	self._client:cancel_turn(self._session_id --[[@as string]])
+	self._store:set_status("idle")
 end
 
 --- Echo a user message and drive a turn via send_prompt. Marks the turn active;
@@ -579,24 +538,24 @@ end
 --- @private
 --- @param text string
 function Session:_send_now(text)
-    self._store:append_entry({ kind = "user", text = text })
-    self._store:set_status("thinking")
-    self._turn_active = true
+	self._store:append_entry({ kind = "user", text = text })
+	self._store:set_status("thinking")
+	self._turn_active = true
 
-    --- @type agentic.acp.Content[]
-    local prompt = { { type = "text", text = text } }
-    -- Guarded non-nil by callers; the cast narrows it for send_prompt.
-    local session_id = self._session_id --[[@as string]]
+	--- @type agentic.acp.Content[]
+	local prompt = { { type = "text", text = text } }
+	-- Guarded non-nil by callers; the cast narrows it for send_prompt.
+	local session_id = self._session_id --[[@as string]]
 
-    self._client:send_prompt(session_id, prompt, function(_response, err)
-        vim.schedule(function()
-            -- Ignore stale turns from a previous session.
-            if self._session_id ~= session_id then
-                return
-            end
-            self:_on_turn_end(err)
-        end)
-    end)
+	self._client:send_prompt(session_id, prompt, function(_response, err)
+		vim.schedule(function()
+			-- Ignore stale turns from a previous session.
+			if self._session_id ~= session_id then
+				return
+			end
+			self:_on_turn_end(err)
+		end)
+	end)
 end
 
 --- Turn-end handler: clears the active flag, reports errors, then either
@@ -604,40 +563,40 @@ end
 --- @private
 --- @param err agentic.acp.ACPError|nil
 function Session:_on_turn_end(err)
-    self._turn_active = false
-    self._store:set_status("idle")
-    self._store:rotate_hint()
+	self._turn_active = false
+	self._store:set_status("idle")
+	self._store:rotate_hint()
 
-    if err then
-        self._store:append_entry({
-            kind = "agent",
-            text = "🐞 Turn failed: " .. (err.message or vim.inspect(err)),
-        })
-    end
+	if err then
+		self._store:append_entry({
+			kind = "agent",
+			text = "🐞 Turn failed: " .. (err.message or vim.inspect(err)),
+		})
+	end
 
-    -- A steered prompt takes priority over the queue: the user interrupted to
-    -- send THIS now. Then fall through to draining any queued prompts in order.
-    local steer_text = self._steer_text
-    self._steer_text = nil
-    if steer_text then
-        self:_send_now(steer_text)
-        return
-    end
+	-- A steered prompt takes priority over the queue: the user interrupted to
+	-- send THIS now. Then fall through to draining any queued prompts in order.
+	local steer_text = self._steer_text
+	self._steer_text = nil
+	if steer_text then
+		self:_send_now(steer_text)
+		return
+	end
 
-    local next_prompt = self._store:dequeue_prompt()
-    if next_prompt then
-        self:_send_now(next_prompt)
-    end
+	local next_prompt = self._store:dequeue_prompt()
+	if next_prompt then
+		self:_send_now(next_prompt)
+	end
 end
 
 --- Stop the conversation: cancel the ACP session. Does NOT touch views — the
 --- registry closes a session's views separately. After this the session is dead
 --- (its ACP session id is cleared) and should be dropped from the registry.
 function Session:stop()
-    if self._client and self._session_id then
-        self._client:cancel_session(self._session_id)
-    end
-    self._session_id = nil
+	if self._client and self._session_id then
+		self._client:cancel_session(self._session_id)
+	end
+	self._session_id = nil
 end
 
 --- Start a fresh conversation in place (the `/new` command): cancel the current
@@ -645,41 +604,37 @@ end
 --- client. The provider/client are reused; only the conversation resets. Views
 --- bound to this session's store reflect the cleared transcript immediately.
 function Session:new_conversation()
-    if not self._client then
-        Logger.notify(
-            "Provider not ready yet — try again in a moment.",
-            vim.log.levels.WARN
-        )
-        return
-    end
+	if not self._client then
+		Logger.notify("Provider not ready yet — try again in a moment.", vim.log.levels.WARN)
+		return
+	end
 
-    if self._session_id then
-        self._client:cancel_session(self._session_id)
-    end
-    self._session_id = nil
-    self._turn_active = false
-    self._steer_text = nil
-    self._restoring = false
-    self._store:reset()
-    self._store:set_status("busy")
+	if self._session_id then
+		self._client:cancel_session(self._session_id)
+	end
+	self._session_id = nil
+	self._turn_active = false
+	self._steer_text = nil
+	self._restoring = false
+	self._store:reset()
+	self._store:set_status("busy")
 
-    local handlers = self:_build_handlers()
-    self._client:create_session(handlers, function(response, err)
-        vim.schedule(function()
-            self._store:set_status("idle")
-            if err or not response then
-                self._store:append_entry({
-                    kind = "agent",
-                    text = "⚠️ New session failed: "
-                        .. (err and err.message or "unknown"),
-                })
-                return
-            end
-            self._session_id = response.sessionId
-            self:_capture_config(response)
-            self._store:set_meta({ session_id = response.sessionId })
-        end)
-    end, self:_resolve_mcp_servers())
+	local handlers = self:_build_handlers()
+	self._client:create_session(handlers, function(response, err)
+		vim.schedule(function()
+			self._store:set_status("idle")
+			if err or not response then
+				self._store:append_entry({
+					kind = "agent",
+					text = "⚠️ New session failed: " .. (err and err.message or "unknown"),
+				})
+				return
+			end
+			self._session_id = response.sessionId
+			self:_capture_config(response)
+			self._store:set_meta({ session_id = response.sessionId })
+		end)
+	end, self:_resolve_mcp_servers())
 end
 
 return Session
