@@ -4,7 +4,7 @@
 -- (via acp_bridge); the store's signals drive every line on screen.
 
 local n = require("nui-components")
-local Transcript = require("agentic.reactive.view.components.transcript")
+local TranscriptComponent = require("agentic.reactive.view.components.transcript")
 -- prompt.lua exposes PromptComponent (TextInput subclass) and the module-level
 -- slash_complete (attached as a class field for the v:lua reference).
 local PromptComponent = require("agentic.reactive.view.components.prompt")
@@ -151,7 +151,7 @@ function View:new(store, opts)
   -- Self-contained components owning their own subtree + effects. The transcript
   -- owns highlight/follow/conceal/toggles; the prompt owns completion + the
   -- permission-mode border. Both need the store (+ UI signal / callbacks).
-  view._transcript = Transcript.new({ store = store, ui = view._ui })
+  view._transcript = TranscriptComponent({ store = store, ui = view._ui })
   view._prompt = PromptComponent({
     store = store,
     on_submit = view._on_submit,
@@ -189,9 +189,7 @@ function View:_main_column()
   -- flex = 1 fills whatever the fixed-size sidebar leaves (see _sidebar_width).
   return n.rows(
     { flex = 1 },
-    -- The transcript is a self-contained component (subtree + its own
-    -- highlight/follow/conceal/toggle effects). See components/transcript.lua.
-    self._transcript:component(),
+    self._transcript,
     n.paragraph({
       id = "status",
       size = 1,

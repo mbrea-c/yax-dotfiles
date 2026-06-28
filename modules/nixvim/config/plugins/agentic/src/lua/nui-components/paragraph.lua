@@ -4,6 +4,7 @@ local Line = require("nui.line")
 
 local fn = require("nui-components.utils.fn")
 
+--- @class nui-components.Paragraph: nui-components.Component
 local Paragraph = Component:extend("Paragraph")
 
 local function get_max_width(lines)
