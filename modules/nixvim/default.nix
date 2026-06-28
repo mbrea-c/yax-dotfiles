@@ -57,4 +57,10 @@
           systemd.user.sessionVariables = envVars;
         };
     };
+
+  perSystem =
+    { pkgs, system, ... }:
+    {
+      packages.nixvim = (den.lib.nixvim.package pkgs <kiln/nixvim-config> { });
+    };
 }

@@ -5,10 +5,10 @@
 
 local n = require("nui-components")
 local Transcript = require("agentic.reactive.view.components.transcript")
--- prompt.lua's module exposes both the v:lua completefunc (slash_complete) and
--- the Prompt class; the shell instantiates the class.
-local Prompt = require("agentic.reactive.view.components.prompt").Prompt
-local Sidebar = require("agentic.reactive.view.components.sidebar").Sidebar
+-- prompt.lua exposes PromptComponent (TextInput subclass) and the module-level
+-- slash_complete (attached as a class field for the v:lua reference).
+local PromptComponent = require("agentic.reactive.view.components.prompt")
+local SidebarComponent = require("agentic.reactive.view.components.sidebar")
 
 -- Highlight groups + the render/highlight engines live in their own view/*
 -- modules, owned by the components that use them. The shell builds the layout
@@ -152,12 +152,12 @@ function View:new(store, opts)
   -- owns highlight/follow/conceal/toggles; the prompt owns completion + the
   -- permission-mode border. Both need the store (+ UI signal / callbacks).
   view._transcript = Transcript.new({ store = store, ui = view._ui })
-  view._prompt = Prompt.new({
+  view._prompt = PromptComponent({
     store = store,
     on_submit = view._on_submit,
     on_steer = view._on_steer,
   })
-  view._sidebar_component = Sidebar.new({
+  view._sidebar = SidebarComponent({
     store = store,
     ui = view._ui,
     width = width,
@@ -198,9 +198,7 @@ function View:_main_column()
       lines = status_line(store),
       is_focusable = false,
     }),
-    -- The prompt is a self-contained component (text_input + completion +
-    -- permission-mode border). See components/prompt.lua.
-    self._prompt:component()
+    self._prompt
   )
 end
 
@@ -209,7 +207,7 @@ end
 --- @return fun(): table body
 function View:_body()
   return function()
-    return n.columns(self:_main_column(), self._sidebar_component:component())
+    return n.columns(self:_main_column(), self._sidebar)
   end
 end
 

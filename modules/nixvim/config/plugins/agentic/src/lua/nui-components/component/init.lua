@@ -7,6 +7,54 @@ local Text = require("nui.text")
 local event = require("nui.utils.autocmd").event
 local fn = require("nui-components.utils.fn")
 
+--- @class nui-components.Component
+--- @field bufnr integer
+--- @field winid integer
+--- @field border table
+--- @field ns_id integer
+--- @field _private table
+--- @field super table
+--- @field init fun(self, table, table?)
+--- @field mount fun(self)
+--- @field unmount fun(self)
+--- @field render fun(self): table
+--- @field focus fun(self)
+--- @field redraw fun(self)
+--- @field get_id fun(self): string
+--- @field get_props fun(self): table
+--- @field get_current_value fun(self): string
+--- @field set_current_value fun(self, string)
+--- @field get_lines fun(self): string[]
+--- @field get_renderer fun(self): table
+--- @field get_children fun(self): table[]
+--- @field get_parent fun(self): table?
+--- @field get_size fun(self): number
+--- @field get_direction fun(self): string
+--- @field get_only_child fun(self): table?
+--- @field get_focus_index fun(self): number?
+--- @field set_focus_index fun(self, number)
+--- @field get_border_delta_size fun(self): number
+--- @field is_mounted fun(self): boolean
+--- @field is_focusable fun(self): boolean
+--- @field is_focused fun(self): boolean
+--- @field is_first_render fun(self): boolean
+--- @field is_hidden fun(self): boolean
+--- @field if_mounted fun(self, fun())
+--- @field set_border_text fun(self, string, string|table, string?)
+--- @field set_buffer_option fun(self, string, any)
+--- @field hl_group fun(self, string?): string
+--- @field modify_buffer_content fun(self, fun())
+--- @field if_not_mounting_phase_wrap fun(self, fun()): fun(...)
+--- @field if_not_mounting_phase fun(self, fun())
+--- @field mappings fun(self): table[]
+--- @field events fun(self): table[]
+--- @field prop_types fun(self): table<string, string|string[]>
+--- @field initial_value fun(self): any
+--- @field on_mount fun(self)
+--- @field on_unmount fun(self)
+--- @field on_update fun(self)
+--- @field on_layout fun(self)
+--- @field on_visibility_change fun(self)
 local Component = Popup:extend("Component")
 
 function Component:init(props, popup_options)

@@ -3,6 +3,7 @@ local Signal = require("nui-components.signal")
 local event = require("nui.utils.autocmd").event
 local fn = require("nui-components.utils.fn")
 
+--- @class nui-components.TextInput: nui-components.Component
 local TextInput = Component:extend("TextInput")
 
 function TextInput:init(props, popup_options)
