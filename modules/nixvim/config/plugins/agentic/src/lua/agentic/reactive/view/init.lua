@@ -236,14 +236,10 @@ function View:_sync_size()
 
   -- Too short to contain the stacked floats: hide them so they don't overflow
   -- the split and render over adjacent windows. Re-shown once there's room.
-  if height < PANEL_MIN_HEIGHT then
-    self:_set_floats_hidden(true)
-    self._floats_hidden = true
+  -- _reconcile_float_visibility owns the hide/show decision; if it just hid
+  -- them, skip the (pointless, and on some nvim builds error-prone) relayout.
+  if self:_reconcile_float_visibility() then
     return
-  end
-  if self._floats_hidden then
-    self:_set_floats_hidden(false)
-    self._floats_hidden = false
   end
 
   -- Always issue the relayout — do NOT short-circuit on a width/height memo.
@@ -254,6 +250,39 @@ function View:_sync_size()
   -- lag this guard once prevented is already handled by _schedule_sync_size's
   -- debounce (coalesces a drag's burst) + nui's internal redraw debounce.
   self._renderer:set_size({ width = width, height = height })
+end
+
+--- Reconcile float visibility against the split's CURRENT height: hide when the
+--- split is too short to contain the stacked floats, show again once it isn't.
+--- Idempotent and cheap (only touches windows on an actual hidden<->shown
+--- transition), so it can run from a high-frequency trigger (SafeState).
+---
+--- This is split out of _sync_size because the relayout path is driven by the
+--- WinResized autocmd, which Neovim does NOT reliably fire for every resize — in
+--- particular a GROW-BACK after a shrink often fires no WinResized at all, so
+--- _sync_size never re-ran and floats stayed stuck hidden. Driving this decision
+--- from SafeState (which always fires when nvim returns to a safe state after a
+--- resize) makes show/hide self-correcting regardless of WinResized.
+--- @return boolean hidden  true if floats are now hidden (caller can skip relayout)
+function View:_reconcile_float_visibility()
+  if self._closing then
+    return self._floats_hidden == true
+  end
+  if not (self._split_win and vim.api.nvim_win_is_valid(self._split_win)) then
+    return self._floats_hidden == true
+  end
+
+  local too_short = vim.api.nvim_win_get_height(self._split_win) < PANEL_MIN_HEIGHT
+
+  if too_short and not self._floats_hidden then
+    self:_set_floats_hidden(true)
+    self._floats_hidden = true
+  elseif not too_short and self._floats_hidden then
+    self:_set_floats_hidden(false)
+    self._floats_hidden = false
+  end
+
+  return self._floats_hidden
 end
 
 --- Hide or show every component float of this panel via the window `hide`
@@ -504,6 +533,19 @@ function View:render()
           return
         end
       end
+    end,
+  })
+
+  -- WinResized is NOT reliably fired for every resize (notably a grow-back after
+  -- a shrink fires none), so the relayout above can be missed and the floats stay
+  -- stuck hidden/visible. SafeState always fires when nvim settles after
+  -- processing, so reconcile the (cheap, transition-only) hide/show decision here
+  -- as a self-correcting safety net. The full relayout stays on the debounced
+  -- WinResized/VimResized path; this only flips visibility.
+  vim.api.nvim_create_autocmd("SafeState", {
+    group = self._augroup,
+    callback = function()
+      self:_reconcile_float_visibility()
     end,
   })
 

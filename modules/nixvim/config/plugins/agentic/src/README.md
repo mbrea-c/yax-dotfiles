@@ -1345,6 +1345,53 @@ discuss custom terms.
 
 ## 🔧 Development
 
+### Running the Test Suite
+
+All tests run in a **clean, headless Neovim** (`--clean -n -i NONE`) that loads
+**only the code under test** — no user config, plugins, or shada. From the
+package root:
+
+```bash
+# Run the full suite (UI stability fuzzer). Exits non-zero on any failure.
+make test
+
+# Heavier local stress sweep (more seeds / longer action sequences).
+make fuzz SEEDS=200 STEPS=300
+
+# Replay a single recorded failure to reproduce/debug it. Action names are a
+# comma-separated list (the failure report prints the exact command to copy):
+make test-file FILE='7 set_status,append_user,resize'
+```
+
+`make test` is also part of `make validate` (format + luals + selene + test),
+the pre-commit gate for any `.lua` change.
+
+#### What the suite does
+
+- **UI stability fuzzer** (`tests/fuzz.lua`): for each seed it spawns its own
+  headless child Neovim, mounts the real chat panel, and drives a randomized
+  sequence of UI actions (stream agent text, tool calls, diffs, toggles,
+  permission prompts, resizes, scroll, new session, …) against it. After every
+  action an **invariant oracle** (`tests/oracle.lua`) checks the panel is still
+  healthy — no Lua errors, no persistent treesitter highlighter on the
+  transcript buffer (a past hard-crash class), windows valid, floats contained,
+  extmarks bounded. Because each episode is a separate process, a hard crash
+  (SIGSEGV) is observed as a signal rather than taking the suite down. On
+  failure the action sequence is **delta-shrunk** to a minimal reproducer.
+
+- **Embedded-UI tests** (`tests/ui_harness.lua`): some behaviour (e.g. the split
+  resize / `WinResized` autocmd path) only fires when a real screen grid is
+  attached, which plain `--headless` lacks. These spawn a child Neovim attached
+  to a PTY (real grid) plus a control socket (drive it over RPC). Example:
+
+  ```bash
+  nvim --headless --clean -n -i NONE -u tests/init.lua \
+    -c "lua require('tests.test_resize_hide').run()" -c qa!
+  ```
+
+Tunable via env: `AGENTIC_FUZZ_SEEDS`, `AGENTIC_FUZZ_NSTEPS`,
+`AGENTIC_FUZZ_START`.
+
 ### Health Check
 
 Verify your installation and dependencies:

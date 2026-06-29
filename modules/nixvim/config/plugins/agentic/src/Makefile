@@ -7,13 +7,25 @@ STYLUA   ?= $(shell which stylua 2>/dev/null || echo "$(HOME)/.local/share/nvim/
 PROJECT ?= lua/ tests/
 LOGDIR  ?= .luals-log
 
-.PHONY: luals selene selene-file format-check format format-file check test validate install-hooks
+.PHONY: luals selene selene-file format-check format format-file check test test-file fuzz validate install-hooks
 
+# UI stability fuzzer. `--clean` so the orchestrator loads NO user config; each
+# episode runs in its own `--clean` child nvim (spawned by tests/fuzz.lua) so a
+# child SIGSEGV is observed as a signal, not a hang. Tune with env vars:
+#   AGENTIC_FUZZ_SEEDS / AGENTIC_FUZZ_NSTEPS / AGENTIC_FUZZ_START
 test:
-	$(NVIM) --headless -i NONE -n -u tests/init.lua -c "lua require('tests.runner').run()"
+	$(NVIM) --headless --clean -n -i NONE -u tests/init.lua -c "lua require('tests.runner').run()"
 
+# Replay a recorded failure: make test-file FILE='<seed> <json-actions>'
 test-file:
-	$(NVIM) --headless -i NONE -n -u tests/init.lua -c "lua require('tests.runner').run_file('$(FILE)')"
+	$(NVIM) --headless --clean -n -i NONE -u tests/init.lua -c "lua require('tests.runner').run_file('$(FILE)')"
+
+# Heavier sweep for local stress runs: make fuzz SEEDS=200 STEPS=300
+SEEDS ?= 100
+STEPS ?= 250
+fuzz:
+	AGENTIC_FUZZ_SEEDS=$(SEEDS) AGENTIC_FUZZ_NSTEPS=$(STEPS) \
+		$(NVIM) --headless --clean -n -i NONE -u tests/init.lua -c "lua require('tests.runner').run()"
 
 # Lua Language Server headless diagnosis report
 luals:
