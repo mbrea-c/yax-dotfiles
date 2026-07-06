@@ -140,6 +140,24 @@
         "type": "github"
       }
     },
+    "fibrous": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_4"
+      },
+      "locked": {
+        "lastModified": 1783285051,
+        "narHash": "sha256-qldFNs3WelVVsP7Q4+qnJRizZ1cJzWYzZGCosJ3N10c=",
+        "owner": "mbrea-c",
+        "repo": "fibrous.nvim",
+        "rev": "6114543300b603e072eee90d01c321cb90fdbb04",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mbrea-c",
+        "repo": "fibrous.nvim",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": "nixpkgs-lib"
@@ -385,6 +403,22 @@
         "type": "github"
       }
     },
+    "nixpkgs_4": {
+      "locked": {
+        "lastModified": 1782467914,
+        "narHash": "sha256-pGvFkM8N0xEkIIXDe5YYfbEAvHrk4IxBrjB/x8OomhE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e73de5be04e0eff4190a1432b946d469c794e7b4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixvim": {
       "inputs": {
         "flake-parts": "flake-parts_2",
@@ -514,7 +548,8 @@
           "nixpkgs"
         ],
         "nixvim": "nixvim",
-        "nur": "nur"
+        "nur": "nur",
+        "weave": "weave"
       }
     },
     "systems": {
@@ -555,6 +590,27 @@
       "original": {
         "owner": "pyproject-nix",
         "repo": "uv2nix",
+        "type": "github"
+      }
+    },
+    "weave": {
+      "inputs": {
+        "fibrous": "fibrous",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1783289412,
+        "narHash": "sha256-gKDY8aqXvJDtNAT1MDRB2yBrOSvOb1TI+vr3K28QkE4=",
+        "owner": "mbrea-c",
+        "repo": "weave.nvim",
+        "rev": "edb7342c661d46c30977a24628f406cd2dcde4f9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mbrea-c",
+        "repo": "weave.nvim",
         "type": "github"
       }
     }
