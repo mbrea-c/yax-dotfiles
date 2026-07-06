@@ -54,6 +54,11 @@
       url = "github:caelestia-dots/shell";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    weave = {
+      url = "github:mbrea-c/weave.nvim";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   # ----------------------------------------------------------------------------
