@@ -82,8 +82,8 @@
         keymaps = [
           {
             mode = [ "n" ];
-            key = "<leader><leader>c";
-            action = "<cmd>WeaveToggle<CR>";
+            key = "<leader><leader><leader>";
+            action = "<cmd>Weave<CR>";
             options = {
               desc = "Toggle chat";
             };
