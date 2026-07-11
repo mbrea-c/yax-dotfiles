@@ -229,6 +229,9 @@
           "@markup.list" = {
             fg = desaturate 0.2 palette.color3;
           };
+          "@markup.math" = {
+            fg = palette.foreground |> (darken 0.14);
+          };
           "@markup.raw" = {
             fg = palette.foreground |> (darken 0.23);
           };
