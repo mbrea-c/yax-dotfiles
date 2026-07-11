@@ -145,11 +145,11 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1783711194,
-        "narHash": "sha256-jDY4bLfGO2wbh2K4hXHfbaTcFuepRMEWbRxc8r0Bhu8=",
+        "lastModified": 1783771650,
+        "narHash": "sha256-KTq71/ZWuI2qEJNYFLZcHy2zH694ELY2b8wEwh3OPmA=",
         "owner": "mbrea-c",
         "repo": "fibrous.nvim",
-        "rev": "25d28469f3dc90b947c045be0b1d266077ba3318",
+        "rev": "6061b9420f2a1aeedf0f1fec2579322b29503c0a",
         "type": "github"
       },
       "original": {
@@ -538,6 +538,10 @@
         "den": "den",
         "den-diagram": "den-diagram",
         "disko": "disko",
+        "fibrous": [
+          "weave",
+          "fibrous"
+        ],
         "flake-parts": "flake-parts",
         "home-manager": "home-manager",
         "import-tree": "import-tree",
@@ -601,11 +605,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1783716061,
-        "narHash": "sha256-gOkTRdFp3fe4We3GEVbRmDkvxfDfddVVIFm+vNzoNIU=",
+        "lastModified": 1783771765,
+        "narHash": "sha256-tn2o+2lh9Nrd/H/DedZrmVG549d/Lgvqw5DyzgA4Cwk=",
         "owner": "mbrea-c",
         "repo": "weave.nvim",
-        "rev": "a2d7081a88384bda4fe5308500a4808736ba2073",
+        "rev": "39917ddc2eedf256cf9d65cbb7afd4476cfd1e3e",
         "type": "github"
       },
       "original": {

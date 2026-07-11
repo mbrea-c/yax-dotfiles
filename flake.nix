@@ -59,6 +59,11 @@
       url = "github:mbrea-c/weave.nvim";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Follow weave's pinned fibrous so the copy we install for the flash keybind
+    # is the SAME store path weave depends on — one pin, no version skew, no rtp
+    # clash between the two.
+    fibrous.follows = "weave/fibrous";
   };
 
   # ----------------------------------------------------------------------------
