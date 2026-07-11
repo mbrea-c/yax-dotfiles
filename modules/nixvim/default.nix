@@ -16,6 +16,8 @@
   den.lib.nixvim.module =
     nixvimAspect: ctx:
     let
+      inherit (den.lib.aspects.fx.handlers) constantHandler;
+
       nixvimClass =
         { class, aspect-chain }:
         den.provides.forward {
@@ -26,11 +28,16 @@
           fromAspect = _: lib.head aspect-chain;
         };
 
-      aspect = den.lib.parametric.fixedTo ctx {
+      # Provide ctx to the aspect's parametric includes via scope handlers — the
+      # way den.lib.aspects.resolve reads context now (it derives ctx from the
+      # aspect's __scopeHandlers via ctxFromHandlers). Replaces the deprecated
+      # den.lib.parametric.fixedTo, which did exactly this under the hood.
+      aspect = {
         includes = [
           nixvimClass
           nixvimAspect
         ];
+        __scopeHandlers = constantHandler ctx;
       };
 
       nixvimModule = den.lib.aspects.resolve "nixvimModule" aspect;
