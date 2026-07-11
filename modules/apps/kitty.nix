@@ -16,7 +16,14 @@
         programs.kitty = {
           enable = true;
           extraConfig = ''
+            # Name the styled faces explicitly: kitty's `auto` bold/italic
+            # derivation misfires on Iosevka's many-axis family and falls back to
+            # Regular (no italic). The family=monospace form keeps the fontconfig
+            # indirection while forcing the right style.
             font_family monospace
+            bold_font family="monospace" style="Bold"
+            italic_font family="monospace" style="Italic"
+            bold_italic_font family="monospace" style="Bold Italic"
             confirm_os_window_close 2
             placement_strategy top-left
 
