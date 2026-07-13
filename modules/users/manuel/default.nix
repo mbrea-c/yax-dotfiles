@@ -107,6 +107,8 @@
               teamtype
               transmission_4-gtk
 
+              just
+
               # xfce.thunar
               # xfce.thunar-archive-plugin
               nemo
