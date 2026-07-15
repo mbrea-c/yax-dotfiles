@@ -10,6 +10,9 @@
         pull = {
           rebase = true;
         };
+        push = {
+          recurseSubmodules = "check";
+        };
       };
       lfs.enable = true;
       signing.format = "openpgp";
