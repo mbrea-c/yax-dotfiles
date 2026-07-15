@@ -460,6 +460,29 @@
         "type": "github"
       }
     },
+    "perijove": {
+      "inputs": {
+        "fibrous": [
+          "fibrous"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1784151890,
+        "narHash": "sha256-AxFjMUmPrthrZDD9ALO1i7Dx5yFUCA9AgBkyjlFhlXY=",
+        "owner": "mbrea-c",
+        "repo": "perijove.nvim",
+        "rev": "6f0cf5f6601fee0bb797be8a6e433baea26247cd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mbrea-c",
+        "repo": "perijove.nvim",
+        "type": "github"
+      }
+    },
     "pyproject-build-systems": {
       "inputs": {
         "nixpkgs": [
@@ -553,6 +576,7 @@
         ],
         "nixvim": "nixvim",
         "nur": "nur",
+        "perijove": "perijove",
         "weave": "weave"
       }
     },
