@@ -20,6 +20,7 @@
         );
 
         extraConfigLuaPre = builtins.readFile ./pre.lua;
+        extraConfigLua = builtins.readFile ./mid.lua;
         extraConfigLuaPost = builtins.readFile ./post.lua;
       };
   };
