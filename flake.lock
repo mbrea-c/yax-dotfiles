@@ -490,11 +490,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1784318123,
-        "narHash": "sha256-RoQ3L+x3Ord0pf0nzTowHIvl+t2mXipL+5vPHQ1ElzU=",
+        "lastModified": 1784319314,
+        "narHash": "sha256-J5lQSzv9HTsm+3VotkeFmp8SXM9xvWyO63dwU2pp0RM=",
         "owner": "mbrea-c",
         "repo": "perijove.nvim",
-        "rev": "edd64699052072aff5f47c896d8b1eab7a556a0a",
+        "rev": "a42df21357b5ac8c9b502f22e7fc28153f587959",
         "type": "github"
       },
       "original": {
