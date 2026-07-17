@@ -64,6 +64,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.fibrous.follows = "fibrous";
     };
+    clankbox = {
+      url = "github:mbrea-c/clankbox.nvim";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     # Follow weave's pinned fibrous so the copy we install for the flash keybind
     # is the SAME store path weave depends on — one pin, no version skew, no rtp

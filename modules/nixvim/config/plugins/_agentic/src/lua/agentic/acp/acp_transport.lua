@@ -102,7 +102,7 @@ function M.create_stdio_transport(config, callbacks)
     -- its aim-sandbox wrapper) treats a set $NVIM as "I'm running inside a
     -- Neovim :terminal" and exits cleanly (code 0) instead of serving the ACP
     -- session — breaking session creation entirely. An MCP server that needs
-    -- $NVIM (e.g. the nvim-mcp shim) must receive it via its OWN McpServer.env
+    -- $NVIM (e.g. the clankbox shim) must receive it via its OWN McpServer.env
     -- entry (EnvVariable[]), which reaches only that subprocess — see
     -- Session:_resolve_mcp_servers. Verified: injecting $NVIM here disconnects
     -- Kiro; passing it per-MCP-server works.

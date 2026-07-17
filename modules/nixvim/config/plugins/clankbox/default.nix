@@ -1,5 +1,6 @@
+{ inputs, ... }:
 {
-  kiln.nixvim.provides.plugin-nvim-mcp.nixvim =
+  kiln.nixvim.provides.plugin-clankbox.nixvim =
     {
       lib,
       pkgs,
@@ -7,27 +8,26 @@
       ...
     }:
     let
-      nvim-mcp-plugin = pkgs.vimUtils.buildVimPlugin {
-        name = "nvim-mcp";
-        src = ./src;
-        # shim.lua is a standalone `nvim -l` script (connects to $NVIM at load),
-        # not a require()-able module, so exclude it from the require-check.
-        nvimSkipModule = [ "shim" ];
-      };
+      # The shared MCP host plugin (github:mbrea-c/clankbox.nvim): the JSON-RPC
+      # protocol, the tool registry and the stdio shim, one server per nvim.
+      # Feature plugins (perijove, ...) register their tools into it at
+      # runtime. This module used to vendor the plugin source; it now
+      # consumes the standalone repo.
+      clankbox-plugin = inputs.clankbox.packages."${pkgs.stdenv.hostPlatform.system}".clankbox;
       # The stdio shim ships inside the plugin derivation. Clients run it as
       # `nvim -l <shimPath>`; it bridges them to the nvim it was spawned from.
-      shimPath = "${nvim-mcp-plugin}/shim.lua";
+      shimPath = "${clankbox-plugin}/shim.lua";
     in
     {
       imports = [
         (lib.nixvim.plugins.mkNeovimPlugin {
-          name = "nvim-mcp";
-          url = "https://github.com/mbrea-c/nix-dotfiles";
+          name = "clankbox";
+          url = "https://github.com/mbrea-c/clankbox.nvim";
           maintainers = [ "mbrea-c" ];
-          # Generates `require('nvim-mcp').setup(<settings>)` at startup.
+          # Generates `require('clankbox').setup(<settings>)` at startup.
           package = lib.mkOption {
             type = lib.types.package;
-            default = nvim-mcp-plugin;
+            default = clankbox-plugin;
           };
           settingsOptions = {
             tools = lib.mkOption {
@@ -40,19 +40,19 @@
       ];
 
       options = {
-        custom.nvim-mcp.shimPath = lib.mkOption {
+        custom.clankbox.shimPath = lib.mkOption {
           type = lib.types.str;
           readOnly = true;
           default = shimPath;
           description = ''
-            Store path of the nvim-mcp stdio shim, for passing to an MCP client
+            Store path of the clankbox stdio shim, for passing to an MCP client
             as `nvim -l <shimPath>`. Read by the toggleterm AI-CLI keymaps.
           '';
         };
       };
 
       config = {
-        plugins.nvim-mcp = {
+        plugins.clankbox = {
           enable = true;
           settings.tools = {
             hello_world = true;

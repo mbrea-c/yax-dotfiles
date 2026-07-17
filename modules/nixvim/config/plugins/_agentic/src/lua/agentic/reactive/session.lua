@@ -307,7 +307,7 @@ end
 --- spawns these; we only pass the spec through ACP (session/new mcpServers).
 ---
 --- Each server entry gets $NVIM (this editor's socket) injected into its OWN
---- `env` so a server like nvim-mcp's shim can connect back here — UNLESS it
+--- `env` so a server like clankbox's shim can connect back here — UNLESS it
 --- already sets NVIM. This is deliberately per-server, NOT on the agent's
 --- process env: Kiro treats a set $NVIM as "inside a Neovim terminal" and exits
 --- (breaks session creation). Per-server env reaches only that subprocess.

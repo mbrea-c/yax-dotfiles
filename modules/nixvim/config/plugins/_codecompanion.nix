@@ -21,7 +21,7 @@
               mcp.servers.neovim.cmd = [
                 "nvim"
                 "-l"
-                config.custom.nvim-mcp.shimPath
+                config.custom.clankbox.shimPath
               ];
 
               interactions = {

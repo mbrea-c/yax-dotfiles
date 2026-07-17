@@ -22,6 +22,15 @@
       config = {
         plugins.perijove = {
           enable = true;
+          settings = {
+            # Notebook LSP (LSP 3.17 notebookDocument sync; perijove drives
+            # the protocol itself). Without a cmd it stays off and perijove
+            # hints about it on the first notebook open.
+            lsp.cmd = [
+              (lib.getExe' pkgs.basedpyright "basedpyright-langserver")
+              "--stdio"
+            ];
+          };
         };
       };
     };

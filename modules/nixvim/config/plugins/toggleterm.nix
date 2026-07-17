@@ -16,7 +16,7 @@
           -- Toggle a named, persistent AI-CLI terminal. The cmd runs once on
           -- first open; later toggles just show/hide the same session. Spawned
           -- terminals inherit nvim's env, so $NVIM points at this instance and
-          -- the nvim-mcp shim targets the right editor automatically.
+          -- the clankbox shim targets the right editor automatically.
           local __ai_terms = {}
           function _G.toggle_ai_term(name, spec)
             if not __ai_terms[name] then
@@ -68,11 +68,11 @@
             ''
               function()
                 -- Inline, session-only MCP config. No --strict-mcp-config: merges
-                -- the nvim-mcp server on top of the global config. stdio shim
+                -- the clankbox server on top of the global config. stdio shim
                 -- targets *this* nvim via $NVIM (inherited by the terminal child).
                 local mcp = vim.fn.json_encode({
                   mcpServers = {
-                    nvim = { type = "stdio", command = "nvim", args = { "-l", "${config.custom.nvim-mcp.shimPath}" } },
+                    nvim = { type = "stdio", command = "nvim", args = { "-l", "${config.custom.clankbox.shimPath}" } },
                   },
                 })
                 _G.toggle_ai_term("claude", {
@@ -94,7 +94,7 @@
                   mcp = {
                     nvim = {
                       type = "local",
-                      command = { "nvim", "-l", "${config.custom.nvim-mcp.shimPath}" },
+                      command = { "nvim", "-l", "${config.custom.clankbox.shimPath}" },
                       enabled = true,
                     },
                   },
