@@ -6,11 +6,24 @@
       { config, ... }:
       let
         col = inputs.nix-color-utils.lib.fromBase16 config.kiln.staticColors.colorscheme;
+        esc = builtins.fromJSON ''"\u001b"'';
       in
       {
         programs.alacritty = {
           enable = true;
           settings = {
+            # Ctrl+punctuation has no legacy byte encoding, and the handshake
+            # tmux uses to request extended keys (xterm modifyOtherKeys) is the
+            # one protocol alacritty doesn't speak (it only knows kitty's).
+            # Emit the kitty CSI-u code ourselves; tmux and nvim both parse it
+            # unconditionally on input. 46 = codepoint of '.', 5 = Ctrl.
+            keyboard.bindings = [
+              {
+                key = ".";
+                mods = "Control";
+                chars = "${esc}[46;5u";
+              }
+            ];
             font = {
               size = 11;
               bold.style = "Extrabold";
