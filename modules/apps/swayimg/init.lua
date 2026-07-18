@@ -1,0 +1,13 @@
+-- Vim-style panning in viewer mode
+swayimg.viewer.on_key("h", function()
+  swayimg.viewer.step_left(10)
+end)
+swayimg.viewer.on_key("j", function()
+  swayimg.viewer.step_down(10)
+end)
+swayimg.viewer.on_key("k", function()
+  swayimg.viewer.step_up(10)
+end)
+swayimg.viewer.on_key("l", function()
+  swayimg.viewer.step_right(10)
+end)
