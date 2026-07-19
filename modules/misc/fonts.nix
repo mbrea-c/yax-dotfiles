@@ -2,18 +2,13 @@
 {
   kiln.fonts.homeManager =
     { pkgs, ... }:
-    let
-      # Build the official slab preset, but safely separate its package
-      # metadata from the internal build plan name string.
-      iosevka-slab = pkgs.iosevka-bin.override { variant = "Slab"; };
-    in
     {
       home.packages = with pkgs; [
         font-awesome
         ubuntu-classic
         cascadia-code
-        iosevka
-        iosevka-slab
+        iosevka-bin
+        (pkgs.iosevka-bin.override { variant = "Slab"; })
         julia-mono
         monoid
         nerd-fonts.iosevka
