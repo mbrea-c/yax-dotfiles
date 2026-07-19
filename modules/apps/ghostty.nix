@@ -11,7 +11,10 @@
         programs.ghostty = {
           enable = true;
           settings = {
-            font-family = "monospace";
+            # Not `monospace`: ghostty does not resolve fontconfig aliases, so it
+            # never finds a family by that name and silently falls back to its
+            # own default instead of anything in fontconfig.xml.
+            font-family = config.kiln.syntheticFonts.terminal.familyName;
             font-size = 11;
             background = "#${col.background}";
             foreground = "#${col.foreground}";

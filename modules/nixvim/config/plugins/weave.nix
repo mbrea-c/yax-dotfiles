@@ -60,22 +60,11 @@
           enable = true;
           settings = {
             provider = lib.mkDefault "opencode-acp";
-            # Hand every ACP provider the clankbox stdio server, so the agent can
-            # drive THIS editor (read buffers, exec lua, etc.) the same way the
-            # toggleterm-launched CLIs do. The agent spawns `nvim -l <shim>`; the
-            # shim connects back via $NVIM, which weave's ACP transport injects
-            # into the agent's environment (so MCP children inherit it). Shim path
-            # is the read-only option clankbox exposes (same source toggleterm uses).
-            mcp_servers = [
-              {
-                name = "nvim";
-                command = "nvim";
-                args = [
-                  "-l"
-                  config.custom.clankbox.shimPath
-                ];
-              }
-            ];
+            # No mcp_servers here: weave registers the clankbox server itself
+            # (Session:_resolve_mcp_servers), so every provider gets this editor
+            # without configuration. Listing it again under another name gets
+            # BOTH -- weave only suppresses its own entry when it finds one
+            # already named "clankbox".
           };
         };
 
