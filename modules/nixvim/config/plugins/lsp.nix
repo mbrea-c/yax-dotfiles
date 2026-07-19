@@ -31,7 +31,7 @@
           # sqls.enable = true;
           cssls.enable = true;
           tinymist.enable = true;
-          lemminx = true;
+          lemminx.enable = true;
           lua_ls = {
             enable = true;
             config = {
