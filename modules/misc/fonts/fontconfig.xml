@@ -1,68 +1,110 @@
 <?xml version="1.0" encoding="utf-8"?>
 <fontconfig>
-  <description>Set default fonts</description>
+    <description>Set default fonts</description>
 
-  <!-- `monospace` font family -->
-  <alias binding="same">
-    <family>monospace</family>
-    <prefer>
-      <family>Iosevka Term Slab</family>
-      <family>Iosevka Nerd Font</family>
-      <family>Font Awesome 7 Free</family>
-      <family>Noto Color Emoji</family>
-    </prefer>
-  </alias>
- 
-  <match target="pattern">
-    <test name="family" qual="any"><string>monospace</string></test>
-    <test name="weight" compare="more"><int>100</int></test>
-    <test name="slant" compare="eq"><int>0</int></test>
-    <edit name="family" mode="prepend" binding="strong">
-      <string>Iosevka Term</string>
-    </edit>
-    <edit name="style" mode="assign"><string>Heavy</string></edit>
-  </match>
-  
-  <!-- 2. CATCH ITALIC MONOSPACE (Using your Slab face!) -->
-  <match target="pattern">
-    <test name="family" qual="any"><string>monospace</string></test>
-    <test name="weight" compare="less_eq"><int>100</int></test>
-    <test name="slant" compare="not_eq"><int>0</int></test>
-    <edit name="family" mode="prepend" binding="strong">
-      <string>Iosevka Term Slab</string>
-    </edit>
-    <edit name="style" mode="assign"><string>Light Italic</string></edit>
-  </match>
-  
-  <!-- 3. CATCH BOLD ITALIC MONOSPACE -->
-  <match target="pattern">
-    <test name="family" qual="any"><string>monospace</string></test>
-    <test name="weight" compare="more"><int>100</int></test>
-    <test name="slant" compare="not_eq"><int>0</int></test>
-    <edit name="family" mode="prepend" binding="strong">
-      <string>Iosevka Term</string>
-    </edit>
-    <edit name="style" mode="assign"><string>Heavy Italic</string></edit>
-  </match>
+    <!-- `monospace` font family -->
+    <alias binding="same">
+        <family>monospace</family>
+        <prefer>
+            <family>Iosevka Term Slab</family>
+            <family>Iosevka Nerd Font</family>
+            <family>Font Awesome 7 Free</family>
+            <family>Noto Color Emoji</family>
+        </prefer>
+    </alias>
 
-  <!-- `sans-serif` font family -->
-  <alias binding="same">
-    <family>sans-serif</family>
-    <prefer>
-      <family>Rubik</family>
-      <family>NotoSans Nerd Font</family>
-      <family>Font Awesome 7 Free</family>
-      <family>Noto Color Emoji</family>
-    </prefer>
-  </alias>
+    <!-- 0. Seed weight/slant defaults. At target="pattern" these properties exist
+       only if the app asked for them explicitly; FcDefaultSubstitute fills in
+       the defaults *after* config substitution, so the tests below would never
+       fire otherwise. Seeding may leave two values (e.g. 200,80), hence the
+       qual="any"/qual="all" on the comparisons. -->
+    <match target="pattern">
+        <test name="family" qual="any">
+            <string>monospace</string>
+        </test>
+        <edit name="weight" mode="append_last">
+            <int>80</int>
+        </edit>
+        <edit name="slant" mode="append_last">
+            <int>0</int>
+        </edit>
+    </match>
 
-  <!-- `serif` font family -->
-  <alias binding="same">
-    <family>serif</family>
-    <prefer>
-      <family>NotoSerif Nerd Font</family>
-      <family>Font Awesome 7 Free</family>
-      <family>Noto Color Emoji</family>
-    </prefer>
-  </alias>
+    <!-- 1. CATCH BOLD MONOSPACE -->
+    <match target="pattern">
+        <test name="family" qual="any">
+            <string>monospace</string>
+        </test>
+        <test name="weight" qual="any" compare="more">
+            <int>100</int>
+        </test>
+        <test name="slant" qual="all" compare="eq">
+            <int>0</int>
+        </test>
+        <edit name="family" mode="prepend_first" binding="strong">
+            <string>Iosevka Term Slab</string>
+        </edit>
+        <edit name="style" mode="assign">
+            <string>Heavy</string>
+        </edit>
+    </match>
+
+    <!-- 2. CATCH ITALIC MONOSPACE (Using your Slab face!) -->
+    <match target="pattern">
+        <test name="family" qual="any">
+            <string>monospace</string>
+        </test>
+        <test name="weight" qual="all" compare="less_eq">
+            <int>100</int>
+        </test>
+        <test name="slant" qual="any" compare="not_eq">
+            <int>0</int>
+        </test>
+        <edit name="family" mode="prepend_first" binding="strong">
+            <string>Iosevka Term Slab</string>
+        </edit>
+        <edit name="style" mode="assign">
+            <string>Light Italic</string>
+        </edit>
+    </match>
+
+    <!-- 3. CATCH BOLD ITALIC MONOSPACE -->
+    <match target="pattern">
+        <test name="family" qual="any">
+            <string>monospace</string>
+        </test>
+        <test name="weight" qual="any" compare="more">
+            <int>100</int>
+        </test>
+        <test name="slant" qual="any" compare="not_eq">
+            <int>0</int>
+        </test>
+        <edit name="family" mode="prepend_first" binding="strong">
+            <string>Iosevka Term Slab</string>
+        </edit>
+        <edit name="style" mode="assign">
+            <string>Heavy Italic</string>
+        </edit>
+    </match>
+
+    <!-- `sans-serif` font family -->
+    <alias binding="same">
+        <family>sans-serif</family>
+        <prefer>
+            <family>Rubik</family>
+            <family>NotoSans Nerd Font</family>
+            <family>Font Awesome 7 Free</family>
+            <family>Noto Color Emoji</family>
+        </prefer>
+    </alias>
+
+    <!-- `serif` font family -->
+    <alias binding="same">
+        <family>serif</family>
+        <prefer>
+            <family>NotoSerif Nerd Font</family>
+            <family>Font Awesome 7 Free</family>
+            <family>Noto Color Emoji</family>
+        </prefer>
+    </alias>
 </fontconfig>
