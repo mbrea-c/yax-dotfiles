@@ -5,9 +5,7 @@
     let
       # Build the official slab preset, but safely separate its package
       # metadata from the internal build plan name string.
-      iosevka-slab = (pkgs.iosevka.override { set = "slab"; }).overrideAttrs (oldAttrs: {
-        pname = "iosevka-slab";
-      });
+      iosevka-slab = pkgs.iosevka-bin.override { variant = "slab"; };
     in
     {
       home.packages = with pkgs; [
