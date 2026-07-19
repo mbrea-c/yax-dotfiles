@@ -8,6 +8,17 @@
         ubuntu-classic
         cascadia-code
         iosevka
+        (
+          (
+            iosevka.overrideAttrs (oldAttrs: {
+              pname = "iosevka-slab";
+            })
+            // {
+              override = args: iosevka.override (args // { set = "slab"; });
+            }
+          ).override
+          { }
+        )
         julia-mono
         monoid
         nerd-fonts.iosevka
