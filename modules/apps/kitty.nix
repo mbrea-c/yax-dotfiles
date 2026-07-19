@@ -20,10 +20,10 @@
             # derivation misfires on Iosevka's many-axis family and falls back to
             # Regular (no italic). The family=monospace form keeps the fontconfig
             # indirection while forcing the right style.
-            font_family monospace
-            bold_font family="monospace" style="Bold"
-            italic_font family="monospace" style="Italic"
-            bold_italic_font family="monospace" style="Bold Italic"
+            font_family      monospace
+            bold_font        monospace Bold
+            italic_font      monospace Italic
+            bold_italic_font monospace Bold Italic
             confirm_os_window_close 2
             placement_strategy top-left
 
