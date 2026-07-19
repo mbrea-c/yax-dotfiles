@@ -248,6 +248,17 @@
           "@character.special" = {
             fg = palette.color5;
           };
+
+          # XML stuff
+          "@tag" = {
+            link = "@type";
+          };
+          "@tag.attribute" = {
+            link = "@property";
+          };
+          "@tag.delimiter" = {
+            link = "@punctuation.delimiter";
+          };
         };
       };
   };
