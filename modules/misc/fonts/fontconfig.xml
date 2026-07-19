@@ -42,7 +42,7 @@
             <int>0</int>
         </test>
         <edit name="family" mode="prepend_first" binding="strong">
-            <string>Iosevka Term Slab</string>
+            <string>Iosevka Term</string>
         </edit>
         <edit name="style" mode="assign">
             <string>Heavy</string>
@@ -80,7 +80,7 @@
             <int>0</int>
         </test>
         <edit name="family" mode="prepend_first" binding="strong">
-            <string>Iosevka Term Slab</string>
+            <string>Iosevka Term</string>
         </edit>
         <edit name="style" mode="assign">
             <string>Heavy Italic</string>
