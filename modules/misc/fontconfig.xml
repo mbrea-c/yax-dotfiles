@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fontconfig>
+  <match target="pattern">
+    <test name="family" qual="any"><string>monospace</string></test>
+    <test name="weight" compare="more"><int>100</int></test>
+    <test name="slant" compare="eq"><int>0</int></test>
+    <edit name="family" mode="prepend" binding="strong">
+      <string>Iosevka</string>
+    </edit>
+    <edit name="style" mode="assign"><string>Extrabold</string></edit>
+  </match>
+  
+  <!-- 2. CATCH ITALIC MONOSPACE (Using your Slab face!) -->
+  <match target="pattern">
+    <test name="family" qual="any"><string>monospace</string></test>
+    <test name="weight" compare="less_eq"><int>100</int></test>
+    <test name="slant" compare="not_eq"><int>0</int></test>
+    <edit name="family" mode="prepend" binding="strong">
+      <string>Iosevka Slab</string>
+    </edit>
+    <edit name="style" mode="assign"><string>Light Italic</string></edit>
+  </match>
+  
+  <!-- 3. CATCH BOLD ITALIC MONOSPACE -->
+  <match target="pattern">
+    <test name="family" qual="any"><string>monospace</string></test>
+    <test name="weight" compare="more"><int>100</int></test>
+    <test name="slant" compare="not_eq"><int>0</int></test>
+    <edit name="family" mode="prepend" binding="strong">
+      <string>Iosevka</string>
+    </edit>
+    <edit name="style" mode="assign"><string>Extrabold Italic</string></edit>
+  </match>
+</fontconfig>

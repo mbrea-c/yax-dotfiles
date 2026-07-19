@@ -41,7 +41,7 @@
             "Noto Color Emoji"
           ];
           monospace = [
-            "Iosevka"
+            "Iosevka Slab"
             "Iosevka Nerd Font"
             "Font Awesome 7 Free"
             "Noto Color Emoji"
@@ -51,6 +51,11 @@
             "Font Awesome 7 Free"
             "Noto Color Emoji"
           ];
+        };
+        configFile.custom-font-patterns = {
+          enable = true;
+          priority = 90;
+          source = ./fontconfig.xml;
         };
       };
     };
