@@ -21,9 +21,9 @@
             # Regular (no italic). The family=monospace form keeps the fontconfig
             # indirection while forcing the right style.
             font_family      monospace
-            bold_font        auto
-            italic_font      auto
-            bold_italic_font auto
+            bold_font        style="Bold"
+            italic_font      style="Italic"
+            bold_italic_font style="Bold Italic"
             confirm_os_window_close 2
             placement_strategy top-left
 
