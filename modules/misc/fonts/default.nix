@@ -23,25 +23,6 @@
       # Fontconfig font fallbacks
       fonts.fontconfig = {
         enable = true;
-        defaultFonts = {
-          sansSerif = [
-            "Rubik"
-            "NotoSans Nerd Font"
-            "Font Awesome 7 Free"
-            "Noto Color Emoji"
-          ];
-          monospace = [
-            "Iosevka Slab"
-            "Iosevka Nerd Font"
-            "Font Awesome 7 Free"
-            "Noto Color Emoji"
-          ];
-          serif = [
-            "NotoSerif Nerd Font"
-            "Font Awesome 7 Free"
-            "Noto Color Emoji"
-          ];
-        };
         configFile.custom-font-patterns = {
           enable = true;
           priority = 90;
