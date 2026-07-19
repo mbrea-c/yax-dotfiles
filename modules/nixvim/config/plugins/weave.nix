@@ -77,11 +77,42 @@
               desc = "Toggle chat";
             };
           }
+          # Inline code feedback. weave sets no keymaps for these itself: they
+          # are global bindings over every buffer, so the plugin leaves them to
+          # the config. Comments collect into one draft, sent from the sidebar.
+          {
+            mode = [ "n" ];
+            key = "<leader><leader>cc";
+            action.__raw = "function() require('weave.feedback').comment_line() end";
+            options = {
+              desc = "Comment this line";
+            };
+          }
+          {
+            mode = [ "x" ];
+            key = "<leader><leader>cc";
+            action.__raw = "function() require('weave.feedback').comment_selection() end";
+            options = {
+              desc = "Comment this selection";
+            };
+          }
+          {
+            mode = [ "n" ];
+            key = "<leader><leader>ce";
+            action.__raw = "function() require('weave.feedback').edit_comment() end";
+            options = {
+              desc = "Edit the comment here";
+            };
+          }
         ];
         custom.which-key.spec = [
           {
             __unkeyed-1 = "<leader><leader>";
             desc = "✨AI slop✨";
+          }
+          {
+            __unkeyed-1 = "<leader><leader>c";
+            desc = "code feedback";
           }
         ];
       };
