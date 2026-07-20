@@ -5,7 +5,10 @@
 }:
 {
   kiln.kitty = {
-    includes = [ <kiln/colors> ];
+    includes = [
+      <kiln/colors>
+      <kiln/synthetic-fonts>
+    ];
     homeManager =
       { config, ... }:
       let

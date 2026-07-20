@@ -1,7 +1,10 @@
 { inputs, __findFile, ... }:
 {
   kiln.ghostty = {
-    includes = [ <kiln/colors> ];
+    includes = [
+      <kiln/colors>
+      <kiln/synthetic-fonts>
+    ];
     homeManager =
       { config, ... }:
       let
