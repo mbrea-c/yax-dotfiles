@@ -126,6 +126,8 @@
                 package = pkgs.mdformat.withPlugins (ps: [
                   ps.mdformat-gfm
                   ps.mdformat-footnote
+                  # Dollar-math support ($...$ / $$...$$) so LaTeX isn't escaped
+                  ps.mdformat-myst
                 ]);
                 settings = {
                   extra_args = [
