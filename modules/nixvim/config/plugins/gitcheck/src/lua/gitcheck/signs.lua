@@ -18,7 +18,10 @@ function M.apply(state)
   local ok, actions = pcall(require, "gitsigns.actions")
   if ok then
     pcall(actions.toggle_word_diff, true)
-    pcall(actions.toggle_deleted, true)
+  end
+  local cok, config = pcall(require, "gitsigns.config")
+  if cok and config then
+    config.show_deleted = true
   end
 
   -- Apply to future buffers
@@ -39,7 +42,10 @@ function M.reset()
 
   -- Disable inline diff highlighting
   pcall(actions.toggle_word_diff, false)
-  pcall(actions.toggle_deleted, false)
+  local cok, config = pcall(require, "gitsigns.config")
+  if cok and config then
+    config.show_deleted = false
+  end
 
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(buf) then
