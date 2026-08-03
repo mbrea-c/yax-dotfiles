@@ -14,14 +14,16 @@ function M.apply(state)
     end
   end
 
-  -- Enable inline diff highlighting
+  -- Enable inline diff highlighting. Set show_deleted through the config
+  -- object's __newindex (M.config, not the module table) so gitsigns fires
+  -- its re-render subscribers; toggle_deleted() is deprecated.
   local ok, actions = pcall(require, "gitsigns.actions")
   if ok then
     pcall(actions.toggle_word_diff, true)
   end
-  local cok, config = pcall(require, "gitsigns.config")
-  if cok and config then
-    config.show_deleted = true
+  local cok, cfg = pcall(require, "gitsigns.config")
+  if cok and cfg.config then
+    cfg.config.show_deleted = true
   end
 
   -- Apply to future buffers
@@ -42,9 +44,9 @@ function M.reset()
 
   -- Disable inline diff highlighting
   pcall(actions.toggle_word_diff, false)
-  local cok, config = pcall(require, "gitsigns.config")
-  if cok and config then
-    config.show_deleted = false
+  local cok, cfg = pcall(require, "gitsigns.config")
+  if cok and cfg.config then
+    cfg.config.show_deleted = false
   end
 
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do

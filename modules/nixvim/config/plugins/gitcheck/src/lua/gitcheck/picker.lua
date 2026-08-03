@@ -1,9 +1,13 @@
 local M = {}
 
+--- Absolute path of the repo whose refs the completion callback searches.
+--- Set right before opening the manual-entry input.
+local complete_repo = nil
+
 --- Find git repos under cwd recursively.
 --- @param max_depth? number maximum directory depth to search (default 3)
 --- @return string[] list of relative paths to repo roots
-local function find_repos(max_depth)
+function M.find_repos(max_depth)
   max_depth = max_depth or 3
   local cwd = vim.uv.cwd() or vim.fn.getcwd()
   local repos = {}
@@ -76,11 +80,72 @@ local function get_refs(repo_path)
   return refs
 end
 
+--- Completion callback for the manual rev input. Searches the current
+--- complete_repo by ref prefix, commit message, and author. Called from a
+--- VimL wrapper (see below) via getcompletion(base, "customlist,...").
+--- @param arglead string
+--- @return string[]
+function M._complete(arglead)
+  local repo = complete_repo
+  if not repo then return {} end
+
+  local out = {}
+  local seen = {}
+  local function add(items)
+    for _, m in ipairs(items) do
+      if m ~= "" and not seen[m] then
+        seen[m] = true
+        out[#out + 1] = m
+      end
+    end
+  end
+
+  if arglead == "" then
+    add(get_refs(repo))
+    return out
+  end
+
+  -- Branches/tags matching prefix
+  local refs = vim.fn.systemlist({
+    "git", "-C", repo,
+    "for-each-ref", "--format=%(refname:short)",
+    "--sort=-creatordate",
+    "refs/heads/" .. arglead .. "*",
+    "refs/tags/" .. arglead .. "*",
+  })
+  if vim.v.shell_error == 0 then add(refs) end
+
+  -- Commits matching message
+  local by_msg = vim.fn.systemlist({
+    "git", "-C", repo, "log", "--all", "-30",
+    "--format=%h %an %s", "--grep=" .. arglead,
+  })
+  if vim.v.shell_error == 0 then add(by_msg) end
+
+  -- Commits matching author
+  local by_author = vim.fn.systemlist({
+    "git", "-C", repo, "log", "--all", "-30",
+    "--format=%h %an %s", "--author=" .. arglead,
+  })
+  if vim.v.shell_error == 0 then add(by_author) end
+
+  return out
+end
+
+-- Register the VimL wrapper once. Assigning a Lua function to vim.fn[name]
+-- does NOT create a getcompletion()-callable function (E117); a real VimL
+-- function dispatching via v:lua is required.
+vim.cmd([[
+  function! GitcheckRevComplete(arglead, cmdline, pos) abort
+    return v:lua.require'gitcheck.picker'._complete(a:arglead)
+  endfunction
+]])
+
 --- Open the interactive per-repo rev picker.
 --- @param on_done fun(repos: table<string, string>|nil)
 function M.open(on_done)
   local cwd = vim.uv.cwd() or vim.fn.getcwd()
-  local repos = find_repos()
+  local repos = M.find_repos()
 
   if #repos == 0 then
     vim.notify("[gitcheck] no git repos found under cwd", vim.log.levels.WARN)
@@ -108,63 +173,14 @@ function M.open(on_done)
       prompt = ("[gitcheck] base rev for '%s' (ESC to skip):"):format(rel_path),
     }, function(choice)
       if choice == MANUAL_ENTRY then
-        -- Register a temporary global function for getcompletion().
-        -- Snacks input calls vim.fn.getcompletion(base, "customlist,FuncName").
-        local comp_name = "GitcheckRevComplete" .. idx
-        vim.fn[comp_name] = function(arglead, _cmdline, _cursorpos)
-          local out = {}
-          local seen = {}
-
-          local function add(items)
-            for _, m in ipairs(items) do
-              if m ~= "" and not seen[m] then
-                seen[m] = true
-                out[#out + 1] = m
-              end
-            end
-          end
-
-          if arglead == "" then
-            add(get_refs(abs_path))
-            return out
-          end
-
-          -- Branches/tags matching prefix
-          local refs = vim.fn.systemlist({
-            "git", "-C", abs_path,
-            "for-each-ref", "--format=%(refname:short)",
-            "--sort=-creatordate",
-            "refs/heads/" .. arglead .. "*",
-            "refs/tags/" .. arglead .. "*",
-          })
-          if vim.v.shell_error == 0 then add(refs) end
-
-          -- Commits matching message
-          local by_msg = vim.fn.systemlist({
-            "git", "-C", abs_path,
-            "log", "--all", "-30",
-            "--format=%h %an %s",
-            "--grep=" .. arglead,
-          })
-          if vim.v.shell_error == 0 then add(by_msg) end
-
-          -- Commits matching author
-          local by_author = vim.fn.systemlist({
-            "git", "-C", abs_path,
-            "log", "--all", "-30",
-            "--format=%h %an %s",
-            "--author=" .. arglead,
-          })
-          if vim.v.shell_error == 0 then add(by_author) end
-
-          return out
-        end
-
+        -- Point the completion callback at this repo, then open input with
+        -- getcompletion-driven completion (Snacks reads opts.completion).
+        complete_repo = abs_path
         vim.ui.input({
           prompt = ("[gitcheck] rev for '%s': "):format(rel_path),
-          completion = "customlist," .. comp_name,
+          completion = "customlist,GitcheckRevComplete",
         }, function(input)
-          vim.fn[comp_name] = nil
+          complete_repo = nil
           if input and input ~= "" then
             local rev = input:match("^(%S+)")
             result[rel_path] = rev

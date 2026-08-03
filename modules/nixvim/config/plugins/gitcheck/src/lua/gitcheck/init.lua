@@ -23,15 +23,31 @@ function M.get_state()
   return state
 end
 
---- Toggle gitcheck mode. Re-enables with previous revs if available.
+--- Toggle gitcheck mode. When enabling: re-uses previous revs if available,
+--- otherwise defaults every discovered repo's base to HEAD (working-tree
+--- changes against the current branch tip).
 function M.toggle()
   if state.active then
     M.disable()
-  elseif last_repos then
-    M.enable(last_repos)
-  else
-    M.pick_revs()
+    return
   end
+
+  if last_repos then
+    M.enable(last_repos)
+    return
+  end
+
+  local found = picker.find_repos()
+  if #found == 0 then
+    vim.notify("[gitcheck] no git repos found under cwd", vim.log.levels.WARN)
+    return
+  end
+
+  local repos = {}
+  for _, rel_path in ipairs(found) do
+    repos[rel_path] = "HEAD"
+  end
+  M.enable(repos)
 end
 
 --- Enable gitcheck mode.
