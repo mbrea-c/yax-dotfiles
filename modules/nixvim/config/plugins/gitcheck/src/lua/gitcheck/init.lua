@@ -15,14 +15,29 @@ local state = {
   tags = {},
 }
 
+--- @type table<string, string>|nil last repos arg passed to enable (relative paths -> revs)
+local last_repos = nil
+
 --- @return table
 function M.get_state()
   return state
 end
 
+--- Toggle gitcheck mode. Re-enables with previous revs if available.
+function M.toggle()
+  if state.active then
+    M.disable()
+  elseif last_repos then
+    M.enable(last_repos)
+  else
+    M.pick_revs()
+  end
+end
+
 --- Enable gitcheck mode.
 --- @param repos table<string, string> Relative paths to git repo roots -> base rev
 function M.enable(repos)
+  last_repos = repos
   local cwd = vim.uv.cwd() or vim.fn.getcwd()
   state.repos = {}
   state.changed = {}

@@ -30,6 +30,21 @@
         plugins.gitcheck = {
           enable = true;
         };
+
+        keymaps = [
+          {
+            mode = [ "n" ];
+            key = ";gct";
+            action.__raw = ''function() require("gitcheck").toggle() end'';
+            options.desc = "Gitcheck: toggle";
+          }
+          {
+            mode = [ "n" ];
+            key = ";gcb";
+            action.__raw = ''function() require("gitcheck").pick_revs() end'';
+            options.desc = "Gitcheck: pick base revs";
+          }
+        ];
       };
     };
 }
