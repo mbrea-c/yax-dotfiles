@@ -20,9 +20,9 @@ function M.should_hide(state, path)
     end
   end
 
-  -- Files outside any tracked repo are shown normally
+  -- Files outside any tracked repo are hidden during gitcheck
   if not matched_repo then
-    return false
+    return true
   end
 
   local changed_set = state.changed[matched_repo]

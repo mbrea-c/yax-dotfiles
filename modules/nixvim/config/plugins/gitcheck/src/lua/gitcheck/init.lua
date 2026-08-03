@@ -75,6 +75,17 @@ function M.enable(repos)
       for _, f in ipairs(files) do
         set[abs_root .. "/" .. f] = true
       end
+
+      -- Include untracked files (new work in progress)
+      local untracked = vim.fn.systemlist({
+        "git", "-C", abs_root, "ls-files", "--others", "--exclude-standard",
+      })
+      if vim.v.shell_error == 0 then
+        for _, f in ipairs(untracked) do
+          set[abs_root .. "/" .. f] = true
+        end
+      end
+
       state.changed[abs_root] = set
 
       local tag_out = vim.fn.systemlist({ "git", "-C", abs_root, "tag", "--points-at", base_rev })
