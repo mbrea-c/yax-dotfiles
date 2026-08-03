@@ -14,7 +14,7 @@ function M.should_hide(state, path)
 
   local matched_repo = nil
   for repo_root, _ in pairs(state.repos) do
-    if path:find(repo_root, 1, true) == 1 then
+    if path == repo_root or path:find(repo_root .. "/", 1, true) == 1 then
       matched_repo = repo_root
       break
     end
@@ -48,8 +48,17 @@ function M.should_hide(state, path)
 end
 
 --- Install the custom filter into nvim-tree's explorer.
+--- Opens the tree if needed to ensure the explorer exists.
 --- @param state table module state
 function M.install(state)
+  local ok, api = pcall(require, "nvim-tree.api")
+  if ok then
+    -- Ensure tree is open so the explorer instance exists
+    local core = require("nvim-tree.core")
+    if not core.get_explorer() then
+      api.tree.open()
+    end
+  end
   M.patch_explorer(state)
   M.reload_tree()
 end
@@ -95,9 +104,11 @@ function M.patch_explorer(state)
 end
 
 function M.reload_tree()
-  local ok, api = pcall(require, "nvim-tree.api")
-  if ok then
-    api.tree.reload()
+  local ok, core = pcall(require, "nvim-tree.core")
+  if not ok then return end
+  local explorer = core.get_explorer()
+  if explorer then
+    explorer:reload_explorer()
   end
 end
 

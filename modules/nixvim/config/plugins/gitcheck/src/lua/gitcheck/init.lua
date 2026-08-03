@@ -24,8 +24,7 @@ function M.get_state()
 end
 
 --- Toggle gitcheck mode. When enabling: re-uses previous revs if available,
---- otherwise defaults every discovered repo's base to HEAD (working-tree
---- changes against the current branch tip).
+--- otherwise defaults every discovered repo's base to HEAD.
 function M.toggle()
   if state.active then
     M.disable()
