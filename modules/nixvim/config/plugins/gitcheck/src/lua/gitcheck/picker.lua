@@ -108,32 +108,28 @@ function M.open(on_done)
       prompt = ("[gitcheck] base rev for '%s' (ESC to skip):"):format(rel_path),
     }, function(choice)
       if choice == MANUAL_ENTRY then
-        -- Register a temporary completion function that searches git log
-        -- by hash, branch, tag, author, and message content.
-        local comp_name = "_gitcheck_rev_complete_" .. idx
-        _G[comp_name] = function(arglead)
-          if arglead == "" then
-            return table.concat(get_refs(abs_path), "\n")
-          end
-          local matches = vim.fn.systemlist({
-            "git", "-C", abs_path,
-            "log", "--all", "--oneline", "-30",
-            "--format=%h %an %s",
-            "--grep=" .. arglead,
-          })
-          -- Also search by author
-          local by_author = vim.fn.systemlist({
-            "git", "-C", abs_path,
-            "log", "--all", "--oneline", "-30",
-            "--format=%h %an %s",
-            "--author=" .. arglead,
-          })
-          if vim.v.shell_error == 0 then
-            for _, line in ipairs(by_author) do
-              matches[#matches + 1] = line
+        -- Register a temporary global function for getcompletion().
+        -- Snacks input calls vim.fn.getcompletion(base, "customlist,FuncName").
+        local comp_name = "GitcheckRevComplete" .. idx
+        vim.fn[comp_name] = function(arglead, _cmdline, _cursorpos)
+          local out = {}
+          local seen = {}
+
+          local function add(items)
+            for _, m in ipairs(items) do
+              if m ~= "" and not seen[m] then
+                seen[m] = true
+                out[#out + 1] = m
+              end
             end
           end
-          -- Also include branches/tags matching the prefix
+
+          if arglead == "" then
+            add(get_refs(abs_path))
+            return out
+          end
+
+          -- Branches/tags matching prefix
           local refs = vim.fn.systemlist({
             "git", "-C", abs_path,
             "for-each-ref", "--format=%(refname:short)",
@@ -141,30 +137,35 @@ function M.open(on_done)
             "refs/heads/" .. arglead .. "*",
             "refs/tags/" .. arglead .. "*",
           })
-          if vim.v.shell_error == 0 then
-            for _, r in ipairs(refs) do
-              matches[#matches + 1] = r
-            end
-          end
-          -- Deduplicate
-          local seen = {}
-          local out = {}
-          for _, m in ipairs(matches) do
-            if m ~= "" and not seen[m] then
-              seen[m] = true
-              out[#out + 1] = m
-            end
-          end
-          return table.concat(out, "\n")
+          if vim.v.shell_error == 0 then add(refs) end
+
+          -- Commits matching message
+          local by_msg = vim.fn.systemlist({
+            "git", "-C", abs_path,
+            "log", "--all", "-30",
+            "--format=%h %an %s",
+            "--grep=" .. arglead,
+          })
+          if vim.v.shell_error == 0 then add(by_msg) end
+
+          -- Commits matching author
+          local by_author = vim.fn.systemlist({
+            "git", "-C", abs_path,
+            "log", "--all", "-30",
+            "--format=%h %an %s",
+            "--author=" .. arglead,
+          })
+          if vim.v.shell_error == 0 then add(by_author) end
+
+          return out
         end
 
         vim.ui.input({
           prompt = ("[gitcheck] rev for '%s': "):format(rel_path),
-          completion = "custom,v:lua." .. comp_name,
+          completion = "customlist," .. comp_name,
         }, function(input)
-          _G[comp_name] = nil
+          vim.fn[comp_name] = nil
           if input and input ~= "" then
-            -- Extract hash from "abc1234 author message" format if present
             local rev = input:match("^(%S+)")
             result[rel_path] = rev
           end
