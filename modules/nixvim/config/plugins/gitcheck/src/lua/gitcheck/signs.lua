@@ -1,0 +1,62 @@
+local M = {}
+
+local autocmd_group = vim.api.nvim_create_augroup("GitcheckSigns", { clear = true })
+
+--- Apply gitsigns base for all open buffers and future buffers.
+--- @param state table module state
+function M.apply(state)
+  vim.api.nvim_clear_autocmds({ group = autocmd_group })
+
+  -- Apply to currently open buffers
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) then
+      M.apply_to_buffer(buf, state)
+    end
+  end
+
+  -- Apply to future buffers
+  vim.api.nvim_create_autocmd("BufEnter", {
+    group = autocmd_group,
+    callback = function(ev)
+      M.apply_to_buffer(ev.buf, state)
+    end,
+  })
+end
+
+--- Reset gitsigns base for all buffers.
+function M.reset()
+  vim.api.nvim_clear_autocmds({ group = autocmd_group })
+
+  local ok, actions = pcall(require, "gitsigns.actions")
+  if not ok then return end
+
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) then
+      vim.api.nvim_buf_call(buf, function()
+        pcall(actions.reset_base, false)
+      end)
+    end
+  end
+end
+
+--- Apply gitsigns change_base for a single buffer based on its repo.
+--- @param buf number buffer handle
+--- @param state table module state
+function M.apply_to_buffer(buf, state)
+  local ok, actions = pcall(require, "gitsigns.actions")
+  if not ok then return end
+
+  local bufname = vim.api.nvim_buf_get_name(buf)
+  if bufname == "" then return end
+
+  for repo_root, base_rev in pairs(state.repos) do
+    if bufname:find(repo_root, 1, true) == 1 then
+      vim.api.nvim_buf_call(buf, function()
+        pcall(actions.change_base, base_rev, false)
+      end)
+      return
+    end
+  end
+end
+
+return M

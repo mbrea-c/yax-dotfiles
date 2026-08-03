@@ -12,6 +12,7 @@
               local mode, mode_hl = sl.section_mode({ trunc_width = 80 })
               local git = sl.section_git({ trunc_width = 40 })
               local diff = sl.section_diff({ trunc_width = 60 })
+              local gitcheck = require("gitcheck").statusline()
               local diag = sl.section_diagnostics({ trunc_width = 60 })
               local filename = sl.section_filename({ trunc_width = 100 })
 
@@ -42,7 +43,7 @@
               return sl.combine_groups({
                 { hl = mode_hl, strings = { mode } },
                 trans .. slant_r,
-                { hl = "MiniStatuslineDevinfo", strings = { dotted({ git, diff, diag }) } },
+                { hl = "MiniStatuslineDevinfo", strings = { dotted({ git, diff, gitcheck, diag }) } },
                 "%<",
                 { hl = "MiniStatuslineFilename", strings = { filename } },
                 "%=",
