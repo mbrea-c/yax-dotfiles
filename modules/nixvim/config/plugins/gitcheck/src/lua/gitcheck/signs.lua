@@ -14,6 +14,13 @@ function M.apply(state)
     end
   end
 
+  -- Enable inline diff highlighting
+  local ok, actions = pcall(require, "gitsigns.actions")
+  if ok then
+    pcall(actions.toggle_word_diff, true)
+    pcall(actions.toggle_deleted, true)
+  end
+
   -- Apply to future buffers
   vim.api.nvim_create_autocmd("BufEnter", {
     group = autocmd_group,
@@ -29,6 +36,10 @@ function M.reset()
 
   local ok, actions = pcall(require, "gitsigns.actions")
   if not ok then return end
+
+  -- Disable inline diff highlighting
+  pcall(actions.toggle_word_diff, false)
+  pcall(actions.toggle_deleted, false)
 
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(buf) then
