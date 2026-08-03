@@ -26,11 +26,16 @@ function M.apply(state)
     cfg.config.show_deleted = true
   end
 
-  -- Apply to future buffers
-  vim.api.nvim_create_autocmd("BufEnter", {
+  -- Apply to future buffers. BufEnter alone races with gitsigns attach (which
+  -- is async); change_base is a no-op until gitsigns has its cache ready. Hook
+  -- GitSignsUpdate — gitsigns fires it once attach + initial diff complete.
+  vim.api.nvim_create_autocmd("User", {
     group = autocmd_group,
+    pattern = "GitSignsUpdate",
     callback = function(ev)
-      M.apply_to_buffer(ev.buf, state)
+      if ev.data and ev.data.buffer then
+        M.apply_to_buffer(ev.data.buffer, state)
+      end
     end,
   })
 end
