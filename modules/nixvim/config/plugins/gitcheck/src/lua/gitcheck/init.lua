@@ -18,6 +18,9 @@ local state = {
 --- @type table<string, string>|nil last repos arg passed to enable (relative paths -> revs)
 local last_repos = nil
 
+local refresh_timer = nil
+local REFRESH_INTERVAL_MS = 2000
+
 --- @return table
 function M.get_state()
   return state
@@ -49,6 +52,127 @@ function M.toggle()
   M.enable(repos)
 end
 
+--- Compute the changed file set for a repo (synchronous, used at enable time).
+--- @param abs_root string
+--- @param base_rev string
+--- @return table<string, boolean>|nil set of changed absolute paths, or nil on error
+local function scan_changed(abs_root, base_rev)
+  local files = vim.fn.systemlist({ "git", "-C", abs_root, "diff", "--name-only", base_rev })
+  if vim.v.shell_error ~= 0 then
+    return nil
+  end
+
+  local set = {}
+  for _, f in ipairs(files) do
+    set[abs_root .. "/" .. f] = true
+  end
+
+  local untracked = vim.fn.systemlist({
+    "git", "-C", abs_root, "ls-files", "--others", "--exclude-standard",
+  })
+  if vim.v.shell_error == 0 then
+    for _, f in ipairs(untracked) do
+      set[abs_root .. "/" .. f] = true
+    end
+  end
+
+  return set
+end
+
+--- Compute the changed file set for a repo (async, for background refresh).
+--- @param abs_root string
+--- @param base_rev string
+--- @param callback fun(set: table<string, boolean>|nil)
+local function scan_changed_async(abs_root, base_rev, callback)
+  vim.system(
+    { "git", "-C", abs_root, "diff", "--name-only", base_rev },
+    { text = true },
+    function(diff_result)
+      if diff_result.code ~= 0 then
+        vim.schedule(function() callback(nil) end)
+        return
+      end
+
+      vim.system(
+        { "git", "-C", abs_root, "ls-files", "--others", "--exclude-standard" },
+        { text = true, cwd = abs_root },
+        function(ls_result)
+          local set = {}
+          for f in diff_result.stdout:gmatch("[^\n]+") do
+            set[abs_root .. "/" .. f] = true
+          end
+          if ls_result.code == 0 then
+            for f in ls_result.stdout:gmatch("[^\n]+") do
+              set[abs_root .. "/" .. f] = true
+            end
+          end
+          vim.schedule(function() callback(set) end)
+        end
+      )
+    end
+  )
+end
+
+--- Check if two sets have the same keys.
+--- @return boolean
+local function sets_equal(a, b)
+  if a == b then return true end
+  if not a or not b then return false end
+  for k in pairs(a) do
+    if not b[k] then return false end
+  end
+  for k in pairs(b) do
+    if not a[k] then return false end
+  end
+  return true
+end
+
+local refresh_in_flight = false
+
+local function start_refresh_timer()
+  if refresh_timer then return end
+
+  refresh_timer = vim.uv.new_timer()
+  refresh_timer:start(REFRESH_INTERVAL_MS, REFRESH_INTERVAL_MS, vim.schedule_wrap(function()
+    if not state.active or refresh_in_flight then return end
+
+    local repos_list = {}
+    for abs_root, base_rev in pairs(state.repos) do
+      repos_list[#repos_list + 1] = { root = abs_root, rev = base_rev }
+    end
+
+    local pending = #repos_list
+    if pending == 0 then return end
+    refresh_in_flight = true
+    local changed = false
+
+    for _, repo in ipairs(repos_list) do
+      scan_changed_async(repo.root, repo.rev, function(new_set)
+        if new_set and not sets_equal(new_set, state.changed[repo.root]) then
+          state.changed[repo.root] = new_set
+          changed = true
+        end
+
+        pending = pending - 1
+        if pending == 0 then
+          refresh_in_flight = false
+          if changed and state.active then
+            filter.reload_tree()
+          end
+        end
+      end)
+    end
+  end))
+end
+
+local function stop_refresh_timer()
+  if refresh_timer then
+    refresh_timer:stop()
+    refresh_timer:close()
+    refresh_timer = nil
+  end
+end
+
 --- Enable gitcheck mode.
 --- @param repos table<string, string> Relative paths to git repo roots -> base rev
 function M.enable(repos)
@@ -62,29 +186,14 @@ function M.enable(repos)
     local abs_root = vim.fn.fnamemodify(cwd .. "/" .. rel_path, ":p"):gsub("/$", "")
     state.repos[abs_root] = base_rev
 
-    local files = vim.fn.systemlist({ "git", "-C", abs_root, "diff", "--name-only", base_rev })
-    if vim.v.shell_error ~= 0 then
+    local set = scan_changed(abs_root, base_rev)
+    if not set then
       vim.notify(
         ("[gitcheck] failed to diff against '%s' in %s"):format(base_rev, rel_path),
         vim.log.levels.WARN
       )
       state.repos[abs_root] = nil
     else
-      local set = {}
-      for _, f in ipairs(files) do
-        set[abs_root .. "/" .. f] = true
-      end
-
-      -- Include untracked files (new work in progress)
-      local untracked = vim.fn.systemlist({
-        "git", "-C", abs_root, "ls-files", "--others", "--exclude-standard",
-      })
-      if vim.v.shell_error == 0 then
-        for _, f in ipairs(untracked) do
-          set[abs_root .. "/" .. f] = true
-        end
-      end
-
       state.changed[abs_root] = set
 
       local tag_out = vim.fn.systemlist({ "git", "-C", abs_root, "tag", "--points-at", base_rev })
@@ -102,10 +211,12 @@ function M.enable(repos)
 
   filter.install(state)
   signs.apply(state)
+  start_refresh_timer()
 end
 
 --- Disable gitcheck mode.
 function M.disable()
+  stop_refresh_timer()
   state.active = false
   state.repos = {}
   state.changed = {}
