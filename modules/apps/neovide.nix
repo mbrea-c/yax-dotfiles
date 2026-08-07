@@ -6,6 +6,7 @@
         box-drawing = {
           mode = "native";
         };
+        shadow = false;
       };
     };
   };
