@@ -18,6 +18,7 @@
         <kiln/zsh>
         <kiln/nushell>
         <kiln/opencode>
+        <kiln/codex>
         <kiln/nixvim>
         <kiln/neovide>
 
