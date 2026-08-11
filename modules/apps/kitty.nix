@@ -28,6 +28,12 @@
             confirm_os_window_close 2
             placement_strategy top-left
 
+            # Permit OSC 52 clipboard reads without a confirmation prompt. The
+            # default asks on read; remote nvim (OSC 52 provider over SSH) then
+            # prompts on every paste/register read. Only trusted hosts are
+            # connected to, so silent reads are acceptable.
+            clipboard_control write-clipboard write-primary read-clipboard read-primary
+
             # Mappings
             clear_all_shortcuts yes
             map ctrl+shift+v paste_from_clipboard
