@@ -568,9 +568,10 @@ function Session:_on_turn_end(err)
   self._store:rotate_hint()
 
   if err then
+    local detail = err.data and (" (" .. tostring(err.data) .. ")") or ""
     self._store:append_entry({
       kind = "agent",
-      text = "🐞 Turn failed: " .. (err.message or vim.inspect(err)),
+      text = "🐞 Turn failed: " .. (err.message or vim.inspect(err)) .. detail,
     })
   end
 
