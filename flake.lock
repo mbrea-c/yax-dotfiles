@@ -650,11 +650,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1786566203,
-        "narHash": "sha256-Qa8xWMLkS6lH8n+mZHToEocmkVZNR1mBqtUjmuh+Oa4=",
+        "lastModified": 1786646134,
+        "narHash": "sha256-cwjjJfa+dBV4Y/aBXHHN8pYXk9ZjxxjnkEp4NUXCsxs=",
         "owner": "mbrea-c",
         "repo": "weave.nvim",
-        "rev": "d3fb1a40301a6a09fecbe3761265f1d921807d9d",
+        "rev": "2b4debb012c2643ae9ce780c39988e4602bb5c61",
         "type": "github"
       },
       "original": {
