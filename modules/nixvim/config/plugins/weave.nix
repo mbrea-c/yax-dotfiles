@@ -104,6 +104,42 @@
               desc = "Edit the comment here";
             };
           }
+          # The other direction: the AGENT's notes on our code, left with the
+          # `annotate` tool in tutor mode. Same reasoning as above -- global
+          # bindings over every buffer, so weave leaves them to us. Dismissing
+          # is the common one (read it, done with it), hence the short chord.
+          {
+            mode = [ "n" ];
+            key = "<leader><leader>x";
+            action.__raw = "function() require('weave').dismiss_annotation() end";
+            options = {
+              desc = "Dismiss the annotation here";
+            };
+          }
+          {
+            mode = [ "n" ];
+            key = "<leader><leader>X";
+            action.__raw = "function() require('weave').dismiss_annotations() end";
+            options = {
+              desc = "Dismiss all annotations";
+            };
+          }
+          # Tutor mode sends on a timer (7s idle, 60s ceiling). This is the
+          # impatient path -- send what I have changed RIGHT NOW, interrupting
+          # whatever the agent is saying. Global for the same reason as the
+          # rest: you press it from the file you are editing, not from the panel.
+          #
+          # A single capital, not a `t`-prefixed chord: anything under `;;t`
+          # would make panel-local `;;t` (toggle thinking) wait out timeoutlen
+          # to see whether a second key is coming.
+          {
+            mode = [ "n" ];
+            key = "<leader><leader>F";
+            action.__raw = "function() require('weave.tutor').flush_now() end";
+            options = {
+              desc = "Flush my edits to the tutor now";
+            };
+          }
         ];
         custom.which-key.spec = [
           {
