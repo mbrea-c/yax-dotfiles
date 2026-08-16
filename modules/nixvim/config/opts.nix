@@ -10,6 +10,8 @@
         hidden = true;
         autoindent = true;
 
+        mousemoveevent = true;
+
         # tabs
         tabstop = 4;
         shiftwidth = 0;
