@@ -295,6 +295,27 @@
         "type": "github"
       }
     },
+    "neominimap": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1788042977,
+        "narHash": "sha256-+BZCEyBaGnex4xmaJiYgs6P5Rg7QCZrZ2PdyxgooYho=",
+        "owner": "mbrea-c",
+        "repo": "neominimap.nvim",
+        "rev": "fe005947809114430eefda2a5cb10d9418f3389c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mbrea-c",
+        "ref": "feat/octants",
+        "repo": "neominimap.nvim",
+        "type": "github"
+      }
+    },
     "nix-color-utils": {
       "inputs": {
         "nix-colors": [
@@ -472,11 +493,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1788041353,
-        "narHash": "sha256-Ih61NQ5upEUadATTYy+l/SqkIHFsdbLyxwgTyHKnZFY=",
+        "lastModified": 1788043143,
+        "narHash": "sha256-f0sqa1XpWswOPA3wC3IYlxfxXP+yK1SYVjkR6bEV0JY=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "ee51c7a6667050455f37fb9d02f40cfdf43fb399",
+        "rev": "894e7811f6a652f43a7a52cff0c55911a1d37f6c",
         "type": "github"
       },
       "original": {
@@ -594,6 +615,7 @@
         "flake-parts": "flake-parts",
         "home-manager": "home-manager",
         "import-tree": "import-tree",
+        "neominimap": "neominimap",
         "nix-color-utils": "nix-color-utils",
         "nix-colors": "nix-colors",
         "nixpkgs": "nixpkgs_2",
