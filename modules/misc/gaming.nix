@@ -1,5 +1,8 @@
+{ __findFile, ... }:
 {
   kiln.gaming = {
+    includes = [ <kiln/amethyst> ];
+
     nixos = {
       hardware.graphics.enable32Bit = true;
 
