@@ -1,3 +1,4 @@
+{ inputs, ... }:
 {
   kiln.nixvim.provides.plugin-neominimap.nixvim =
     { lib, pkgs, ... }:
@@ -15,15 +16,7 @@
           };
           package = lib.mkOption {
             type = lib.types.package;
-            default = pkgs.vimUtils.buildVimPlugin {
-              name = "neominimap.nvim";
-              src = pkgs.fetchFromGitHub {
-                owner = "mbrea-c";
-                repo = "neominimap.nvim";
-                rev = "01852a1e235b556cf72b14ec4647249f45f77d2b";
-                hash = "sha256-j48NHIkLWxzrmahkR0FUBzvUXs2VeodnYa6zRTWsySA=";
-              };
-            };
+            default = inputs.neominimap.packages."${pkgs.stdenv.hostPlatform.system}".neominimap;
           };
         })
       ];

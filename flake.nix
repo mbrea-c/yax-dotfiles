@@ -68,6 +68,11 @@
       url = "github:mbrea-c/clankbox.nvim";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Tracks the octant branch; drop the ref once it merges to main.
+    neominimap = {
+      url = "github:mbrea-c/neominimap.nvim?ref=feat/octants";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     # Follow weave's pinned fibrous so the copy we install for the flash keybind
     # is the SAME store path weave depends on — one pin, no version skew, no rtp
