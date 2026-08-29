@@ -27,6 +27,13 @@
           settings = {
             auto_enable = true;
             layout = "float";
+            # Hide the minimap on a narrow screen. win_filter is re-evaluated
+            # on every WinResized, so it comes back when the terminal widens.
+            win_filter.__raw = ''
+              function()
+                return vim.o.columns >= 100
+              end
+            '';
           };
         };
       };
