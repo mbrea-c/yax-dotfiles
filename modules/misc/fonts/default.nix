@@ -17,7 +17,8 @@
         nerd-fonts.fira-code
         rubik
 
-        font-manager
+        # Commented out due to build failure
+        # font-manager
       ];
 
       # Fontconfig font fallbacks
