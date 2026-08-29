@@ -124,10 +124,13 @@
               desc = "Dismiss all annotations";
             };
           }
-          # Tutor mode sends on a timer (7s idle, 60s ceiling). This is the
-          # impatient path -- send what I have changed RIGHT NOW, interrupting
-          # whatever the agent is saying. Global for the same reason as the
-          # rest: you press it from the file you are editing, not from the panel.
+          # How a batch actually reaches the tutor: the shipped preset tracks
+          # edits but does NOT auto-send them, so this is the send. It takes
+          # the inline comments (`;;cc`) along with the diff, in one turn --
+          # "here is what I did, and here is what I want to ask about it" --
+          # interrupting whatever the agent is saying. Global for the same
+          # reason as the rest: you press it from the file you are editing,
+          # not from the panel.
           #
           # A single capital, not a `t`-prefixed chord: anything under `;;t`
           # would make panel-local `;;t` (toggle thinking) wait out timeoutlen
@@ -135,9 +138,9 @@
           {
             mode = [ "n" ];
             key = "<leader><leader>F";
-            action.__raw = "function() require('weave.tutor').flush_now() end";
+            action.__raw = "function() require('weave').flush() end";
             options = {
-              desc = "Flush my edits to the tutor now";
+              desc = "Flush my edits + comments to the agent";
             };
           }
         ];
