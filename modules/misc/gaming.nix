@@ -3,8 +3,15 @@
   kiln.gaming = {
     includes = [ <kiln/amethyst> ];
 
-    nixos = {
-      hardware.graphics.enable32Bit = true;
+    nixos = { pkgs, ... }: {
+      hardware.graphics = {
+        enable = true;
+        enable32Bit = true;
+
+        extraPackages = [
+          pkgs.amdvlk
+        ];
+      };
 
       programs.gamescope = {
         enable = true;
