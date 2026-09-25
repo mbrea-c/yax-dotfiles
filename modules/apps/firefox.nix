@@ -1,7 +1,7 @@
 { inputs, ... }:
 {
   kiln.firefox.homeManager =
-    { pkgs, ... }:
+    { pkgs, config, ... }:
     {
       nixpkgs = {
         overlays = [ inputs.nur.overlays.default ];
@@ -13,6 +13,7 @@
       programs.firefox = {
         enable = true;
         package = pkgs.firefox-beta;
+        configPath = "${config.xdg.configHome}/mozilla/firefox";
         policies = {
           DisablePocket = true;
           Preferences =
