@@ -36,8 +36,8 @@
             rounding = 10;
           };
           services = {
-            useFahrenheit = false;
-            useFahrenheitPerformance = false;
+            weatherUnits = "Celsius";
+            sensorUnits = "Celsius";
             smartScheme = true;
           };
           background = {
