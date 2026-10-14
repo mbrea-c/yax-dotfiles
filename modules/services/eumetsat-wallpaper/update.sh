@@ -5,7 +5,6 @@ readonly max_age=1200
 readonly endpoint="https://view.eumetsat.int/geoserver/wms"
 readonly cache_dir="${XDG_CACHE_HOME:-"${HOME}/.cache"}/eumetsat-wallpaper"
 readonly state_dir="${XDG_STATE_HOME:-"${HOME}/.local/state"}/eumetsat-wallpaper"
-readonly wallpaper="${cache_dir}/latest.png"
 readonly state_file="${state_dir}/state"
 
 install -d -m 0700 "${cache_dir}" "${state_dir}"
@@ -36,12 +35,16 @@ now="$(date +%s)"
 
 last_set=0
 last_resolution=""
+last_wallpaper=""
 if [[ -r "${state_file}" ]]; then
-  read -r last_set last_resolution < "${state_file}" || true
+  read -r last_set last_resolution last_wallpaper < "${state_file}" || true
 fi
 [[ "${last_set}" =~ ^[0-9]+$ ]] || last_set=0
 
-if (( now >= last_set && now - last_set < max_age )) && [[ "${resolution}" == "${last_resolution}" ]]; then
+if (( now >= last_set && now - last_set < max_age )) &&
+  [[ "${resolution}" == "${last_resolution}" &&
+     "${last_wallpaper}" =~ ^wallpaper\.[[:alnum:]]+\.png$ &&
+     -f "${cache_dir}/${last_wallpaper}" ]]; then
   exit 0
 fi
 
@@ -55,7 +58,8 @@ else
 fi
 bbox="-${x_half},-${y_half},${x_half},${y_half}"
 
-image_tmp="$(mktemp "${cache_dir}/latest.XXXXXX.png")"
+# Caelestia reloads the image only when its pathname changes.
+image_tmp="$(mktemp "${cache_dir}/wallpaper.XXXXXX.png")"
 state_tmp=""
 cleanup() {
   [[ -z "${image_tmp}" ]] || rm -f "${image_tmp}"
@@ -88,12 +92,20 @@ if [[ "${signature}" != "89504e470d0a1a0a" ]]; then
   exit 1
 fi
 
-mv "${image_tmp}" "${wallpaper}"
+wallpaper="${image_tmp}"
+caelestia wallpaper --file "${wallpaper}"
 image_tmp=""
 
-caelestia wallpaper --file "${wallpaper}"
-
 state_tmp="$(mktemp "${state_dir}/state.XXXXXX")"
-printf "%s %s\n" "$(date +%s)" "${resolution}" > "${state_tmp}"
+printf "%s %s %s\n" "$(date +%s)" "${resolution}" "${wallpaper##*/}" > "${state_tmp}"
 mv "${state_tmp}" "${state_file}"
 state_tmp=""
+
+if [[ "${last_wallpaper}" =~ ^wallpaper\.[[:alnum:]]+\.png$ ]]; then
+  rm -f "${cache_dir}/${last_wallpaper}"
+elif [[ -z "${last_wallpaper}" ]]; then
+  # Retire the fixed-path image from the previous implementation.
+  rm -f "${cache_dir}/latest.png"
+fi
+
+echo "Set EUMETSAT wallpaper at ${resolution}: ${wallpaper}"
