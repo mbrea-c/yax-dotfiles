@@ -5,7 +5,7 @@
       nixvim-conf.lsp-format-filter = [
         "kotlin_language_server"
         "jdtls"
-        "ts_ls"
+        # "ts_ls"
         "nil_ls"
         "lua_ls"
       ];
@@ -27,7 +27,11 @@
           # basedpyright.enable = true;
           ty.enable = true;
           marksman.enable = true;
-          ts_ls.enable = true;
+          # Temporarily disabled until the pnpm hash fix reaches nixos-unstable:
+          # https://github.com/NixOS/nixpkgs/issues/573730
+          # https://github.com/NixOS/nixpkgs/pull/572951
+          # https://nixpk.gs/pr-tracker.html?pr=572951
+          # ts_ls.enable = true;
           # sqls.enable = true;
           cssls.enable = true;
           tinymist.enable = true;
