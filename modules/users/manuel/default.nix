@@ -103,7 +103,10 @@
               libheif
               typst
               d-spy
-              zotero
+              # TODO(upstream): Re-enable when the fix reaches nixos-unstable.
+              # https://github.com/NixOS/nixpkgs/issues/568692
+              # https://github.com/NixOS/nixpkgs/pull/569006
+              # zotero
               neovide
               teamtype
               transmission_4-gtk

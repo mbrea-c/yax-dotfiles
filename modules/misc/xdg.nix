@@ -25,10 +25,10 @@
             "image/gif" = "swayimg.desktop";
             "image/avif" = "swayimg.desktop";
             "image/tiff" = "swayimg.desktop";
-            "text/html" = "firefox-beta.desktop";
+            "text/html" = "firefox.desktop";
             "application/pdf" = "org.pwmt.zathura.desktop";
-            "x-scheme-handler/http" = "firefox-beta.desktop";
-            "x-scheme-handler/https" = "firefox-beta.desktop";
+            "x-scheme-handler/http" = "firefox.desktop";
+            "x-scheme-handler/https" = "firefox.desktop";
           };
           associations.added = {
             "image/png" = [ "swayimg.desktop" ];

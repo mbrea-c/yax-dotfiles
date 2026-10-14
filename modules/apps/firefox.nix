@@ -12,7 +12,7 @@
       };
       programs.firefox = {
         enable = true;
-        package = pkgs.firefox-beta;
+        package = pkgs.firefox;
         configPath = "${config.xdg.configHome}/mozilla/firefox";
         policies = {
           DisablePocket = true;
