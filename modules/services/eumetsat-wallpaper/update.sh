@@ -43,7 +43,7 @@ fi
 
 if (( now >= last_set && now - last_set < max_age )) &&
   [[ "${resolution}" == "${last_resolution}" &&
-     "${last_wallpaper}" =~ ^wallpaper\.[[:alnum:]]+\.png$ &&
+     "${last_wallpaper}" =~ ^wallpaper\.[[:alnum:]]+\.jpg$ &&
      -f "${cache_dir}/${last_wallpaper}" ]]; then
   exit 0
 fi
@@ -59,7 +59,7 @@ fi
 bbox="-${x_half},-${y_half},${x_half},${y_half}"
 
 # Caelestia reloads the image only when its pathname changes.
-image_tmp="$(mktemp "${cache_dir}/wallpaper.XXXXXX.png")"
+image_tmp="$(mktemp "${cache_dir}/wallpaper.XXXXXX.jpg")"
 state_tmp=""
 cleanup() {
   [[ -z "${image_tmp}" ]] || rm -f "${image_tmp}"
@@ -80,15 +80,15 @@ curl_args=(
   --data-urlencode "bbox=${bbox}"
   --data-urlencode "width=${width}"
   --data-urlencode "height=${height}"
-  --data-urlencode "format=image/png"
+  --data-urlencode "format=image/jpeg"
   --data-urlencode "bgcolor=0x000000"
   --data-urlencode "_=${now}"
 )
 curl "${curl_args[@]}" --output "${image_tmp}" "${endpoint}"
 
-signature="$(od -An -tx1 -N8 "${image_tmp}" | tr -d "[:space:]")"
-if [[ "${signature}" != "89504e470d0a1a0a" ]]; then
-  echo "EUMETSAT returned something other than a PNG" >&2
+signature="$(od -An -tx1 -N3 "${image_tmp}" | tr -d "[:space:]")"
+if [[ "${signature}" != "ffd8ff" ]]; then
+  echo "EUMETSAT returned something other than a JPEG" >&2
   exit 1
 fi
 
@@ -101,7 +101,7 @@ printf "%s %s %s\n" "$(date +%s)" "${resolution}" "${wallpaper##*/}" > "${state_
 mv "${state_tmp}" "${state_file}"
 state_tmp=""
 
-if [[ "${last_wallpaper}" =~ ^wallpaper\.[[:alnum:]]+\.png$ ]]; then
+if [[ "${last_wallpaper}" =~ ^wallpaper\.[[:alnum:]]+\.(png|jpg)$ ]]; then
   rm -f "${cache_dir}/${last_wallpaper}"
 elif [[ -z "${last_wallpaper}" ]]; then
   # Retire the fixed-path image from the previous implementation.
