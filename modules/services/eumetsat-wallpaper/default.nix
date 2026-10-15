@@ -14,14 +14,28 @@
           config.programs.caelestia.cli.package
           pkgs.coreutils
           pkgs.curl
+          pkgs.findutils
           pkgs.hyprland
           pkgs.jq
         ];
         text = builtins.readFile ./update.sh;
       };
+      wallpaperVideo = pkgs.writeShellApplication {
+        name = "eumetsat-wallpaper-video";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.ffmpeg
+          pkgs.findutils
+          pkgs.util-linux
+        ];
+        text = builtins.readFile ./video.sh;
+      };
     in
     {
-      home.packages = [ updateWallpaper ];
+      home.packages = [
+        updateWallpaper
+        wallpaperVideo
+      ];
 
       systemd.user.services.eumetsat-wallpaper-update = {
         Unit = {

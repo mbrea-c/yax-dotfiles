@@ -41,6 +41,11 @@ if [[ -r "${state_file}" ]]; then
 fi
 [[ "${last_set}" =~ ^[0-9]+$ ]] || last_set=0
 
+# Keep a rolling week of downloads, preserving the currently selected wallpaper.
+find "${cache_dir}" -maxdepth 1 -type f \
+  \( -name 'wallpaper.*.jpg' -o -name 'wallpaper.*.png' -o -name 'latest.png' \) \
+  ! -name "${last_wallpaper}" ! -newermt "@$((now - 604800))" -delete
+
 if (( now >= last_set && now - last_set < max_age )) &&
   [[ "${resolution}" == "${last_resolution}" &&
      "${last_wallpaper}" =~ ^wallpaper\.[[:alnum:]]+\.jpg$ &&
@@ -59,7 +64,7 @@ fi
 bbox="-${x_half},-${y_half},${x_half},${y_half}"
 
 # Caelestia reloads the image only when its pathname changes.
-image_tmp="$(mktemp "${cache_dir}/wallpaper.XXXXXX.jpg")"
+image_tmp="$(mktemp "${cache_dir}/.download.XXXXXX")"
 state_tmp=""
 cleanup() {
   [[ -z "${image_tmp}" ]] || rm -f "${image_tmp}"
@@ -92,7 +97,10 @@ if [[ "${signature}" != "ffd8ff" ]]; then
   exit 1
 fi
 
-wallpaper="${image_tmp}"
+# Publish only complete images so a concurrent video render cannot read a partial download.
+wallpaper="${cache_dir}/wallpaper.${image_tmp##*.}.jpg"
+mv "${image_tmp}" "${wallpaper}"
+image_tmp="${wallpaper}"
 caelestia wallpaper --file "${wallpaper}"
 image_tmp=""
 
@@ -100,12 +108,5 @@ state_tmp="$(mktemp "${state_dir}/state.XXXXXX")"
 printf "%s %s %s\n" "$(date +%s)" "${resolution}" "${wallpaper##*/}" > "${state_tmp}"
 mv "${state_tmp}" "${state_file}"
 state_tmp=""
-
-if [[ "${last_wallpaper}" =~ ^wallpaper\.[[:alnum:]]+\.(png|jpg)$ ]]; then
-  rm -f "${cache_dir}/${last_wallpaper}"
-elif [[ -z "${last_wallpaper}" ]]; then
-  # Retire the fixed-path image from the previous implementation.
-  rm -f "${cache_dir}/latest.png"
-fi
 
 echo "Set EUMETSAT wallpaper at ${resolution}: ${wallpaper}"
