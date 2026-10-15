@@ -28,7 +28,10 @@
           pkgs.findutils
           pkgs.util-linux
         ];
-        text = builtins.readFile ./video.sh;
+        text = builtins.replaceStrings
+          [ "@font@" ]
+          [ "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" ]
+          (builtins.readFile ./video.sh);
       };
     in
     {
