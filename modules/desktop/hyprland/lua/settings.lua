@@ -85,6 +85,31 @@ local monitor_profiles = {
       })
     end,
   },
+  {
+    -- minikit - Framework 13 11th gen laptop
+    monitors = {
+      { desc = "BOE 0x095F" },
+    },
+    config = function()
+      hl.workspace_rule({ workspace = "1", monitor = "desc:BOE 0x0BC9", default = true })
+      hl.workspace_rule({ workspace = "2", monitor = "desc:BOE 0x0BC9" })
+      hl.workspace_rule({ workspace = "3", monitor = "desc:BOE 0x0BC9" })
+      hl.workspace_rule({ workspace = "4", monitor = "desc:BOE 0x0BC9" })
+      hl.workspace_rule({ workspace = "5", monitor = "desc:BOE 0x0BC9" })
+      hl.workspace_rule({ workspace = "6", monitor = "desc:BOE 0x0BC9" })
+      hl.workspace_rule({ workspace = "7", monitor = "desc:BOE 0x0BC9" })
+      hl.workspace_rule({ workspace = "8", monitor = "desc:BOE 0x0BC9" })
+      hl.workspace_rule({ workspace = "9", monitor = "desc:BOE 0x0BC9" })
+      hl.workspace_rule({ workspace = "10", monitor = "desc:BOE 0x0BC9" })
+
+      hl.monitor({
+        output = "desc:BOE 0x095F",
+        mode = "2256x1504@59.999Hz",
+        position = "0x0",
+        scale = 1.33,
+      })
+    end,
+  },
 }
 
 ---@class MonitorMatcher
