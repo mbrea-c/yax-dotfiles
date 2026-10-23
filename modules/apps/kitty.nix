@@ -26,6 +26,7 @@
             # bold/italic stay on `auto`.
             font_family family=${config.kiln.syntheticFonts.terminal.familyName}
             confirm_os_window_close 2
+            remember_window_size no
             placement_strategy top-left
 
             # Permit OSC 52 clipboard reads without a confirmation prompt. The
