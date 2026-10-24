@@ -60,6 +60,12 @@
           enable = true;
           settings = {
             provider = lib.mkDefault "opencode-acp";
+            acp_providers."codex-acp".session_defaults = {
+              model = "gpt-6.1-sol";
+              mode = "agent";
+              collaboration_mode = "default";
+              reasoning_effort = "max";
+            };
             # No mcp_servers here: weave registers the clankbox server itself
             # (Session:_resolve_mcp_servers), so every provider gets this editor
             # without configuration. Listing it again under another name gets

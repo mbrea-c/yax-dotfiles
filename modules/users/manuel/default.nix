@@ -17,6 +17,7 @@
         <kiln/flatpak>
         <kiln/zsh>
         <kiln/nushell>
+        <kiln/aibox>
         <kiln/opencode>
         <kiln/codex>
         <kiln/nixvim>
