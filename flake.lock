@@ -91,11 +91,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1786987016,
-        "narHash": "sha256-dNvKrDSKG4c9VPwORsRpLMrwMwWK+HDJtkcJ61wEEIs=",
+        "lastModified": 1792854547,
+        "narHash": "sha256-J//hMOz0c+uMNjvaOwwz7vkC1A8avY/J1WF6i4J/B94=",
         "owner": "mbrea-c",
         "repo": "clankbox.nvim",
-        "rev": "af985f49e1a2751a87121384b9f95536316badd5",
+        "rev": "8ee7c5a44e04f2c2e7146d114d0bf1befea7bc24",
         "type": "github"
       },
       "original": {
