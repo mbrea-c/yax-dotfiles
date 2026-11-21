@@ -86,6 +86,14 @@
               desc = "Toggle chat";
             };
           }
+          {
+            mode = [ "n" ];
+            key = "<leader><leader>s";
+            action = "<cmd>Weave sessions<CR>";
+            options = {
+              desc = "Pick a Weave session";
+            };
+          }
           # Inline code feedback. weave sets no keymaps for these itself: they
           # are global bindings over every buffer, so the plugin leaves them to
           # the config. Comments collect into one draft, sent from the sidebar.
