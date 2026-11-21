@@ -14,7 +14,17 @@
           maintainers = [ "mbrea-c" ];
           package = lib.mkOption {
             type = lib.types.package;
-            default = inputs.perijove.packages."${pkgs.stdenv.hostPlatform.system}".perijove;
+            default = inputs.perijove.packages."${pkgs.stdenv.hostPlatform.system}".perijove.overrideAttrs (old: {
+              # Match the standalone and weave dependency variants, preserving
+              # any non-Fibrous dependencies provided by the package.
+              dependencies = map (plugin:
+                if (plugin.pname or "") == "fibrous" then
+                  inputs.fibrous.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+                    withRustMarkdown = true;
+                  }
+                else plugin
+              ) (old.dependencies or [ ]);
+            });
           };
         })
       ];

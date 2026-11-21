@@ -8,13 +8,15 @@
   #
   # We install fibrous as its own plugin rather than leaning on weave's bundled
   # copy, so the keybind keeps working even if weave is removed. When weave IS
-  # present it declares its own pinned fibrous as a `dependencies`; nixvim/lz-n
-  # dedupe by plugin name, so there is no rtp clash.
+  # present, use the same Rust-enabled variant as weave and perijove so dependency
+  # flattening does not put competing Lua-only and native packages on runtimepath.
   kiln.nixvim.provides.plugin-fibrous.nixvim =
     { pkgs, ... }:
     {
       extraPlugins = [
-        inputs.fibrous.packages.${pkgs.stdenv.hostPlatform.system}.default
+        (inputs.fibrous.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+          withRustMarkdown = true;
+        })
       ];
 
       keymaps = [

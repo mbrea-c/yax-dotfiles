@@ -14,7 +14,9 @@
           maintainers = [ "mbrea-c" ];
           package = lib.mkOption {
             type = lib.types.package;
-            default = inputs.weave.packages."${pkgs.stdenv.hostPlatform.system}".weave;
+            default = inputs.weave.packages."${pkgs.stdenv.hostPlatform.system}".weave.override {
+              withRustMarkdown = true;
+            };
           };
           settingsOptions = {
             provider = lib.mkOption {
@@ -60,6 +62,7 @@
           enable = true;
           settings = {
             provider = lib.mkDefault "opencode-acp";
+            view.content_visibility = "auto";
             acp_providers."codex-acp".session_defaults = {
               model = "gpt-6.1-sol";
               mode = "agent";
