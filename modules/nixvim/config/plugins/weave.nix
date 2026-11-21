@@ -64,7 +64,7 @@
             provider = lib.mkDefault "opencode-acp";
             view.content_visibility = "auto";
             acp_providers."codex-acp".session_defaults = {
-              model = "gpt-6.1-sol";
+              model = "gpt-6.2-sol";
               mode = "agent";
               collaboration_mode = "default";
               reasoning_effort = "max";
