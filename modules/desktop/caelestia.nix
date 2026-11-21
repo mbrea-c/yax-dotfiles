@@ -2,14 +2,26 @@
 {
   kiln.caelestia.homeManager =
     { pkgs, ... }:
+    let
+      inherit (pkgs.stdenv.hostPlatform) system;
+      caelestia = inputs.caelestia-shell;
+      cli = caelestia.inputs.caelestia-cli.packages.${system}.default.overrideAttrs (old: {
+        # The CLI's custom patchPhase skips the regular patches attribute.
+        src = pkgs.applyPatches {
+          inherit (old) src;
+          patches = [ ./caelestia-ansi-hues.patch ];
+        };
+      });
+    in
     {
-      imports = [ inputs.caelestia-shell.homeManagerModules.default ];
+      imports = [ caelestia.homeManagerModules.default ];
       home.packages = with pkgs; [
         adw-gtk3
       ];
 
       programs.caelestia = {
         enable = true;
+        package = caelestia.packages.${system}.with-cli.override { caelestia-cli = cli; };
         systemd = {
           enable = true; # if you prefer starting from your compositor
           target = "hyprland-session.target";
@@ -49,6 +61,7 @@
         };
         cli = {
           enable = true; # Also add caelestia-cli to path
+          package = cli;
           settings = {
             theme = {
               enableTerm = false;
