@@ -10,6 +10,8 @@
     (inputs.den.namespace "kiln" true)
   ];
 
+  den.schema.host.includes = [ den.batteries.user-aspects ];
+
   _module.args.__findFile = den.lib.__findFile;
 
   den.lib.parametricExtra.expandsDefault =

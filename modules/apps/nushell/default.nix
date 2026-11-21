@@ -2,6 +2,7 @@
   kiln.nushell.homeManager = {
     programs.nushell = {
       enable = true;
+      loadSessionVariables = true;
       extraConfig = builtins.readFile ./config.nu;
 
       shellAliases = {

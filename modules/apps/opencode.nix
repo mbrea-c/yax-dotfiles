@@ -7,8 +7,11 @@
           "*" = "ask";
         };
       };
-      tui = {
-        theme = "system";
+      cli = {
+        theme = {
+          name = "system";
+          mode = "system";
+        };
       };
     };
   };

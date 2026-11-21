@@ -40,6 +40,7 @@
       };
 
       home.pointerCursor = {
+        enable = true;
         gtk.enable = true;
         name = "Catppuccin Macchiato Dark";
         package = pkgs.catppuccin-cursors.macchiatoDark;
