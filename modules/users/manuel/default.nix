@@ -25,6 +25,7 @@
 
         <kiln/fonts>
         <kiln/xdg>
+        <kiln/tyrian>
         <kiln/gtk>
         <kiln/qt>
         <kiln/virtual-machines>

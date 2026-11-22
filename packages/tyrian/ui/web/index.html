@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tyrian Studio</title>
+  <style>/* STYLES */</style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Tyrian Studio</div>
+    <div class="header-actions">
+      <div id="wallpaper-tools" hidden>
+        <select id="wallpaper-mode" aria-label="Wallpaper palette mode">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+        <label class="action">Load wallpaper <input id="wallpaper" type="file" accept="image/*"></label>
+      </div>
+      <label class="action">Import palette <input id="import" type="file" accept=".json,application/json"></label>
+      <label id="follow-control" hidden><input id="follow-wallpaper" type="checkbox" disabled> Follow wallpaper</label>
+      <button id="apply" class="action" type="button" hidden>Apply palette</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside>
+      <h2>Palettes</h2>
+      <div id="palettes" class="palette-list" aria-label="Palettes"></div>
+      <p id="import-status" class="status" role="status"></p>
+    </aside>
+    <main>
+      <div class="heading">
+        <div><p id="mode" class="mode"></p><h1 id="name"></h1></div>
+        <div id="tabs" class="tabs" aria-label="Preview">
+          <button type="button" data-view="editor" aria-pressed="true">Editor</button>
+          <button type="button" data-view="terminal" aria-pressed="false">Terminal</button>
+          <button type="button" data-view="desktop" aria-pressed="false">Desktop</button>
+        </div>
+      </div>
+      <section id="preview" class="preview" aria-label="Palette preview">
+        <div id="editor" class="scene">
+          <div class="window-title"><span class="dots" aria-hidden="true">● ● ●</span><span>workspace / src / main.rs</span><span>Rust</span></div>
+          <div class="editor">
+            <div class="files"><strong>Explorer</strong><p>▾ src</p><p class="selected-file">◈ main.rs</p><p>◇ Cargo.toml</p><p>▤ README.md</p></div>
+            <div class="source"><div class="file-tab">◈ main.rs</div>
+              <ol class="code">
+                <li><code><span class="comment">// Choose the brightest readable color.</span></code></li>
+                <li><code><span class="keyword">fn</span> <span class="function">choose_color</span>(colors: <span class="type">&amp;[Color]</span>) -&gt; <span class="type">Option&lt;Color&gt;</span> {</code></li>
+                <li><code>    <span class="keyword">let</span> minimum = <span class="number">4.5</span>;</code></li>
+                <li><code>    colors.<span class="method">iter</span>()</code></li>
+                <li><code>        .<span class="method">filter</span>(|color| color.contrast &gt;= minimum)</code></li>
+                <li><code>        .<span class="method">max_by_key</span>(|color| color.brightness)</code></li>
+                <li><code>        .<span class="method">copied</span>()</code></li>
+                <li><code>}</code></li>
+                <li><code> </code></li>
+                <li><code><span class="keyword">fn</span> <span class="function">main</span>() {</code></li>
+                <li><code>    <span class="function">println!</span>(<span class="string">"Palette loaded"</span>);</code></li>
+                <li><code>}</code></li>
+              </ol>
+            </div>
+          </div>
+          <div class="window-status"><span> NORMAL </span><span>main.rs</span><span>UTF-8 · 12 lines</span></div>
+        </div>
+        <div id="terminal" class="scene" hidden>
+          <div class="window-title"><span class="dots" aria-hidden="true">● ● ●</span><span>Terminal</span><span>zsh</span></div>
+          <div class="terminal-body">
+            <pre><span class="method">~/workspace</span> <span class="keyword">main</span> ❯ git diff
+<span class="type">diff --git a/src/main.rs b/src/main.rs</span>
+<span class="method">@@ -6,3 +6,3 @@ fn main()</span>
+<span class="string">-    let minimum = 3.0;</span>
+<span class="keyword">+    let minimum = 4.5;</span>
+
+<span class="method">~/workspace</span> <span class="keyword">main</span> ❯ cargo test
+<span class="function">   Compiling</span> tyrian v0.1.0
+<span class="number">     warning:</span> unused import: Color
+<span class="keyword">    Finished</span> test target in 0.38s
+<span class="keyword">test result: ok.</span> 2 passed; 0 failed</pre>
+            <div id="ansi-text" class="ansi-text" aria-label="Normal and bright ANSI text"></div>
+          </div>
+        </div>
+        <div id="desktop" class="scene" hidden>
+          <div class="desktop-wall">
+            <div class="desktop-bar"><span>◉ &nbsp; Workspace</span><strong>Friday, 10:42</strong><span>◔ &nbsp; 78%</span></div>
+            <div class="desktop-card">
+              <div class="desktop-icon" aria-hidden="true">◐</div>
+              <h3>Appearance</h3><p>Wallpaper and desktop colors</p>
+              <div class="desktop-setting"><span>Color scheme</span><strong id="desktop-name"></strong></div>
+              <div class="desktop-notice"><span class="keyword">●</span> Theme is ready <span class="type">now</span></div>
+              <div class="desktop-action">Apply theme</div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <details class="analysis" id="analysis" open hidden>
+        <summary>Wallpaper analysis <span id="analysis-source"></span></summary>
+        <div class="analysis-body">
+          <div id="tuning" class="tuning" hidden>
+            <div class="tuning-title"><h3>Maximum shift from each anchor</h3><button id="reset-limits" type="button">Reset selected limits</button></div>
+            <label class="limit-role">Adjust <select id="limit-role">
+              <option value="ansi">ANSI colors</option><option value="background">Background</option><option value="foreground">Foreground</option>
+            </select></label>
+            <p>Zero locks that coordinate. Each role has its own limits.</p>
+            <div class="tuning-sliders">
+              <label for="hue-limit">Hue <output for="hue-limit"></output><input id="hue-limit" type="range" min="0" max="180" step="1"></label>
+              <label for="chroma-limit">Saturation (chroma) <output for="chroma-limit"></output><input id="chroma-limit" type="range" min="0" max="0.4" step="0.01"></label>
+              <label for="lightness-limit">Brightness (lightness) <output for="lightness-limit"></output><input id="lightness-limit" type="range" min="0" max="1" step="0.01"></label>
+            </div>
+            <div class="tuning-swatches" id="tuning-swatches" aria-label="Current ANSI shades"></div>
+            <p id="tuning-surface" hidden></p>
+            <p id="tuning-status" class="status" role="status"></p>
+          </div>
+          <section>
+            <h3>1. Select the seed colors</h3>
+            <p id="sample-note"></p>
+            <div class="sample-layout">
+              <canvas id="sample-image" width="32" height="32" aria-label="Pixels sampled from the wallpaper" hidden></canvas>
+              <div class="sample-colors">
+                <div id="candidate-bar" class="candidate-bar" aria-label="Coverage of selected wallpaper regions"></div>
+                <div id="candidates" class="candidate-list"></div>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h3>2. Choose the background and foreground</h3>
+            <p id="surface-note"></p>
+            <div class="match-table">
+              <table>
+                <thead><tr><th scope="col">Role</th><th scope="col">Anchor</th><th scope="col">Seed</th><th scope="col">Result</th></tr></thead>
+                <tbody id="surface-matches"></tbody>
+              </table>
+            </div>
+            <div id="analysis-roles" class="roles"></div>
+          </section>
+          <section>
+            <h3>3. Move each ANSI anchor toward its nearest seed</h3>
+            <p id="match-note"></p>
+            <div class="match-table">
+              <table>
+                <thead><tr><th scope="col">Family</th><th scope="col">Anchor</th><th scope="col">Nearest seed</th><th scope="col">Normal</th><th scope="col">Bright</th></tr></thead>
+                <tbody id="matches"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </details>
+      <section class="inspect" aria-labelledby="colors-heading">
+        <div class="inspect-title"><h2 id="colors-heading">Colors</h2><span id="contrast"></span></div>
+        <div id="roles" class="roles"></div>
+        <div id="ansi" class="ansi"></div>
+        <p id="copy-status" class="status" role="status"></p>
+      </section>
+    </main>
+  </div>
+  <script id="palette-data" type="application/json">/* PALETTES */</script>
+  <script id="analysis-data" type="application/json">/* ANALYSES */</script>
+  <script id="sample-data" type="application/json">/* SAMPLE */</script>
+  <script>/* SCRIPT */</script>
+</body>
+</html>

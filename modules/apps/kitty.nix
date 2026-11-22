@@ -5,17 +5,35 @@
 }:
 {
   kiln.kitty = {
-    includes = [
-      <kiln/colors>
-      <kiln/synthetic-fonts>
-    ];
+    includes = [ <kiln/synthetic-fonts> ];
     homeManager =
-      { config, ... }:
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
       let
-        cu = inputs.nix-color-utils.lib.color;
-        palette = config.kiln.staticColors.palette;
+        tyrian = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.tyrian;
+        colors = pkgs.writeShellScript "tyrian-kitty-colors" ''
+          exec ${lib.getExe tyrian} kitty
+        '';
+        reload =
+          if pkgs.stdenv.hostPlatform.isLinux then
+            ''
+              set -o pipefail
+              { ${lib.getExe' pkgs.procps "pgrep"} -u "$UID" -x '(kitty|\.kitty-wrapped)' || [[ $? == 1 ]]; } |
+                ${pkgs.python3.interpreter} ${./kitty-reload.py}
+            ''
+          else
+            ''
+              /usr/bin/pkill -USR1 -u "$UID" -x kitty || [[ $? == 1 ]]
+            '';
       in
       {
+        xdg.configFile."tyrian/after-publish.d/kitty".source =
+          pkgs.writeShellScript "tyrian-reload-kitty" reload;
+
         programs.kitty = {
           enable = true;
           extraConfig = ''
@@ -53,29 +71,7 @@
             map ctrl+shift+0 change_font_size all 0
             map cmd+0 change_font_size all 0
 
-            # Colors
-            cursor ${cu.hexstring palette.foreground}
-            cursor_text_color background
-
-            foreground ${cu.hexstring palette.foreground}
-            background ${cu.hexstring palette.background}
-
-            color0 ${cu.hexstring palette.color0}
-            color1 ${cu.hexstring palette.color1}
-            color2 ${cu.hexstring palette.color2}
-            color3 ${cu.hexstring palette.color3}
-            color4 ${cu.hexstring palette.color4}
-            color5 ${cu.hexstring palette.color5}
-            color6 ${cu.hexstring palette.color6}
-            color7 ${cu.hexstring palette.color7}
-            color8 ${cu.hexstring palette.color8}
-            color9 ${cu.hexstring palette.color9}
-            color10 ${cu.hexstring palette.color10}
-            color11 ${cu.hexstring palette.color11}
-            color12 ${cu.hexstring palette.color12}
-            color13 ${cu.hexstring palette.color13}
-            color14 ${cu.hexstring palette.color14}
-            color15 ${cu.hexstring palette.color15}
+            geninclude ${colors}
           '';
         };
       };

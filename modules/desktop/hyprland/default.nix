@@ -19,7 +19,7 @@
     {
       includes = [
         <kiln/caelestia>
-        <kiln/eumetsat-wallpaper>
+        # <kiln/eumetsat-wallpaper>
         <kiln/gammastep>
       ];
 

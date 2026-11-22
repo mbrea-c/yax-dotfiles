@@ -1,0 +1,153 @@
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+struct Desktop(PathBuf);
+
+impl Desktop {
+    fn new() -> Self {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("tyrian-events-{}-{stamp}", std::process::id()));
+        for path in ["state/caelestia/wallpaper", "config/tyrian", "run"] {
+            fs::create_dir_all(root.join(path)).unwrap();
+        }
+        Self(root)
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tyrian"));
+        command
+            .current_dir(&self.0)
+            .args(args)
+            .env("HOME", &self.0)
+            .env("XDG_STATE_HOME", self.0.join("state"))
+            .env("XDG_CONFIG_HOME", self.0.join("config"))
+            .env("XDG_RUNTIME_DIR", self.0.join("run"));
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        let output = self.command(args).output().unwrap();
+        assert!(
+            output.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        output
+    }
+
+    fn current(&self) -> Value {
+        serde_json::from_slice(&self.run(&["current"]).stdout).unwrap()
+    }
+
+    fn follows(&self) -> bool {
+        serde_json::from_slice(&self.run(&["follow-wallpaper"]).stdout).unwrap()
+    }
+
+    fn display(&self, path: &Path) {
+        fs::write(
+            self.0.join("state/caelestia/wallpaper/path.txt"),
+            path.to_str().unwrap(),
+        )
+        .unwrap();
+    }
+}
+
+impl Drop for Desktop {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn fixed_follow_and_configured_selections_survive_wallpaper_events() {
+    let d = Desktop::new();
+    let first = d.0.join("first image.ppm");
+    let second = d.0.join("second.ppm");
+    fs::write(&first, b"P3\n2 1\n255\n255 128 16  20 30 40\n").unwrap();
+    fs::write(&second, b"P3\n2 1\n255\n16 12 160  10 200 72\n").unwrap();
+    let a = first.to_str().unwrap();
+    let b = second.to_str().unwrap();
+    let base = d.current();
+    assert!(!d.follows());
+    d.run(&["follow-wallpaper", "on"]); // A first login can have no wallpaper yet.
+    assert!(d.follows());
+    assert_eq!(d.current(), base);
+
+    d.display(&first);
+    d.run(&["event", "wallpaper", a, a]);
+    let one = d.current();
+    assert_eq!(one["name"], "first image");
+    d.display(&second);
+    d.run(&["event", "wallpaper", a, a]);
+    assert_eq!(d.current(), one);
+    d.run(&["event", "wallpaper", b, b]);
+    let two = d.current();
+    assert_eq!(two["name"], "second");
+    assert_ne!(one["ansi"], two["ansi"]);
+
+    let preset = d.0.join("preset.json");
+    fs::write(&preset, base.to_string()).unwrap();
+    d.run(&["publish", preset.to_str().unwrap()]);
+    assert!(!d.follows());
+    fs::write(
+        d.0.join("config/tyrian/config.json"),
+        r#"{"followWallpaper":true}"#,
+    )
+    .unwrap();
+    d.run(&["event", "wallpaper", b, b]);
+    d.run(&["sync"]);
+    assert_eq!(d.current(), base);
+
+    d.run(&["follow-wallpaper", "config"]);
+    assert!(d.follows());
+    assert_eq!(d.current(), two);
+    fs::write(
+        d.0.join("config/tyrian/config.json"),
+        r#"{"followWallpaper":false}"#,
+    )
+    .unwrap();
+    assert!(!d.follows());
+    d.display(&first);
+    d.run(&["event", "wallpaper", a, a]);
+    assert_eq!(d.current(), two);
+    d.run(&["follow-wallpaper", "on", "--light"]);
+    assert_eq!(d.current()["mode"], "light");
+    fs::write(&first, b"broken image").unwrap();
+    let before = d.current();
+    assert!(
+        !d.command(&["event", "wallpaper", a, a])
+            .status()
+            .unwrap()
+            .success()
+    );
+    d.run(&["sync"]);
+    assert_eq!(d.current(), before);
+}
+
+#[test]
+fn a_manual_pin_wins_a_concurrent_wallpaper_update() {
+    let d = Desktop::new();
+    let wallpaper = d.0.join("current.ppm");
+    fs::write(&wallpaper, b"P3\n1 1\n255\n16 40 100\n").unwrap();
+    d.display(&wallpaper);
+    let preset = d.current();
+    fs::write(d.0.join("preset.json"), preset.to_string()).unwrap();
+    let wall = wallpaper.to_str().unwrap();
+    d.run(&["follow-wallpaper", "on"]);
+    let mut update = d
+        .command(&["event", "wallpaper", wall, wall])
+        .spawn()
+        .unwrap();
+    let mut pin = d.command(&["publish", "preset.json"]).spawn().unwrap();
+    assert!(update.wait().unwrap().success());
+    assert!(pin.wait().unwrap().success());
+    assert!(!d.follows());
+    assert_eq!(d.current(), preset);
+}

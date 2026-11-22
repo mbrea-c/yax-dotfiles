@@ -1,0 +1,67 @@
+# Tyrian
+
+A standalone Rust CLI for selecting and generating desktop and ANSI colors. The built-in default lives in `gruvbox.json`. Any preset can use the same JSON format.
+
+```sh
+nix run .#tyrian -- default
+nix run .#tyrian -- wallpaper wallpaper.jpg > palette.json
+nix run .#tyrian -- publish palette.json
+nix run .#tyrian -- current
+nix run .#tyrian -- caelestia
+```
+
+The CLI and explorer share a generator that uses `bevy_color` for color-space conversions, OKLab distances and relative luminance.
+
+`wallpaper` defaults to dark mode and accepts `--light`. ImageMagick downsamples the image to 32 × 32 pixels. Similar colors are merged in OKLab. The cluster covering the most pixels is the first seed. Each subsequent pick maximizes `sqrt(coverage) × distance to the nearest selected seed`, up to six distinct seeds. This lets a small highlight stand out among larger, similar regions.
+
+Each pure sRGB ANSI anchor (red, green, yellow, blue, magenta or cyan) chooses its nearest seed by Euclidean OKLab distance. Normal shades move toward that seed within three independent OKLCH limits. The defaults allow ±15° of hue, ±0.12 chroma and ±0.45 lightness. A seed inside all three limits becomes the normal shade exactly. For an out-of-bounds seed the generator searches for the closest displayable shade inside the limits. A neutral seed supplies lightness and chroma while keeping the anchor hue.
+
+Bright shades use the same anchor, seed and limits. Within that range they seek higher contrast against the background. Both rows can coincide when the bounds leave no room for a more legible shade.
+
+Background and foreground have their own slightly tinted anchors for each mode. The background follows the dominant seed. The foreground follows the seed closest to its text anchor in OKLab. Both borrow the seed's hue at a lightness suitable for the role. The generator keeps at least 7:1 between text and background within the selected limits.
+
+| Role | Maximum hue | Maximum chroma | Maximum lightness |
+| --- | ---: | ---: | ---: |
+| ANSI | 15° | 0.12 | 0.45 |
+| Background | 180° | 0.04 | 0.03 |
+| Foreground | 65° | 0.03 | 0.08 |
+
+Override any group with `--ansi H,C,L`, `--background H,C,L`, or `--foreground H,C,L`. For example, `tyrian wallpaper firewatch.jpg --ansi 18,0.15,0.32 --background 180,0.04,0.02` keeps the wallpaper's olive background dark while leaving more room for the ANSI shades.
+
+Home Manager sets the default once with `kiln.tyrian.defaultPalette` and installs it as `$XDG_CONFIG_HOME/tyrian/default.json`. `tyrian default` reads that file and falls back to the bundled Gruvbox preset. `tyrian current` first looks for `$XDG_STATE_HOME/tyrian/active.json`, then the legacy `palette/active.json` in the same state directory, then the default.
+
+### Applying a palette
+
+Run `tyrian publish palette.json`, or click **Apply palette** on a preview in the running Studio. Both atomically save the same JSON, pin that selection, and tell local clients to read it. A refresh error is reported after the palette has been saved. New instances always read the current selection.
+
+- The local Nixvim plugin installs the native `:colorscheme tyrian`. Each opted-in editor advertises its Unix RPC address under `$XDG_RUNTIME_DIR/tyrian/nvim` (under the state directory if no runtime directory is set). Publishing asks each editor to run that same colorscheme command. Highlight modules receive named and numbered color objects. For example, `colors.red:lightened(0.3):saturated(0.3)` derives an error shade, and `:out()` gives its hex value.
+- Kitty uses a native `geninclude` that runs `tyrian kitty` for its foreground, background, cursor, and 16 ANSI colors. Home Manager installs a reload hook in `$XDG_CONFIG_HOME/tyrian/after-publish.d/` that sends `SIGUSR1` to the user's Kitty instances. Tyrian runs executable files in this directory after publishing.
+
+### Following Caelestia wallpapers
+
+Enable **Follow wallpaper** in the running Studio or run `tyrian follow-wallpaper on`. Tyrian immediately samples the current Caelestia wallpaper and follows subsequent selections, including EUMETSAT updates. It keeps the active palette's light or dark mode. Animated videos use Caelestia's thumbnail. With no wallpaper yet, the current palette stays active until the first selection.
+
+Choosing a palette in Studio, publishing a JSON file, or choosing a built-in Caelestia preset pins that palette across wallpaper changes and restarts. `tyrian follow-wallpaper off` pins the current colors. Running `tyrian follow-wallpaper` prints the effective setting.
+
+The declarative default is `kiln.tyrian.followWallpaper` (initially `false`). Standalone installations can set `{"followWallpaper": true}` in `$XDG_CONFIG_HOME/tyrian/config.json`. Run `tyrian follow-wallpaper config` to discard a runtime choice and use the configured default again.
+
+The desktop integration forwards Caelestia's wallpaper hook to Tyrian. Its native scheme picker passes the resolved preset colors to Tyrian. Selecting **dynamic** enables wallpaper following. At session startup and after each publish, the same Caelestia CLI adapter exports the current palette to one native entry named `tyrian`, updates `$XDG_STATE_HOME/caelestia/scheme.json`, and runs Caelestia's theme renderer. GTK 3/4 use its stylesheets. The Qt 5 and Qt 6 control-center plugins use Fusion with the matching palette written into each plugin's watched configuration directory. Kitty and Neovim continue to read Tyrian directly.
+
+`tyrian caelestia` prints the Material roles and terminal colors for inspection. `tyrian sync` replays the current selection to the configured clients.
+
+## Tyrian Studio
+
+`tyrian-ui` is a separate workspace package. It generates a self-contained browser preview with the configured default and five sample palettes from the Rust generator. Switch between editor, terminal, and desktop scenes, or use **Import palette** to load a JSON file. Click a swatch to copy its hex value. For a generated palette, **Wallpaper analysis** shows seed selection order, coverage and separation, then the nearest seed and the measured hue, chroma, lightness and contrast of both ANSI shades.
+
+```sh
+nix run .#tyrian-ui > preview.html
+nix run .#tyrian-ui -- palette.json > preview.html
+```
+
+The served explorer opens with your current palette. You can preview and adjust colors before applying them. For wallpaper upload, launch `nix run .#tyrian-ui -- --serve` and open the printed loopback URL. Select light or dark, then choose **Load wallpaper**. The browser downsamples the image locally and sends the 32 × 32 RGB sample to the shared Rust generator. You can also open images directly with `tyrian-ui --serve --wallpaper firewatch.jpg --light-wallpaper dune/night.jpg`. The same three limit flags apply to subsequent wallpaper arguments.
+
+Under **Wallpaper analysis → Maximum shift from each anchor**, choose **ANSI colors**, **Background**, or **Foreground**. Hue is measured in degrees. Saturation uses OKLCH chroma and brightness uses OKLCH lightness on a 0–1 scale. Zero locks a coordinate to the precision of 8-bit RGB. Setting all three to zero reproduces that role's exact anchor. **Reset selected limits** restores only the selected role's defaults. The analysis shows which seeds supplied the background and text, how far they moved, and the measured contrast.
+
+Open `preview.html` in a browser for JSON import and previews as a standalone file. To generate it with Cargo, run `cargo run -p tyrian-ui -- > preview.html` from this directory.
+
+From this directory, run `cargo test --workspace --locked`. Native Cargo builds expect `magick` on the PATH. The Nix package supplies it.
