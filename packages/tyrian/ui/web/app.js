@@ -185,8 +185,9 @@ function renderAnalysis(palette) {
     return row;
   }));
   byId("analysis-roles").replaceChildren(colorChip("Accent", palette.accent));
+  const chromaLimit = typeof limits.chroma === "string" ? limits.chroma + " of the anchor's chroma" : limits.chroma.toFixed(2) + " chroma";
   byId("match-note").textContent = "Each pure ANSI anchor picks the nearest seed by OKLab distance (ΔE). " +
-    "Both shades stay within ±" + limits.hue + "° hue, ±" + limits.chroma.toFixed(2) + " chroma and ±" +
+    "Both shades stay within ±" + limits.hue + "° hue, ±" + chromaLimit + " and ±" +
     limits.lightness.toFixed(2) + " lightness. Normal gets as close to the seed as the limits and sRGB allow. Bright seeks extra text contrast within the same bounds.";
   byId("matches").replaceChildren(...matches.map(match => {
     const row = document.createElement("tr");
@@ -358,14 +359,20 @@ byId("import").addEventListener("change", async event => {
 function updateSliderLabels() {
   sliders.forEach((slider, index) => {
     const value = Number(slider.value);
-    const label = "±" + (index === 0 ? value + "°" : value.toFixed(2));
+    const unit = index === 0 ? "°" : slider.dataset.unit;
+    const label = "±" + (unit ? value + unit : value.toFixed(2));
     slider.labels[0].querySelector("output").textContent = label;
     slider.setAttribute("aria-valuetext", label);
   });
 }
 
 function setSliders(limits) {
-  sliders.forEach((slider, index) => { slider.value = limits[axes[index]]; });
+  const percent = typeof limits.chroma === "string";
+  const chroma = byId("chroma-limit");
+  chroma.dataset.unit = percent ? "%" : "";
+  chroma.max = percent ? "100" : "0.4";
+  chroma.step = percent ? "1" : "0.01";
+  sliders.forEach((slider, i) => { slider.value = parseFloat(limits[axes[i]]); });
   updateSliderLabels();
 }
 
@@ -378,11 +385,12 @@ function queueTuning() {
   const controller = new AbortController();
   palette.tuningRequest = controller;
   const limits = { ...(palette.pendingLimits ?? roleLimits(palette.analysis)) };
-  limits[roleSelect.value] = Object.fromEntries(axes.map((axis, i) => [axis, Number(sliders[i].value)]));
+  limits[roleSelect.value] = Object.fromEntries(sliders.map((slider, i) =>
+    [axes[i], slider.dataset.unit === "%" ? slider.value + "%" : slider.valueAsNumber]));
   palette.pendingLimits = limits;
   updateApplyButton();
-  const query = Object.entries(limits).map(([role, values]) =>
-    (role === "ansi" ? "limits" : role) + "=" + axes.map(axis => values[axis]).join(",")).join("&");
+  const query = new URLSearchParams(Object.entries(limits).map(([role, values]) =>
+    [role === "ansi" ? "limits" : role, axes.map(axis => values[axis]).join(",")]));
 
   palette.tuningTimer = setTimeout(async () => {
     const status = byId("tuning-status");

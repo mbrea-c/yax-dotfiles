@@ -73,7 +73,7 @@ fn handle(
             request,
             400,
             "text/plain",
-            b"Expected limits, background or foreground as hue,chroma,lightness in the ranges 0..180, 0..0.4, 0..1".to_vec(),
+            b"Expected hue 0..180, chroma 0..0.4 or 0%..100%, and lightness 0..1".to_vec(),
         );
     };
     if header("Content-Type") != Some("application/octet-stream")
@@ -181,6 +181,11 @@ fn parse_tuning(query: &str) -> Option<PaletteLimits> {
         return Some(defaults);
     }
     let (mut ansi, mut background, mut foreground) = (None, None, None);
+    // Commas and percent signs are the only escaped punctuation in these numeric triples.
+    let query = query
+        .replace("%2C", ",")
+        .replace("%2c", ",")
+        .replace("%25", "%");
     for field in query.split('&') {
         let (key, value) = field.split_once('=')?;
         let (slot, tuning) = match key {
@@ -236,12 +241,21 @@ mod tests {
             parse_tuning("background=180,0.04,0.02&limits=15,0.12,0.45&foreground=45,0.02,0.08")
                 .is_some()
         );
+        let relative = parse_tuning("limits=15%2C70%25%2C0.45").unwrap();
+        assert_eq!(
+            serde_json::to_value(relative.ansi).unwrap()["chroma"],
+            "70%"
+        );
+        let absolute = parse_tuning("limits=15,0.12,0.45").unwrap();
+        assert_eq!(serde_json::to_value(absolute.ansi).unwrap()["chroma"], 0.12);
         assert!(parse_tuning("influence=100,100,100&foreground=0,0,0").is_some());
         for bad in [
             "background=200,0.04,0.02",
             "foreground=5,0.1,NaN",
             "background=0,0,0&background=180,0.1,1",
             "limits=0,0,0&influence=100,100,100",
+            "limits=15,101%25,0.45",
+            "limits=15,-1%25,0.45",
         ] {
             assert!(parse_tuning(bad).is_none(), "{bad}");
         }
