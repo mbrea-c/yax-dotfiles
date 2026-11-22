@@ -534,6 +534,8 @@ fn synthesize(
         foreground,
         accent,
         ansi,
+        desktop: crate::desktop::complete(Default::default(), seed, mode),
+        seeds: candidates.iter().map(|candidate| candidate.color).collect(),
     };
     WallpaperAnalysis {
         palette,
@@ -561,7 +563,12 @@ mod tests {
                 _ => &[255, 250, 55],
             });
         }
-        let seeds = wallpaper_seeds(&pixels);
+        let analysis = analyze_wallpaper(&pixels, Mode::Dark);
+        let seeds = &analysis.candidates;
+        assert_eq!(
+            analysis.palette.seeds,
+            seeds.iter().map(|s| s.color).collect::<Vec<_>>()
+        );
         assert_eq!(seeds.len(), 3);
         assert_eq!((seeds[0].color, seeds[0].pixels), (Rgb(72, 72, 72), 770));
         assert_eq!((seeds[1].color, seeds[1].pixels), (Rgb(255, 250, 55), 12));
@@ -598,6 +605,8 @@ mod tests {
             assert_eq!(analysis.palette.background, ordinary.background);
             assert_eq!(analysis.palette.foreground, ordinary.foreground);
             assert_eq!(analysis.palette.accent, ordinary.accent);
+            assert_eq!(analysis.palette.seeds, [seed]);
+            assert_eq!(analysis.palette.desktop, ordinary.desktop);
         }
     }
 

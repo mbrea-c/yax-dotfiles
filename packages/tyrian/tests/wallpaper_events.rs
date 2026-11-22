@@ -132,6 +132,25 @@ fn fixed_follow_and_configured_selections_survive_wallpaper_events() {
 }
 
 #[test]
+fn sync_upgrades_an_existing_pin_without_inventing_seeds_or_pinning_the_default() {
+    let d = Desktop::new();
+    let active = d.0.join("state/tyrian/active.json");
+    d.run(&["sync"]);
+    assert!(!active.exists());
+    d.run(&["follow-wallpaper", "off"]);
+    let target = fs::read_link(&active).unwrap();
+    let mut legacy = d.current();
+    let desktop = legacy.as_object_mut().unwrap().remove("desktop").unwrap();
+    fs::write(&active, legacy.to_string()).unwrap();
+    d.run(&["sync"]);
+    let saved: Value = serde_json::from_slice(&fs::read(&active).unwrap()).unwrap();
+    assert_eq!(fs::read_link(active).unwrap(), target);
+    assert_eq!(saved["desktop"], desktop);
+    assert_eq!(saved["ansi"], legacy["ansi"]);
+    assert!(saved.get("seeds").is_none());
+}
+
+#[test]
 fn a_manual_pin_wins_a_concurrent_wallpaper_update() {
     let d = Desktop::new();
     let wallpaper = d.0.join("current.ppm");

@@ -47,7 +47,24 @@ function parsePalette(palette) {
       !Array.isArray(palette.ansi) || palette.ansi.length !== 16) {
     throw new Error("A palette needs a name, light or dark mode, and 16 ANSI colors.");
   }
+  const fields = {};
+  if (palette.desktop !== undefined) {
+    if (!palette.desktop || typeof palette.desktop !== "object" || Array.isArray(palette.desktop)) {
+      throw new Error("Desktop colors must be a table of named colors.");
+    }
+    fields.desktop = Object.fromEntries(Object.entries(palette.desktop).map(([name, value]) => {
+      if (!/^[a-z][a-z0-9_]*$/i.test(name) || /^term[0-9]+$/.test(name)) {
+        throw new Error("Invalid desktop role " + name);
+      }
+      return [name, color(value)];
+    }));
+  }
+  if (palette.seeds !== undefined) {
+    if (!Array.isArray(palette.seeds)) throw new Error("Seeds must be a list of colors.");
+    fields.seeds = palette.seeds.map(color);
+  }
   return {
+    ...fields,
     name: palette.name,
     mode: palette.mode,
     background: color(palette.background),
@@ -241,6 +258,20 @@ function select(index) {
   const ink = contrast(accent, "#000000") >= contrast(accent, "#ffffff") ? "#000000" : "#ffffff";
   preview.style.setProperty("--accent-ink", ink);
   ansi.forEach((value, slot) => preview.style.setProperty("--c" + slot, value));
+  const desktop = palette.desktop ?? {};
+  const scene = byId("desktop");
+  const sceneRoles = ["surface", "onSurface", "onSurfaceVariant", "surfaceContainer", "surfaceContainerHigh",
+    "outlineVariant", "primary", "onPrimary", "primaryContainer", "onPrimaryContainer", "secondary", "tertiary"];
+  for (const role of sceneRoles) {
+    if (desktop[role]) scene.style.setProperty("--ui-" + role, desktop[role]);
+    else scene.style.removeProperty("--ui-" + role);
+  }
+  byId("desktop-legacy").hidden = sceneRoles.every(role => desktop[role]);
+  byId("desktop-colors").hidden = Object.keys(desktop).length === 0;
+  byId("desktop-roles").replaceChildren(...Object.entries(desktop).map(([role, value]) => colorChip(role, value)));
+  const seeds = palette.seeds ?? [];
+  byId("saved-seeds").hidden = !seeds.length || Boolean(palette.analysis);
+  byId("seed-colors").replaceChildren(...seeds.map((value, i) => colorChip(i === 0 ? "Desktop seed" : "Seed " + (i + 1), value)));
   for (const [position, button] of [...byId("palettes").children].entries()) {
     button.setAttribute("aria-pressed", String(position === index));
   }
@@ -303,7 +334,18 @@ byId("import").addEventListener("change", async event => {
   if (!file) return;
   try {
     if (file.size > 1024 * 1024) throw new Error("Palette files must be under 1 MiB.");
-    const palette = parsePalette(JSON.parse(await file.text()));
+    const contents = await file.text();
+    let data;
+    if (served) {
+      const response = await fetch("/preview", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: contents,
+      });
+      if (!response.ok) throw new Error(await response.text());
+      data = await response.json();
+    } else {
+      data = JSON.parse(contents);
+    }
+    const palette = parsePalette(data);
     const index = palettes.push(palette) - 1;
     addPaletteButton(palette, index);
     select(index);

@@ -274,6 +274,16 @@ pub fn sync() -> io::Result<()> {
                 Err(error) => eprintln!("tyrian: keeping the saved palette: {error}"),
             }
         }
+        for path in [ACTIVE_PALETTE, "palette/active.json"] {
+            if let Some(file) = optional(File::open(state.join(path)))? {
+                let saved: serde_json::Value = serde_json::from_reader(file)?;
+                let palette: Palette = serde_json::from_value(saved.clone())?;
+                if path != ACTIVE_PALETTE || serde_json::to_value(&palette)? != saved {
+                    return commit(state, &palette, preference(state)?);
+                }
+                break;
+            }
+        }
         Ok(true)
     })
 }

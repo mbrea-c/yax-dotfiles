@@ -48,15 +48,19 @@ fn handle(
             );
         }
         (&Method::Get, "/follow-wallpaper") => return selection_response(request),
-        (&Method::Post, "/apply" | "/follow-wallpaper") => {
+        (&Method::Post, "/apply" | "/follow-wallpaper" | "/preview") => {
             if header("Origin") != Some(origin) {
                 return respond(request, 403, "text/plain", b"Forbidden".to_vec());
             }
             if header("Content-Type") != Some("application/json") {
                 return respond(request, 415, "text/plain", b"Expected JSON".to_vec());
             }
-            let follow = path == "/follow-wallpaper";
-            return update_selection(request, follow);
+            let action = match path {
+                "/apply" => PaletteRequest::Apply,
+                "/preview" => PaletteRequest::Preview,
+                _ => PaletteRequest::Follow,
+            };
+            return palette_request(request, action);
         }
         (&Method::Post, "/wallpaper/dark" | "/seed/dark") => Mode::Dark,
         (&Method::Post, "/wallpaper/light" | "/seed/light") => Mode::Light,
@@ -126,7 +130,14 @@ fn selection_response(request: Request) -> Result<(), ServerError> {
     }
 }
 
-fn update_selection(mut request: Request, follow: bool) -> Result<(), ServerError> {
+#[derive(PartialEq)]
+enum PaletteRequest {
+    Apply,
+    Preview,
+    Follow,
+}
+
+fn palette_request(mut request: Request, action: PaletteRequest) -> Result<(), ServerError> {
     const LIMIT: u64 = 1024 * 1024;
     let mut body = Vec::new();
     request.as_reader().take(LIMIT + 1).read_to_end(&mut body)?;
@@ -138,13 +149,26 @@ fn update_selection(mut request: Request, follow: bool) -> Result<(), ServerErro
             b"Palette exceeds 1 MiB".to_vec(),
         );
     }
-    let result = if follow {
-        serde_json::from_slice::<bool>(&body).map(|value| set_follow_wallpaper(Some(value), None))
-    } else {
-        serde_json::from_slice::<Palette>(&body).map(|palette| activate(&palette))
+    let result = match action {
+        PaletteRequest::Preview => {
+            return match serde_json::from_slice::<Palette>(&body) {
+                Ok(palette) => respond(
+                    request,
+                    200,
+                    "application/json",
+                    serde_json::to_vec(&palette)?,
+                ),
+                Err(error) => respond(request, 400, "text/plain", error.to_string().into_bytes()),
+            };
+        }
+        PaletteRequest::Apply => {
+            serde_json::from_slice::<Palette>(&body).map(|palette| activate(&palette))
+        }
+        PaletteRequest::Follow => serde_json::from_slice::<bool>(&body)
+            .map(|value| set_follow_wallpaper(Some(value), None)),
     };
     match result {
-        Ok(Ok(())) if follow => selection_response(request),
+        Ok(Ok(())) if action == PaletteRequest::Follow => selection_response(request),
         Ok(Ok(())) => respond(request, 204, "text/plain", Vec::new()),
         Err(e) => respond(request, 400, "text/plain", e.to_string().into_bytes()),
         Ok(Err(e)) => respond(request, 500, "text/plain", e.to_string().into_bytes()),

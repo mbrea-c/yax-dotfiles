@@ -1,4 +1,5 @@
 mod color;
+mod desktop;
 mod oklab;
 mod palette;
 mod state;

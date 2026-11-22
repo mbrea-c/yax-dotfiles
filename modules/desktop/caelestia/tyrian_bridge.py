@@ -51,6 +51,7 @@ def install_catalog():
 
 def as_palette(selected):
     colors = selected["colours"]
+    terminal = [f"term{i}" for i in range(16)]
 
     def color(key):
         return "#" + colors[key].removeprefix("#").lower()
@@ -61,7 +62,8 @@ def as_palette(selected):
         "background": color("surface"),
         "foreground": color("onSurface"),
         "accent": color("primary"),
-        "ansi": [color(f"term{i}") for i in range(16)],
+        "ansi": [color(key) for key in terminal],
+        "desktop": {key: color(key) for key in colors if key not in terminal},
     }
 
 
@@ -89,7 +91,11 @@ def staged_scheme(restore_preset=False):
                 active = json.loads(tyrian("current", stdout=subprocess.PIPE).stdout)
                 try:
                     preset = json.loads(LAST_PRESET.read_text())
-                    if as_palette(preset) == active:
+                    imported = as_palette(preset)
+                    roles = imported.pop("desktop")
+                    if all(active.get(k) == v for k, v in imported.items()) and all(
+                        active["desktop"].get(k) == v for k, v in roles.items()
+                    ):
                         paths.atomic_dump(scheme.scheme_path, preset)
                 except (FileNotFoundError, ValueError, TypeError, KeyError):
                     pass  # The cached native preset is optional.
@@ -198,7 +204,7 @@ def render_qtct(colors):
 
 def export_scheme():
     exported = json.loads(tyrian("caelestia", stdout=subprocess.PIPE).stdout)
-    exported.update(name="tyrian", flavour="default", variant="tonalspot")
+    exported["name"] = "tyrian"
     colors, mode = exported["colours"], exported["mode"]
     paths.atomic_write(ROLES / f"{mode}.txt", "".join(f"{name} {value}\n" for name, value in colors.items()))
     paths.atomic_dump(paths.scheme_path, exported)

@@ -10,7 +10,11 @@ nix run .#tyrian -- current
 nix run .#tyrian -- caelestia
 ```
 
-The CLI and explorer share a generator that uses `bevy_color` for color-space conversions, OKLab distances and relative luminance.
+A palette stores the editor and terminal `background`, `foreground`, `accent`, and 16 `ansi` colors. Its `desktop` table contains the resolved Material roles and Caelestia's named colors as hex values, including `surface`, `primary`, `primaryContainer`, and their text colors. Caelestia, GTK, Qt, and Studio’s desktop preview use these saved roles. A native Caelestia preset keeps its supplied values on import.
+
+Wallpaper and single-color palettes also store `seeds`, an array of hex colors in selection order. The first is the source for the desktop’s Material 3 Tonal Spot scheme. Every seed is available to the ANSI anchor matcher. Authored presets and older palettes can omit this field. When loading an older or incomplete palette, Tyrian fills missing desktop roles using its first seed or, if none is recorded, its accent. Explicit desktop colors take precedence. The next publish or sync of a saved selection writes the expanded JSON.
+
+The CLI and explorer share the Rust Material Color Utilities generator for desktop roles and use `bevy_color` for ANSI color-space conversions, OKLab distances, and relative luminance.
 
 `wallpaper` defaults to dark mode and accepts `--light`. ImageMagick downsamples the image to 32 × 32 pixels. Similar colors are merged in OKLab. The cluster covering the most pixels is the first seed. Each subsequent pick maximizes `sqrt(coverage) × distance to the nearest selected seed`, up to six distinct seeds. This lets a small highlight stand out among larger, similar regions.
 

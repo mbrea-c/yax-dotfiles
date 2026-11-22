@@ -46,10 +46,18 @@ def check(bin_dir, tyrian, home):
     assert cli("scheme", "get", "--name") == "tyrian"
     cmd("follow-wallpaper", "on")
     cli("wallpaper", "--file", image)
-    assert json.loads(cmd("current"))["name"] == "test wallpaper"
+    generated = json.loads(cmd("current"))
+    assert generated["name"] == "test wallpaper" and generated["seeds"]
+    assert generated["desktop"]["primary"] == "#" + json.loads(cmd("caelestia"))["colours"]["primary"]
     cli("scheme", "set", "--name", "gruvbox", "--flavour", "medium", "--mode", "light")
     pinned = json.loads(cmd("current"))
     assert (pinned["name"], pinned["mode"]) == ("gruvbox/medium", "light")
+    assert "seeds" not in pinned
+    preset = json.loads((home / "cache/caelestia/tyrian-last-preset.json").read_text())
+    native = {key: value.removeprefix("#").lower() for key, value in preset["colours"].items()}
+    actual = json.loads(cmd("caelestia"))["colours"]
+    assert all(actual[key] == value for key, value in native.items())
+    assert all(pinned["desktop"][k] == "#" + v for k, v in native.items() if not k.startswith("term"))
     cli("wallpaper", "--file", image)
     cmd("sync")
     assert json.loads(cmd("current")) == pinned and cmd("follow-wallpaper") == "false"
@@ -57,7 +65,12 @@ def check(bin_dir, tyrian, home):
     assert exported["name"] == "tyrian"
     assert exported["colours"] == json.loads(cmd("caelestia"))["colours"]
     for version in (5, 6):
-        assert pinned["accent"] in (config / f"qt{version}ct/tyrian.conf").read_text()
+        qt = (config / f"qt{version}ct/tyrian.conf").read_text()
+        assert pinned["desktop"]["primary"] in qt and pinned["desktop"]["surface"] in qt
+    cli("scheme", "set", "--mode", "dark")
+    changed = json.loads(cmd("current"))
+    assert (changed["name"], changed["mode"]) == ("gruvbox/medium", "dark")
+    assert changed["desktop"]["primaryContainer"] != pinned["desktop"]["primaryContainer"]
 
 
 if __name__ == "__main__":

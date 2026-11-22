@@ -1,4 +1,4 @@
-use crate::color::Rgb;
+use crate::{Rgb, desktop};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -10,7 +10,7 @@ pub enum Mode {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "PaletteFile")]
 pub struct Palette {
     pub name: String,
     pub mode: Mode,
@@ -18,6 +18,52 @@ pub struct Palette {
     pub foreground: Rgb,
     pub accent: Rgb,
     pub ansi: [Rgb; 16],
+    pub desktop: BTreeMap<String, Rgb>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub seeds: Vec<Rgb>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PaletteFile {
+    name: String,
+    mode: Mode,
+    background: Rgb,
+    foreground: Rgb,
+    accent: Rgb,
+    ansi: [Rgb; 16],
+    #[serde(default)]
+    desktop: BTreeMap<String, Rgb>,
+    #[serde(default)]
+    seeds: Vec<Rgb>,
+}
+
+impl TryFrom<PaletteFile> for Palette {
+    type Error = String;
+
+    fn try_from(file: PaletteFile) -> Result<Self, Self::Error> {
+        for name in file.desktop.keys() {
+            if !name.starts_with(|c: char| c.is_ascii_alphabetic())
+                || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                || name
+                    .strip_prefix("term")
+                    .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
+            {
+                return Err(format!("invalid desktop color role {name:?}"));
+            }
+        }
+        let seed = file.seeds.first().copied().unwrap_or(file.accent);
+        Ok(Self {
+            name: file.name,
+            mode: file.mode,
+            background: file.background,
+            foreground: file.foreground,
+            accent: file.accent,
+            ansi: file.ansi,
+            desktop: desktop::complete(file.desktop, seed, file.mode),
+            seeds: file.seeds,
+        })
+    }
 }
 
 impl Palette {
@@ -37,94 +83,19 @@ impl Palette {
     }
 
     pub fn caelestia(&self) -> serde_json::Value {
-        let Self {
-            background: bg,
-            foreground: fg,
-            accent,
-            ansi,
-            ..
-        } = *self;
-        let mut colors = BTreeMap::new();
-        for (index, &color) in ansi.iter().enumerate() {
-            colors.insert(format!("term{index}"), color);
-        }
-        let mut roles = |color, names: &str| {
-            for name in names.split_ascii_whitespace() {
-                colors.insert(name.to_owned(), color);
-            }
-        };
-        let surface = |fraction| bg.mix(fg, fraction);
-        roles(bg, "background surface surfaceDim base shadow scrim");
-        roles(fg, "onBackground onSurface text inverseSurface");
-        roles(surface(0.78), "onSurfaceVariant subtext1");
-        roles(surface(0.57), "outline subtext0 overlay2");
-        roles(surface(0.38), "outlineVariant overlay1");
-        roles(surface(0.24), "overlay0");
-        roles(surface(0.03), "surfaceContainerLowest crust");
-        roles(surface(0.06), "surfaceContainerLow mantle");
-        roles(surface(0.09), "surfaceContainer surface0");
-        roles(surface(0.13), "surfaceContainerHigh surface1");
-        roles(
-            surface(0.18),
-            "surfaceContainerHighest surface2 surfaceVariant",
-        );
-        roles(surface(0.23), "surfaceBright");
-        roles(bg, "inverseOnSurface");
-        roles(
-            surface(0.50),
-            "neutral_paletteKeyColor neutral_variant_paletteKeyColor",
-        );
-        for (role, color) in [
-            ("primary", accent),
-            ("secondary", ansi[6]),
-            ("tertiary", ansi[5]),
-            ("error", ansi[1]),
-            ("success", ansi[2]),
-        ] {
-            let on = if color.contrast(Rgb::BLACK) >= color.contrast(Rgb::WHITE) {
-                Rgb::BLACK
-            } else {
-                Rgb::WHITE
-            };
-            let title = format!("{}{}", role[..1].to_ascii_uppercase(), &role[1..]);
-            let container = bg.mix(color, 0.26);
-            for (key, value) in [
-                (role.into(), color),
-                (format!("on{title}"), on),
-                (format!("{role}Container"), container),
-                (format!("on{title}Container"), fg),
-                (format!("{role}_paletteKeyColor"), color),
-                (format!("{role}Fixed"), color),
-                (format!("{role}FixedDim"), color.mix(bg, 0.10)),
-                (format!("on{title}Fixed"), on),
-                (format!("on{title}FixedVariant"), on),
-            ] {
-                colors.insert(key, value);
-            }
-        }
-        for (color, names) in [
-            (accent, "surfaceTint inversePrimary"),
-            (ansi[1], "red maroon knegative knegativeSelection"),
-            (ansi[2], "green kpositive kpositiveSelection"),
-            (ansi[3], "yellow peach kneutral kneutralSelection"),
-            (ansi[4], "blue sapphire klink klinkSelection"),
-            (ansi[5], "mauve pink lavender kvisited kvisitedSelection"),
-            (ansi[6], "teal sky"),
-            (ansi[9], "rosewater flamingo"),
-        ] {
-            for name in names.split_ascii_whitespace() {
-                colors.insert(name.into(), color);
-            }
+        let mut colors = self.desktop.clone();
+        for (slot, color) in self.ansi.iter().enumerate() {
+            colors.insert(format!("term{slot}"), *color);
         }
         let colors: BTreeMap<_, _> = colors
             .into_iter()
-            .map(|(name, rgb)| (name, String::from(rgb)[1..].to_owned()))
+            .map(|(name, color)| (name, String::from(color)[1..].to_owned()))
             .collect();
         serde_json::json!({
             "name": self.name,
             "mode": self.mode,
             "flavour": "default",
-            "variant": "default",
+            "variant": "tonalspot",
             "colours": colors,
         })
     }
@@ -151,11 +122,44 @@ mod tests {
     }
 
     #[test]
-    fn caelestia_named_colors_share_the_ansi_values() {
-        let palette: Palette = serde_json::from_str(include_str!("../gruvbox.json")).unwrap();
-        let export = palette.caelestia();
-        assert_eq!(export["colours"]["red"], "fb4934");
-        assert_eq!(export["colours"]["red"], export["colours"]["term1"]);
-        assert_eq!(export["colours"]["surface"], "282828");
+    fn tonal_spot_uses_the_recorded_seed_before_the_terminal_accent() {
+        let mut file: serde_json::Value =
+            serde_json::from_str(include_str!("../gruvbox.json")).unwrap();
+        file.as_object_mut().unwrap().remove("desktop");
+        file["seeds"] = serde_json::json!(["#817d79", "#443399"]);
+        for (mode, primary) in [("dark", "e1c387"), ("light", "765b1a")] {
+            file["mode"] = mode.into();
+            let palette: Palette = serde_json::from_value(file.clone()).unwrap();
+            assert_eq!(palette.caelestia()["colours"]["primary"], primary);
+            assert_eq!(
+                serde_json::to_value(&palette).unwrap()["seeds"],
+                file["seeds"]
+            );
+        }
+    }
+
+    #[test]
+    fn reading_a_palette_completes_missing_roles_and_preserves_supplied_values() {
+        let mut legacy: serde_json::Value =
+            serde_json::from_str(include_str!("../gruvbox.json")).unwrap();
+        legacy.as_object_mut().unwrap().remove("desktop");
+        let palette: Palette = serde_json::from_value(legacy.clone()).unwrap();
+        assert!(palette.seeds.is_empty());
+        assert_eq!(palette.ansi[1], Rgb(251, 73, 52));
+        let generated = &palette.desktop;
+        assert_ne!(generated["secondary"], palette.ansi[6]);
+        assert!(generated["onPrimary"].contrast(generated["primary"]) >= 4.5);
+
+        legacy["desktop"] = serde_json::json!({"secondary":"#123456", "vendorRole":"#abcdef"});
+        let palette: Palette = serde_json::from_value(legacy).unwrap();
+        let stored = serde_json::to_value(&palette).unwrap();
+        let restored: Palette = serde_json::from_value(stored.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&restored).unwrap(), stored);
+        assert!(stored.get("seeds").is_none());
+        let export = restored.caelestia();
+        assert_eq!(export["colours"]["term1"], "fb4934");
+        assert_eq!(export["colours"]["secondary"], "123456");
+        assert_eq!(export["colours"]["vendorRole"], "abcdef");
+        assert_eq!(restored.desktop["surface"], generated["surface"]);
     }
 }
