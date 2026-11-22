@@ -188,7 +188,7 @@ function renderAnalysis(palette) {
   const chromaLimit = typeof limits.chroma === "string" ? limits.chroma + " of the anchor's chroma" : limits.chroma.toFixed(2) + " chroma";
   byId("match-note").textContent = "Each pure ANSI anchor picks the nearest seed by OKLab distance (ΔE). " +
     "Both shades stay within ±" + limits.hue + "° hue, ±" + chromaLimit + " and ±" +
-    limits.lightness.toFixed(2) + " lightness. Normal gets as close to the seed as the limits and sRGB allow. Bright seeks extra text contrast within the same bounds.";
+    limits.lightness.toFixed(2) + " lightness. Normal aims for 4.8:1 contrast against the background, then favors the closest shade to the seed. Bright seeks extra contrast within the same bounds.";
   byId("matches").replaceChildren(...matches.map(match => {
     const row = document.createElement("tr");
     const family = document.createElement("th");

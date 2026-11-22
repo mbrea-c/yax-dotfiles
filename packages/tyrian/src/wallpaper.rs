@@ -8,6 +8,7 @@ pub const SAMPLE_BYTES: usize = SAMPLE_SIDE * SAMPLE_SIDE * 3;
 const MAX_SEEDS: usize = 6;
 const MERGE_DISTANCE: f32 = 0.075;
 const NEUTRAL_CHROMA: f32 = 0.005;
+const ANSI_CONTRAST: f64 = 4.8;
 
 const ANCHORS: [(&str, Rgb); 6] = [
     ("Red", Rgb(255, 0, 0)),
@@ -212,8 +213,8 @@ impl Default for Tuning {
     fn default() -> Self {
         Self {
             hue: 15.0,
-            chroma: ChromaLimit::Percent(70.0),
-            lightness: 0.45,
+            chroma: ChromaLimit::Percent(64.0),
+            lightness: 0.46,
         }
     }
 }
@@ -248,7 +249,7 @@ impl Default for PaletteLimits {
             foreground: Tuning {
                 hue: 65.0,
                 chroma: ChromaLimit::Absolute(0.03),
-                lightness: 0.08,
+                lightness: 0.04,
             },
         }
     }
@@ -290,24 +291,19 @@ impl Shift {
             lightness: self.lightness.clamp(-caps.lightness, caps.lightness),
         }
     }
+}
 
-    fn contains(self, actual: Self, caps: Shift) -> bool {
-        // An 8-bit shade can round slightly on a locked OKLCH coordinate.
-        let fits = |value: f64, travel: f64, cap: f64, rounding: f64| {
-            if travel == 0.0 {
-                value.abs()
-                    <= if cap == 0.0 {
-                        rounding
-                    } else {
-                        rounding.min(cap)
-                    }
-            } else {
-                (0.0..=travel.abs()).contains(&(value * travel.signum()))
-            }
+// Allow for sRGB byte rounding when a coordinate is locked.
+fn fits(value: f64, bounds: (f64, f64), cap: f64, rounding: f64) -> bool {
+    if bounds == (0.0, 0.0) {
+        let tolerance = if cap == 0.0 {
+            rounding
+        } else {
+            rounding.min(cap)
         };
-        fits(actual.hue, self.hue, caps.hue, 0.35)
-            && fits(actual.chroma, self.chroma, caps.chroma, 0.0015)
-            && fits(actual.lightness, self.lightness, caps.lightness, 0.0015)
+        value.abs() <= tolerance
+    } else {
+        (bounds.0..=bounds.1).contains(&value)
     }
 }
 
@@ -409,8 +405,8 @@ enum Projection {
     Surface,
 }
 
-// Project into the part of the anchor's OKLCH bounds that points toward the seed.
-// A bright slot can favor contrast, but it uses the same seed and the same bounds.
+// Find the closest encodable shade to the seed that meets the role's contrast
+// target. If the bounds prevent reaching it, prefer the best contrast available.
 fn project(anchor: Rgb, seed: &Seed, caps: Tuning, background: Rgb, projection: Projection) -> Rgb {
     let origin = Oklaba::from(anchor);
     let anchor_lch = Oklcha::from(origin);
@@ -426,7 +422,7 @@ fn project(anchor: Rgb, seed: &Seed, caps: Tuning, background: Rgb, projection: 
     let target_c = anchor_c + travel.chroma;
     let target_l = anchor_l + travel.lightness;
     let (ideal, contrast_goal, mut best) = match projection {
-        Projection::Ansi => (seed.lab, 0.0, anchor),
+        Projection::Ansi => (seed.lab, ANSI_CONTRAST, anchor),
         Projection::Bright { normal, contrast } => (seed.lab, contrast, normal),
         // Background and foreground borrow the seed's hue at their own tonal level.
         Projection::Surface => (
@@ -444,8 +440,22 @@ fn project(anchor: Rgb, seed: &Seed, caps: Tuning, background: Rgb, projection: 
         return seed.color;
     }
     let hue_bounds = (travel.hue.min(0.0), travel.hue.max(0.0));
-    let light_bounds = (anchor_l.min(target_l), anchor_l.max(target_l));
-    let min_chroma = anchor_c.min(target_c);
+    // Text may need to move past the seed in lightness to remain legible.
+    // Keep the same hue family and respect the configured lightness cap.
+    let contrast_travel = match projection {
+        Projection::Surface => 0.0,
+        _ if background.contrast(Rgb::WHITE) >= background.contrast(Rgb::BLACK) => caps.lightness,
+        _ => -caps.lightness,
+    };
+    let light_travel = (
+        travel.lightness.min(contrast_travel).min(0.0),
+        travel.lightness.max(contrast_travel).max(0.0),
+    );
+    let light_bounds = (
+        (anchor_l + light_travel.0).max(0.0),
+        (anchor_l + light_travel.1).min(1.0),
+    );
+    let mut min_chroma = anchor_c.min(target_c);
     let max_chroma = anchor_c.max(target_c);
     let ideal_lch = Oklcha::from(ideal);
     let rank = |rgb: Rgb, lab: Oklaba| {
@@ -476,18 +486,23 @@ fn project(anchor: Rgb, seed: &Seed, caps: Tuning, background: Rgb, projection: 
             let projected_c = f64::from(ideal_lch.chroma)
                 * hue_delta(hue, f64::from(ideal_lch.hue)).to_radians().cos();
             let c = projected_c.clamp(min_chroma, max_chroma);
-            let span = if chroma_steps == 1 {
-                (anchor_c - c).clamp(-0.0015, 0.0015)
+            let (start_c, span) = if chroma_steps == 1 {
+                (c, (anchor_c - c).clamp(-0.0015, 0.0015))
             } else {
-                anchor_c - c
+                (min_chroma, max_chroma - min_chroma)
             };
             for li in 0..=12 {
                 let l = light_range.0 + f64::from(li) * light_step;
                 for ci in 0..=chroma_steps {
-                    let chroma = c + span * f64::from(ci) / f64::from(chroma_steps);
+                    let chroma = start_c + span * f64::from(ci) / f64::from(chroma_steps);
                     let rgb = shade(Oklcha::lch(l as f32, chroma as f32, hue as f32));
                     let lab = Oklaba::from(rgb);
-                    if !travel.contains(Shift::between(anchor_lch, lab.into()), caps) {
+                    let actual = Shift::between(anchor_lch, lab.into());
+                    let chroma_bounds = (min_chroma - anchor_c, max_chroma - anchor_c);
+                    if !fits(actual.hue, hue_bounds, caps.hue, 0.35)
+                        || !fits(actual.chroma, chroma_bounds, caps.chroma, 0.0015)
+                        || !fits(actual.lightness, light_travel, caps.lightness, 0.0015)
+                    {
                         continue;
                     }
                     let score = rank(rgb, lab);
@@ -503,10 +518,14 @@ fn project(anchor: Rgb, seed: &Seed, caps: Tuning, background: Rgb, projection: 
         // chroma can reject every shade. Search inside the permitted chroma
         // interval before falling back to a fully saturated anchor.
         if chroma_steps == 1
-            && best == anchor
-            && target_c < anchor_c
+            && caps.chroma > 0.0
             && matches!(projection, Projection::Ansi)
+            && (best == anchor || best_rank.0 > 0.0)
         {
+            if best_rank.0 > 0.0 {
+                // A vivid seed can be out of gamut at the lightness needed for contrast.
+                min_chroma = (anchor_c - caps.chroma).max(0.0);
+            }
             chroma_steps = 64;
             continue;
         }
@@ -532,8 +551,8 @@ fn synthesize(
     let seed = candidates[0].color;
     // Slightly tinted anchors give even a locked hue a reproducible direction.
     let (base, text, ink) = match mode {
-        Mode::Dark => (Rgb(16, 18, 25), Rgb(232, 229, 220), Rgb::WHITE),
-        Mode::Light => (Rgb(249, 246, 238), Rgb(37, 39, 49), Rgb::BLACK),
+        Mode::Dark => (Rgb(16, 18, 25), Rgb(182, 181, 173), Rgb::WHITE),
+        Mode::Light => (Rgb(249, 246, 238), Rgb(65, 64, 72), Rgb::BLACK),
     };
     let background_match = SurfaceMatch::build(base, &candidates, 0, limits.background, text);
     let background = background_match.color;
@@ -710,8 +729,8 @@ mod tests {
         let zero = Tuning::new(0.0, 0.0, 0.0).unwrap();
         let seed = Rgb(196, 111, 62);
         for (mode, base, text) in [
-            (Mode::Dark, Rgb(16, 18, 25), Rgb(232, 229, 220)),
-            (Mode::Light, Rgb(249, 246, 238), Rgb(37, 39, 49)),
+            (Mode::Dark, Rgb(16, 18, 25), Rgb(182, 181, 173)),
+            (Mode::Light, Rgb(249, 246, 238), Rgb(65, 64, 72)),
         ] {
             let ordinary = analyze_seed(seed, mode).palette;
             let pinned_bg = analyze_seed_tuned(
@@ -737,7 +756,17 @@ mod tests {
             assert_ne!(ordinary.background, base);
             assert_ne!(ordinary.foreground, text);
             assert_eq!(pinned_fg.background, ordinary.background);
-            assert_eq!(pinned_bg.ansi[1..7], ordinary.ansi[1..7]);
+            let both = analyze_seed_tuned(
+                seed,
+                mode,
+                PaletteLimits {
+                    background: zero,
+                    foreground: zero,
+                    ..PaletteLimits::default()
+                },
+            )
+            .palette;
+            assert_eq!(both.ansi[1..7], pinned_bg.ansi[1..7]);
             assert_eq!(pinned_fg.ansi[1..7], ordinary.ansi[1..7]);
             assert_eq!(pinned_bg.ansi[0], base);
             assert_eq!(pinned_fg.ansi[7], text);
@@ -825,7 +854,11 @@ mod tests {
                     anchor,
                     &seed,
                     Tuning::new(180.0, 0.4, limit).unwrap(),
-                    Rgb::BLACK,
+                    if color.0 < 255 {
+                        Rgb::WHITE
+                    } else {
+                        Rgb::BLACK
+                    },
                     Projection::Ansi,
                 )
             };
@@ -845,10 +878,10 @@ mod tests {
                 anchor,
                 &seed,
                 wide,
-                Rgb::WHITE,
+                Rgb::BLACK,
                 Projection::Bright {
                     normal: anchor,
-                    contrast: 7.0
+                    contrast: ANSI_CONTRAST
                 }
             ),
             anchor
@@ -867,7 +900,7 @@ mod tests {
                     for shade in [entry.normal, entry.bright] {
                         let retained = Oklcha::from(shade).chroma / anchor.chroma;
                         assert!(
-                            (0.2999..0.40).contains(&retained),
+                            (0.3599..0.47).contains(&retained),
                             "{} for gray {gray}: retained {retained}",
                             entry.family
                         );
@@ -875,8 +908,35 @@ mod tests {
                     assert!(entry.bright_contrast >= entry.normal_contrast);
                 }
             }
-            let green = Rgb(84, 205, 100);
+            let green = match mode {
+                Mode::Dark => Rgb(84, 205, 100),
+                Mode::Light => Rgb(25, 112, 44),
+            };
             assert_eq!(analyze_seed(green, mode).palette.ansi[2], green);
+        }
+    }
+
+    #[test]
+    fn default_text_and_ansi_balance_on_dark_and_light_surfaces() {
+        for (seed, mode) in [
+            (Rgb(23, 34, 53), Mode::Dark),
+            (Rgb(223, 223, 223), Mode::Light),
+        ] {
+            let analysis = analyze_seed(seed, mode);
+            let text_contrast = analysis
+                .palette
+                .foreground
+                .contrast(analysis.palette.background);
+            assert!((7.0..=11.0).contains(&text_contrast));
+            for entry in analysis.matches {
+                assert!(
+                    entry.normal_contrast >= 4.5,
+                    "{}: {}",
+                    entry.family,
+                    entry.normal_contrast
+                );
+                assert!(entry.bright_contrast >= entry.normal_contrast);
+            }
         }
     }
 
@@ -889,7 +949,7 @@ mod tests {
             assert!(entry.normal_shift.hue.abs() <= 0.35);
             assert!(entry.bright_shift.hue.abs() <= 0.35);
         }
-        let explicit: Tuning = "15,70%,0.45".parse().unwrap();
+        let explicit: Tuning = "15,64%,0.46".parse().unwrap();
         assert_eq!(explicit.chroma, Tuning::default().chroma);
         let legacy = Tuning::from_percent(100, 100, 100).unwrap();
         assert_eq!(legacy.chroma, ChromaLimit::Absolute(0.12));

@@ -18,19 +18,19 @@ The CLI and explorer share the Rust Material Color Utilities generator for deskt
 
 `wallpaper` defaults to dark mode and accepts `--light`. ImageMagick downsamples the image to 32 × 32 pixels. Similar colors are merged in OKLab. The cluster covering the most pixels is the first seed. Each subsequent pick maximizes `sqrt(coverage) × distance to the nearest selected seed`, up to six distinct seeds. This lets a small highlight stand out among larger, similar regions.
 
-Each pure sRGB ANSI anchor (red, green, yellow, blue, magenta or cyan) chooses its nearest seed by Euclidean OKLab distance. Normal shades move toward that seed within three independent OKLCH limits. The defaults allow ±15° of hue, a chroma shift of up to 70% of each anchor’s starting OKLCH chroma, and ±0.45 lightness. A gray image can pull every family toward a softer shade while each keeps at least 30% of its original chroma. A seed inside all three limits becomes the normal shade exactly. For an out-of-bounds seed the generator searches for the closest displayable shade inside the limits. A neutral seed supplies lightness and chroma while keeping the anchor hue.
+Each pure sRGB ANSI anchor (red, green, yellow, blue, magenta or cyan) chooses its nearest seed by Euclidean OKLab distance. Normal shades aim for 4.8:1 contrast against the generated background, then favor the closest displayable shade to that seed. A readable seed inside the limits is an exact match. To make low-contrast seeds legible, lightness can move past the seed, and chroma can decrease further if the shade would fall outside sRGB. The defaults allow ±15° hue, up to 64% of each anchor’s starting OKLCH chroma, and ±0.46 lightness. Even a gray image retains at least 36% of each family's anchor chroma. With stricter limits the contrast target may be unreachable.
 
 Bright shades start from the normal color and seek more contrast against the background within the same bounds. Both rows can coincide when the search finds no more legible shade.
 
-Background and foreground have their own slightly tinted anchors for each mode. The background follows the dominant seed. The foreground follows the seed closest to its text anchor in OKLab. Both borrow the seed's hue at a lightness suitable for the role. The generator keeps at least 7:1 between text and background within the selected limits.
+Background and foreground have their own slightly tinted anchors for each mode. The background follows the dominant seed. The foreground follows the seed closest in OKLab to a muted warm gray in dark mode (`#b6b5ad`) or a charcoal in light mode (`#414048`). Both borrow the seed's hue at a lightness suitable for the role. The generator keeps at least 7:1 between text and background within the selected limits.
 
 | Role | Maximum hue | Maximum chroma | Maximum lightness |
 | --- | ---: | ---: | ---: |
-| ANSI | 15° | 70% of the anchor | 0.45 |
+| ANSI | 15° | 64% of the anchor | 0.46 |
 | Background | 180° | 0.04 | 0.03 |
-| Foreground | 65° | 0.03 | 0.08 |
+| Foreground | 65° | 0.03 | 0.04 |
 
-Override any group with `--ansi H,C,L`, `--background H,C,L`, or `--foreground H,C,L`. Use `15,70%,0.45` for an anchor-relative chroma allowance or `15,0.12,0.45` for a fixed OKLCH distance. For example, `tyrian wallpaper firewatch.jpg --ansi 18,0.15,0.32 --background 180,0.04,0.02` keeps the wallpaper's olive background dark while leaving more room for the ANSI shades.
+Override any group with `--ansi H,C,L`, `--background H,C,L`, or `--foreground H,C,L`. Use `15,64%,0.46` for an anchor-relative chroma allowance or `15,0.12,0.45` for a fixed OKLCH distance. For example, `tyrian wallpaper firewatch.jpg --ansi 18,0.15,0.32 --background 180,0.04,0.02` keeps the wallpaper's olive background dark while leaving more room for the ANSI shades.
 
 Home Manager sets the default once with `kiln.tyrian.defaultPalette` and installs it as `$XDG_CONFIG_HOME/tyrian/default.json`. `tyrian default` reads that file and falls back to the bundled Gruvbox preset. `tyrian current` first looks for `$XDG_STATE_HOME/tyrian/active.json`, then the legacy `palette/active.json` in the same state directory, then the default.
 

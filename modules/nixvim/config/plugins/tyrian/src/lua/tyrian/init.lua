@@ -37,6 +37,7 @@ local modules = {
   "cmp",
   "diagnostic",
   "diffmode",
+  "fibrous",
   "file-trees",
   "git",
   "ibl",
@@ -49,6 +50,7 @@ local modules = {
   "statusline",
   "tabby",
   "treesitter",
+  "weave",
 }
 
 function M.apply()

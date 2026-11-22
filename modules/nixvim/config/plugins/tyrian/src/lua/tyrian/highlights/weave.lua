@@ -1,0 +1,103 @@
+local Color = require("tyrian.color")
+
+local function rgb_bytes(hex)
+  local r, g, b = hex:match("(%x%x)(%x%x)(%x%x)")
+  return { tonumber(r, 16), tonumber(g, 16), tonumber(b, 16) }
+end
+
+local function water_ramp(groups, label, shades, color)
+  groups[label] = { fg = color, bold = true }
+  for level, name in ipairs(shades) do
+    groups[name] = { fg = color:darkened((4 - level) / 6) }
+  end
+end
+
+-- An idle indicator can keep displaying the same cached frame across several palettes.
+local state_by_label = {}
+
+local function water_highlights(groups, colors)
+  local ok, theme = pcall(require, "weave.view.theme")
+  if not ok then
+    return
+  end
+  local states = {
+    idle = colors.blue,
+    thinking = colors.yellow,
+    generating = colors.red,
+    busy = colors.yellow:mixed_rgb(colors.red, 0.5),
+    awaiting = colors.magenta,
+  }
+  water_ramp(groups, theme.WATER_LABEL_HL, theme.WATER_HL, states.idle)
+
+  local water = package.loaded["weave.view.water"]
+  for state, color in pairs(states) do
+    local target = theme.WATER_STATE_FG[state]
+    if water then
+      state_by_label[water.palette(target).label] = state
+    end
+    -- A running animation holds a reference to its target RGB triplet.
+    for i, value in ipairs(rgb_bytes(color:out())) do
+      target[i] = value
+    end
+  end
+
+  if water then
+    -- Weave reuses these frame names even after :highlight clear. The :highlight
+    -- listing includes cleared labels when switching back from another scheme.
+    local labels = vim.api.nvim_exec2("filter /^WeaveWaterPL_/ highlight", { output = true }).output
+    for hex in labels:gmatch("WeaveWaterPL_(%x%x%x%x%x%x)") do
+      local frame = water.palette(rgb_bytes(hex))
+      local color = states[state_by_label[frame.label]] or Color.from_hex("#" .. hex)
+      water_ramp(groups, frame.label, frame.shades, color)
+    end
+  end
+end
+
+return function(colors)
+  local track = colors.background:mixed_rgb(colors.foreground, 0.18)
+  local groups = {
+    WeaveUserMessage = { fg = colors.blue, italic = true },
+    WeaveUserBubble = { bg = colors.background:mixed_rgb(colors.foreground, 0.10) },
+    WeaveUserBubbleBorder = { fg = colors.blue },
+    WeaveThinkingTag = { link = "Comment" },
+    WeaveTutorMessage = { link = "Comment" },
+
+    WeaveTaskIconInProgress = { link = "WeaveToolHeaderInProgress" },
+    WeaveTaskIconDone = { link = "WeaveToolHeaderCompleted" },
+    WeaveTaskIconFailed = { link = "WeaveToolHeaderFailed" },
+    WeaveTaskDone = { fg = colors.bright_black, strikethrough = true },
+    WeaveTaskOutput = { fg = colors.foreground, bg = colors.background:mixed_rgb(colors.foreground, 0.06) },
+    WeaveTaskOutputBorder = { link = "FibrousBorder" },
+
+    WeaveUsageBarTrack = { bg = track },
+    WeaveUsageBarLow = { fg = colors.green, bg = track },
+    WeaveUsageBarMid = { fg = colors.yellow, bg = track },
+    WeaveUsageBarHigh = { fg = colors.red, bg = track },
+
+    WeavePermissionPersist = { fg = colors.yellow, bold = true },
+    WeavePromptBorderAsk = { link = "FibrousBorder" },
+    WeavePromptBorderReadOnly = { fg = colors.cyan },
+    WeavePromptBorderEdit = { fg = colors.magenta },
+    WeavePromptBorderAuto = { fg = colors.yellow },
+    WeavePromptBorderUnsandboxedAuto = { fg = colors.red },
+
+    WeaveCodeFeedback = { fg = colors.background, bg = colors.yellow },
+    WeaveAnnotation = { fg = colors.background, bg = colors.cyan },
+    WeaveAnnotationText = { fg = colors.cyan, italic = true },
+  }
+
+  local statuses = {
+    Pending = colors.blue,
+    InProgress = colors.yellow,
+    Completed = colors.green,
+    Failed = colors.red,
+    AwaitingPermission = colors.magenta,
+  }
+  for status, color in pairs(statuses) do
+    groups["WeaveToolHeader" .. status] = { fg = color }
+    groups["WeaveToolKindTag" .. status] = { fg = color, bold = true }
+  end
+
+  water_highlights(groups, colors)
+  return groups
+end
