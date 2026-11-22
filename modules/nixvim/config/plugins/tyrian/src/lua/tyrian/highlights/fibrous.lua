@@ -8,9 +8,9 @@ return function(colors)
     FibrousPopupSel = { link = "PmenuSel" },
     FibrousCheckboxMark = { fg = colors.green, bold = true },
 
-    -- Fibrous paints these glyphs over the widget's own background.
-    FibrousBorder = { link = "WinSeparator" },
-    FibrousBorderFocus = { fg = colors.accent },
+    -- Painted borders need a visible contrast change even with a gray accent.
+    FibrousBorder = { fg = colors.background:mixed_rgb(colors.foreground, 0.45) },
+    FibrousBorderFocus = { fg = colors.foreground:mixed_rgb(colors.accent, 0.30) },
     FibrousTitle = { fg = colors.accent, bold = true },
     FibrousCodeGutter = { link = "Comment" },
     FibrousMathVariable = { fg = colors.red, italic = true },

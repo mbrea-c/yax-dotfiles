@@ -1,6 +1,7 @@
 use bevy_color::{ColorToPacked, Luminance, Oklaba, Oklcha, Srgba};
 use serde::{Deserialize, Serialize};
 
+/// An opaque sRGB color quantized to the bytes stored in palette files.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Rgb(pub u8, pub u8, pub u8);
@@ -10,11 +11,11 @@ impl TryFrom<String> for Rgb {
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         let hex = value.strip_prefix('#').unwrap_or(&value);
+        let invalid = || format!("expected a six-digit RGB color, got {value:?}");
         if hex.len() != 6 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err(format!("expected a six-digit RGB color, got {value:?}"));
+            return Err(invalid());
         }
-        let rgb = u32::from_str_radix(hex, 16).map_err(|error| error.to_string())?;
-        Ok(Self((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8))
+        Srgba::hex(hex).map(Self::from_srgba).map_err(|_| invalid())
     }
 }
 
@@ -86,16 +87,23 @@ impl Rgb {
         }
         self.mix(toward, high)
     }
-
-    pub fn chroma(self) -> u8 {
-        let channels = [self.0, self.1, self.2];
-        channels.into_iter().max().unwrap() - channels.into_iter().min().unwrap()
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn palette_colors_use_opaque_six_digit_hex() {
+        for input in ["#ABCdEF", "ABCdEF"] {
+            let rgb: Rgb = serde_json::from_value(input.into()).unwrap();
+            assert_eq!(rgb, Rgb(0xab, 0xcd, 0xef));
+            assert_eq!(serde_json::to_value(rgb).unwrap(), "#abcdef");
+        }
+        for input in ["#abc", "#abcd", "#abcdef80", "+abcde", "xyzxyz"] {
+            assert!(Rgb::try_from(input.to_owned()).is_err());
+        }
+    }
 
     #[test]
     fn mixed_export_colors_round_half_channels_up() {
