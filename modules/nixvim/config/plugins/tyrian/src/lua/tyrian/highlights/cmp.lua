@@ -2,7 +2,6 @@ return function(colors)
   local assistant = colors.red:mixed_hsv(colors.blue, 0.5):desaturated(0.2):darkened(0.1)
 
   return {
-    PMenu = { link = "NormalFloat" },
     CmpGhostText = { fg = colors.color8 },
     CmpItemAbbrDeprecated = { strikethrough = true, fg = colors.color8 },
     CmpItemAbbrMatch = { fg = colors.blue },

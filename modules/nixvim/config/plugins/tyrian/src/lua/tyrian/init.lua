@@ -20,6 +20,7 @@ function M.colors()
     background = Color.from_hex(palette.background),
     foreground = Color.from_hex(palette.foreground),
     accent = Color.from_hex(palette.accent),
+    desktop = vim.tbl_map(Color.from_hex, palette.desktop),
   }
   for i, value in ipairs(palette.ansi) do
     local color = Color.from_hex(value)
@@ -73,7 +74,6 @@ function M.apply()
   for slot = 0, 15 do
     vim.g["terminal_color_" .. slot] = colors["color" .. slot]:out()
   end
-  -- Neovim treats group names case-insensitively. Preserve Nix's order for PMenu/Pmenu.
   for name, spec in vim.spairs(groups) do
     local attrs = {}
     for key, value in pairs(spec) do

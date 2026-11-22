@@ -1,24 +1,24 @@
 return function(colors)
-  local bg_dark = colors.background:darkened(0.2)
-
-  return {
-    -- Slant-separator transition groups: fg = the mode block's bg,
-    -- drawn over the dark middle bg. One per mini mode group.
-    MiniStatuslineModeNormalTrans = { fg = colors.color4, bg = bg_dark },
-    MiniStatuslineModeInsertTrans = { fg = colors.color2, bg = bg_dark },
-    MiniStatuslineModeVisualTrans = { fg = colors.color6, bg = bg_dark },
-    MiniStatuslineModeReplaceTrans = { fg = colors.color11, bg = bg_dark },
-    MiniStatuslineModeCommandTrans = { fg = colors.color5, bg = bg_dark },
-    MiniStatuslineModeOtherTrans = { fg = colors.color3, bg = bg_dark },
-    MiniStatuslineModeNormal = { fg = colors.background, bg = colors.color4, bold = true },
-    MiniStatuslineModeInsert = { fg = colors.background, bg = colors.color2, bold = true },
-    MiniStatuslineModeVisual = { fg = colors.background, bg = colors.color6, bold = true },
-    MiniStatuslineModeReplace = { fg = colors.background, bg = colors.color11, bold = true },
-    MiniStatuslineModeCommand = { fg = colors.background, bg = colors.color5, bold = true },
-    MiniStatuslineModeOther = { fg = colors.background, bg = colors.color3, bold = true },
-    MiniStatuslineDevinfo = { fg = colors.color7, bg = bg_dark },
-    MiniStatuslineFilename = { fg = colors.foreground, bg = bg_dark },
-    MiniStatuslineFileinfo = { fg = colors.foreground, bg = bg_dark },
-    MiniStatuslineInactive = { fg = colors.color7, bg = colors.background },
+  local ui = colors.desktop
+  local groups = {
+    MiniStatuslineDevinfo = { fg = ui.onSurfaceVariant, bg = ui.surfaceContainerHigh },
+    MiniStatuslineFilename = { link = "StatusLine" },
+    MiniStatuslineFileinfo = { link = "StatusLine" },
+    MiniStatuslineInactive = { link = "StatusLineNC" },
   }
+
+  local modes = {
+    Normal = { fg = ui.onPrimary, bg = ui.primary },
+    Insert = { fg = ui.onSuccess, bg = ui.success },
+    Visual = { fg = ui.onTertiary, bg = ui.tertiary },
+    Replace = { fg = ui.onError, bg = ui.error },
+    Command = { fg = ui.onSecondary, bg = ui.secondary },
+    Other = { fg = ui.inverseOnSurface, bg = ui.inverseSurface },
+  }
+  for mode, block in pairs(modes) do
+    local name = "MiniStatuslineMode" .. mode
+    groups[name] = { fg = block.fg, bg = block.bg, bold = true }
+    groups[name .. "Trans"] = { fg = block.bg, bg = ui.surfaceContainerHigh }
+  end
+  return groups
 end
