@@ -2,19 +2,20 @@ use std::error::Error;
 use std::io::Read;
 use tiny_http::{Header, Method, Request, Response, Server};
 use tyrian::{
-    Mode, Palette, PaletteLimits, Rgb, SAMPLE_BYTES, Tuning, activate, analyze_seed_tuned,
-    analyze_wallpaper_tuned, current_palette, follows_wallpaper, set_follow_wallpaper,
+    AnchorLimits, Mode, Palette, PaletteLimits, QuantizedRgb, SAMPLE_BYTES, Trigger,
+    analyze_seed_tuned, analyze_wallpaper_tuned, current_palette, follows_wallpaper,
+    set_follow_wallpaper,
 };
 
 type ServerError = Box<dyn Error + Send + Sync>;
 
-pub fn serve(page: &str) -> Result<(), Box<dyn Error>> {
+pub fn serve(page: &str, defaults: PaletteLimits) -> Result<(), Box<dyn Error>> {
     let server = Server::http("127.0.0.1:0").map_err(|error| error.to_string())?;
     let address = server.server_addr().to_string();
     let origin = format!("http://{address}");
     eprintln!("Tyrian Studio is running at {origin}/");
     for request in server.incoming_requests() {
-        if let Err(error) = handle(request, &address, &origin, page) {
+        if let Err(error) = handle(request, &address, &origin, page, defaults) {
             eprintln!("tyrian-ui: {error}");
         }
     }
@@ -26,6 +27,7 @@ fn handle(
     address: &str,
     origin: &str,
     page: &str,
+    defaults: PaletteLimits,
 ) -> Result<(), ServerError> {
     let header = |name| {
         request
@@ -68,7 +70,7 @@ fn handle(
     };
     let seed = path.starts_with("/seed/");
     let expected = if seed { 3 } else { SAMPLE_BYTES };
-    let Some(tuning) = parse_tuning(query) else {
+    let Some(limits) = parse_limits(query, defaults) else {
         return respond(
             request,
             400,
@@ -101,9 +103,9 @@ fn handle(
         );
     }
     let analysis = if seed {
-        analyze_seed_tuned(Rgb(pixels[0], pixels[1], pixels[2]), mode, tuning)
+        analyze_seed_tuned(QuantizedRgb(pixels[0], pixels[1], pixels[2]), mode, limits)
     } else {
-        analyze_wallpaper_tuned(&pixels, mode, tuning)
+        analyze_wallpaper_tuned(&pixels, mode, limits)
     };
     respond(
         request,
@@ -161,9 +163,8 @@ fn palette_request(mut request: Request, action: PaletteRequest) -> Result<(), S
                 Err(error) => respond(request, 400, "text/plain", error.to_string().into_bytes()),
             };
         }
-        PaletteRequest::Apply => {
-            serde_json::from_slice::<Palette>(&body).map(|palette| activate(&palette))
-        }
+        PaletteRequest::Apply => serde_json::from_slice::<Palette>(&body)
+            .map(|palette| Trigger::Scheme(palette).dispatch()),
         PaletteRequest::Follow => serde_json::from_slice::<bool>(&body)
             .map(|value| set_follow_wallpaper(Some(value), None)),
     };
@@ -175,8 +176,7 @@ fn palette_request(mut request: Request, action: PaletteRequest) -> Result<(), S
     }
 }
 
-fn parse_tuning(query: &str) -> Option<PaletteLimits> {
-    let defaults = PaletteLimits::default();
+fn parse_limits(query: &str, defaults: PaletteLimits) -> Option<PaletteLimits> {
     if query.is_empty() {
         return Some(defaults);
     }
@@ -188,13 +188,13 @@ fn parse_tuning(query: &str) -> Option<PaletteLimits> {
         .replace("%25", "%");
     for field in query.split('&') {
         let (key, value) = field.split_once('=')?;
-        let (slot, tuning) = match key {
+        let (slot, limits) = match key {
             "limits" => (&mut ansi, value.parse().ok()?),
             "background" => (&mut background, value.parse().ok()?),
             "foreground" => (&mut foreground, value.parse().ok()?),
             "influence" => {
                 let mut parts = value.split(',');
-                let limits = Tuning::from_percent(
+                let limits = AnchorLimits::from_percent(
                     parts.next()?.parse().ok()?,
                     parts.next()?.parse().ok()?,
                     parts.next()?.parse().ok()?,
@@ -206,7 +206,7 @@ fn parse_tuning(query: &str) -> Option<PaletteLimits> {
             }
             _ => return None,
         };
-        if slot.replace(tuning).is_some() {
+        if slot.replace(limits).is_some() {
             return None;
         }
     }
@@ -237,18 +237,27 @@ mod tests {
 
     #[test]
     fn role_queries_accept_independent_limits_and_reject_ambiguous_values() {
+        let defaults = PaletteLimits {
+            foreground: AnchorLimits::new(7.0, 0.034, 0.02).unwrap(),
+            ..PaletteLimits::default()
+        };
+        assert_eq!(parse_limits("", defaults), Some(defaults));
         assert!(
-            parse_tuning("background=180,0.04,0.02&limits=15,0.12,0.45&foreground=45,0.02,0.08")
-                .is_some()
+            parse_limits(
+                "background=180,0.04,0.02&limits=15,0.12,0.45&foreground=45,0.02,0.08",
+                defaults
+            )
+            .is_some()
         );
-        let relative = parse_tuning("limits=15%2C70%25%2C0.45").unwrap();
+        let relative = parse_limits("limits=15%2C70%25%2C0.45", defaults).unwrap();
         assert_eq!(
             serde_json::to_value(relative.ansi).unwrap()["chroma"],
             "70%"
         );
-        let absolute = parse_tuning("limits=15,0.12,0.45").unwrap();
+        assert_eq!(relative.foreground, defaults.foreground);
+        let absolute = parse_limits("limits=15,0.12,0.45", defaults).unwrap();
         assert_eq!(serde_json::to_value(absolute.ansi).unwrap()["chroma"], 0.12);
-        assert!(parse_tuning("influence=100,100,100&foreground=0,0,0").is_some());
+        assert!(parse_limits("influence=100,100,100&foreground=0,0,0", defaults).is_some());
         for bad in [
             "background=200,0.04,0.02",
             "foreground=5,0.1,NaN",
@@ -257,7 +266,7 @@ mod tests {
             "limits=15,101%25,0.45",
             "limits=15,-1%25,0.45",
         ] {
-            assert!(parse_tuning(bad).is_none(), "{bad}");
+            assert!(parse_limits(bad, defaults).is_none(), "{bad}");
         }
     }
 }

@@ -14,7 +14,7 @@ const roleSelect = byId("limit-role");
 function roleLimits(analysis) {
   return { ansi: analysis.limits, background: analysis.background_match.limits, foreground: analysis.foreground_match.limits };
 }
-const defaultLimits = roleLimits(initialAnalyses.find(Boolean));
+const defaultLimits = sourceData.defaultLimits;
 let selectedIndex = 0;
 const ansiNames = ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White"];
 
@@ -356,11 +356,10 @@ byId("import").addEventListener("change", async event => {
   }
 });
 
-function updateSliderLabels() {
+function updateSliderLabels(limits) {
   sliders.forEach((slider, index) => {
-    const value = Number(slider.value);
-    const unit = index === 0 ? "°" : slider.dataset.unit;
-    const label = "±" + (unit ? value + unit : value.toFixed(2));
+    const value = limits[axes[index]];
+    const label = "±" + value + (index === 0 ? "°" : "");
     slider.labels[0].querySelector("output").textContent = label;
     slider.setAttribute("aria-valuetext", label);
   });
@@ -373,11 +372,10 @@ function setSliders(limits) {
   chroma.max = percent ? "100" : "0.4";
   chroma.step = percent ? "1" : "0.01";
   sliders.forEach((slider, i) => { slider.value = parseFloat(limits[axes[i]]); });
-  updateSliderLabels();
+  updateSliderLabels(limits);
 }
 
-function queueTuning() {
-  updateSliderLabels();
+function queueTuning(changes) {
   const index = selectedIndex;
   const palette = palettes[index];
   clearTimeout(palette.tuningTimer);
@@ -385,8 +383,8 @@ function queueTuning() {
   const controller = new AbortController();
   palette.tuningRequest = controller;
   const limits = { ...(palette.pendingLimits ?? roleLimits(palette.analysis)) };
-  limits[roleSelect.value] = Object.fromEntries(sliders.map((slider, i) =>
-    [axes[i], slider.dataset.unit === "%" ? slider.value + "%" : slider.valueAsNumber]));
+  limits[roleSelect.value] = { ...limits[roleSelect.value], ...changes };
+  updateSliderLabels(limits[roleSelect.value]);
   palette.pendingLimits = limits;
   updateApplyButton();
   const query = new URLSearchParams(Object.entries(limits).map(([role, values]) =>
@@ -442,10 +440,12 @@ roleSelect.addEventListener("change", () => {
   renderTuningShades(palette);
   byId("tuning-status").textContent = "";
 });
-sliders.forEach(slider => slider.addEventListener("input", queueTuning));
+sliders.forEach((slider, i) => slider.addEventListener("input", () => {
+  queueTuning({ [axes[i]]: slider.dataset.unit === "%" ? slider.value + "%" : slider.valueAsNumber });
+}));
 byId("reset-limits").addEventListener("click", () => {
   setSliders(defaultLimits[roleSelect.value]);
-  queueTuning();
+  queueTuning(defaultLimits[roleSelect.value]);
 });
 
 async function wallpaperPixels(file) {

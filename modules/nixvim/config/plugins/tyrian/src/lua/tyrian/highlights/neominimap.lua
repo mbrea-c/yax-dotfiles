@@ -1,7 +1,6 @@
 return function(colors)
-  local ui = colors.desktop
   return {
-    NeominimapBackground = { bg = ui.surfaceContainerLow },
-    NeominimapBorder = { fg = ui.outline, bg = ui.surfaceContainerLow },
+    NeominimapBackground = { bg = colors.background:darkened(0.1) },
+    NeominimapBorder = { link = "FloatBorder" },
   }
 end

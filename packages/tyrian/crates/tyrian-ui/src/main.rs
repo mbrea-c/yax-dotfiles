@@ -5,8 +5,8 @@ use std::fs::File;
 use std::io::{self, BufReader, Write};
 use std::path::Path;
 use tyrian::{
-    Mode, PaletteLimits, Rgb, SAMPLE_BYTES, analyze_seed, analyze_wallpaper,
-    analyze_wallpaper_tuned, configured_default, current_palette, sample_image,
+    Mode, QuantizedRgb, SAMPLE_BYTES, analyze_seed_tuned, analyze_wallpaper_tuned, config::Config,
+    configured_default, current_palette, sample_image,
 };
 
 const PAGE: &str = include_str!("../web/index.html");
@@ -27,6 +27,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         paths.remove(0);
     }
 
+    let defaults = Config::load()?.palette_limits;
     let mut palettes = vec![if serve {
         current_palette()?
     } else {
@@ -34,12 +35,12 @@ fn run() -> Result<(), Box<dyn Error>> {
     }];
     let mut analyses = vec![None];
     for (name, color, mode) in [
-        ("Ocean", Rgb(57, 119, 191), Mode::Dark),
-        ("Copper", Rgb(193, 117, 55), Mode::Dark),
-        ("Overcast", Rgb(128, 128, 128), Mode::Dark),
-        ("Daylight", Rgb(84, 133, 89), Mode::Light),
+        ("Ocean", QuantizedRgb(57, 119, 191), Mode::Dark),
+        ("Copper", QuantizedRgb(193, 117, 55), Mode::Dark),
+        ("Overcast", QuantizedRgb(128, 128, 128), Mode::Dark),
+        ("Daylight", QuantizedRgb(84, 133, 89), Mode::Light),
     ] {
-        let analysis = analyze_seed(color, mode);
+        let analysis = analyze_seed_tuned(color, mode, defaults);
         let mut palette = analysis.palette.clone();
         palette.name = name.into();
         palettes.push(palette);
@@ -55,7 +56,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         };
         pixel.copy_from_slice(&color);
     }
-    let mixed = analyze_wallpaper(&sample, Mode::Dark);
+    let mixed = analyze_wallpaper_tuned(&sample, Mode::Dark, defaults);
     let mut palette = mixed.palette.clone();
     palette.name = "Forest and sky (sample)".into();
     palettes.push(palette);
@@ -65,7 +66,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut samples = vec![(mixed_index, sample.to_vec())];
     let mut initial = None;
     let mut inputs = paths.into_iter();
-    let mut limits = PaletteLimits::default();
+    let mut limits = defaults;
     while let Some(input) = inputs.next() {
         if let Some(role) = input
             .to_str()
@@ -128,11 +129,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         .replace(
             "/* SAMPLE */",
             &serde_json::to_string(
-                &serde_json::json!({ "initial": initial.unwrap_or(0), "samples": samples, "served": serve }),
+                &serde_json::json!({ "initial": initial.unwrap_or(0), "samples": samples, "served": serve, "defaultLimits": defaults }),
             )?,
         );
     if serve {
-        return server::serve(&page);
+        return server::serve(&page, defaults);
     }
     io::stdout().lock().write_all(page.as_bytes())?;
     Ok(())

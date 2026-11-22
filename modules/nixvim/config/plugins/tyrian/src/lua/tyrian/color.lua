@@ -103,11 +103,27 @@ function Color:mixed_hsv(other, ratio)
   return hsv(mix(h, h2, ratio), mix(s, s2, ratio), mix(v, v2, ratio))
 end
 
+local function byte(value)
+  return math.floor(value * 255 + 0.5)
+end
+
+local function linear(channel)
+  local s = byte(channel) / 255
+  return s <= 0.04045 and s / 12.92 or ((s + 0.055) / 1.055) ^ 2.4
+end
+
+local function luminance(color)
+  local r, g, b = color:rgb()
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+end
+
+function Color:contrast(other)
+  local a, b = luminance(self), luminance(other)
+  return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
+end
+
 function Color:out()
   local r, g, b = self:rgb()
-  local function byte(value)
-    return math.floor(value * 255 + 0.5)
-  end
   return ("#%02x%02x%02x"):format(byte(r), byte(g), byte(b))
 end
 

@@ -1,0 +1,9 @@
+[package]
+name = "tyrian-ui"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+tyrian.workspace = true
+serde_json.workspace = true
+tiny_http = "0.12.0"

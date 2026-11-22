@@ -1,11 +1,10 @@
 return function(colors)
-  local ui = colors.desktop
   return {
-    TabLineFill = { bg = ui.surfaceContainerLow },
-    TabLine = { fg = ui.onSurfaceVariant, bg = ui.surfaceContainerHigh },
-    TabLineSel = { fg = ui.onPrimaryContainer, bg = ui.primaryContainer, bold = true },
+    TabLineFill = { bg = colors.background:lightened(0.15) },
+    TabLine = { fg = colors.background, bg = colors.color8 },
+    TabLineSel = { fg = colors.foreground, bg = colors.background, bold = true },
     TabbyFill = { link = "TabLineFill" },
-    TabbyHead = { fg = ui.onSecondaryContainer, bg = ui.secondaryContainer },
+    TabbyHead = { link = "TabLine" },
     TabbyCurrentTab = { link = "TabLineSel" },
     TabbyTab = { link = "TabLine" },
     TabbyTail = { link = "TabbyHead" },

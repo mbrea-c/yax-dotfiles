@@ -1,4 +1,4 @@
-use crate::{Mode, Rgb};
+use crate::{Mode, QuantizedRgb};
 use material_color_utilities::{
     dynamiccolor::{DynamicSchemeBuilder, MaterialDynamicColors, SpecVersion, Variant},
     hct::{Cam16, Hct},
@@ -7,14 +7,14 @@ use material_color_utilities::{
 use std::cell::LazyCell;
 use std::collections::BTreeMap;
 
-pub(crate) type Roles = BTreeMap<String, Rgb>;
+pub(crate) type Roles = BTreeMap<String, QuantizedRgb>;
 
-fn argb(Rgb(r, g, b): Rgb) -> u32 {
+fn argb(QuantizedRgb(r, g, b): QuantizedRgb) -> u32 {
     argb_from_rgb(r, g, b)
 }
 
-fn rgb(value: u32) -> Rgb {
-    Rgb(
+fn rgb(value: u32) -> QuantizedRgb {
+    QuantizedRgb(
         red_from_argb(value),
         green_from_argb(value),
         blue_from_argb(value),
@@ -36,7 +36,7 @@ fn camel_case(name: &str) -> String {
 
 // Caelestia harmonizes its named desktop colors more strongly than Material's
 // standard blend. The terminal palette follows its own hue constraints.
-fn harmonize(from: u32, target: Rgb, tone_boost: f64) -> Rgb {
+fn harmonize(from: u32, target: QuantizedRgb, tone_boost: f64) -> QuantizedRgb {
     let from = Hct::from_int(0xff000000 | from);
     let to = Hct::from_int(argb(target));
     let delta = (to.hue() - from.hue() + 180.0).rem_euclid(360.0) - 180.0;
@@ -56,7 +56,7 @@ const KEY_ALIASES: [(&str, &str); 5] = [
 ];
 
 /// Complete an imported role table, preserving every color supplied by its author.
-pub(crate) fn complete(mut roles: Roles, seed: Rgb, mode: Mode) -> Roles {
+pub(crate) fn complete(mut roles: Roles, seed: QuantizedRgb, mode: Mode) -> Roles {
     let dark = matches!(mode, Mode::Dark);
     let scheme = LazyCell::new(|| {
         DynamicSchemeBuilder::default()

@@ -1,10 +1,20 @@
+local function visual(colors)
+  local fill = colors.background:mixed_rgb(colors.foreground, 0.22)
+  -- Selected comments need an explicit foreground. Prefer normal text, then the ANSI neutrals.
+  for _, text in ipairs({ colors.foreground, colors.white, colors.bright_white, colors.black, colors.bright_black }) do
+    if text:contrast(fill) >= 4.5 then
+      return { fg = text, bg = fill }
+    end
+  end
+  return { fg = colors.background, bg = colors.foreground }
+end
+
 return function(colors)
-  local ui = colors.desktop
   return {
     Normal = { fg = colors.foreground, bg = colors.background },
-    StatusLine = { fg = ui.onSurface, bg = ui.surfaceContainerHigh },
-    StatusLineNC = { fg = ui.onSurfaceVariant, bg = ui.surfaceContainerLow },
-    SignColumn = { fg = ui.outline, bg = ui.surfaceContainerLow },
+    StatusLineNC = { fg = colors.background, bg = colors.color8 },
+    StatusLine = { fg = colors.background, bg = colors.foreground },
+    SignColumn = { bg = colors.background:darkened(0.1), fg = colors.background },
     MsgArea = { fg = colors.foreground, bg = colors.background },
     ModeMsg = { fg = colors.foreground, bg = colors.background },
     MsgSeparator = { fg = colors.foreground, bg = colors.background },
@@ -22,25 +32,24 @@ return function(colors)
     BlinkCmpMenuBorder = { link = "FloatBorder" },
     BlinkCmpSignatureHelpBorder = { link = "FloatBorder" },
     BlinkCmpDocBorder = { link = "FloatBorder" },
-    Pmenu = { link = "NormalFloat" },
-    PmenuSel = { fg = ui.onSecondaryContainer, bg = ui.secondaryContainer },
-    PmenuSbar = { bg = ui.surfaceContainerHighest },
-    PmenuThumb = { bg = ui.outline },
+    Pmenu = { fg = colors.foreground, bg = colors.background },
+    PmenuSel = { fg = colors.background, bg = colors.blue },
+    PmenuSbar = { bg = colors.background:mixed_rgb(colors.foreground, 0.12) },
+    PmenuThumb = { bg = colors.color8 },
     WildMenu = { link = "PmenuSel" },
     Comment = { fg = colors.color8 },
     Folded = { fg = colors.blue, bg = colors.background },
-    FoldColumn = { link = "SignColumn" },
-    LineNr = { link = "SignColumn" },
-    CursorLineNr = { fg = ui.primary, bg = ui.surfaceContainerLow, bold = true },
+    FoldColumn = { fg = colors.blue, bg = colors.background },
+    LineNr = { fg = colors.color8, bg = colors.background:darkened(0.1) },
+    CursorLineNr = { fg = colors.color8:lightened(0.3), bold = true },
     CursorLine = { bg = colors.background:lightened(0.1) },
     CursorColumn = { bg = colors.background },
     -- Floats
-    NormalFloat = { fg = ui.onSurface, bg = ui.surfaceContainerHigh },
-    FloatBorder = { fg = ui.outline, bg = ui.surfaceContainerHigh },
-    FloatTitle = { fg = ui.primary, bg = ui.surfaceContainerHigh, bold = true },
-    WinSeparator = { fg = ui.outline },
-    -- A selection can cover any syntax foreground, including dim comments.
-    Visual = { fg = ui.onPrimaryContainer, bg = ui.primaryContainer },
+    FloatBorder = { fg = colors.color8:lightened(0.15), bg = colors.background:darkened(0.1) },
+    NormalFloat = { fg = colors.foreground, bg = colors.background:darkened(0.1) },
+    FloatTitle = { fg = colors.foreground, bg = colors.background:darkened(0.1), bold = true },
+    WinSeparator = { fg = colors.color8:lightened(0.15) },
+    Visual = visual(colors),
     VisualNOS = { link = "Visual" },
   }
 end

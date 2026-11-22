@@ -20,7 +20,6 @@ function M.colors()
     background = Color.from_hex(palette.background),
     foreground = Color.from_hex(palette.foreground),
     accent = Color.from_hex(palette.accent),
-    desktop = vim.tbl_map(Color.from_hex, palette.desktop),
   }
   for i, value in ipairs(palette.ansi) do
     local color = Color.from_hex(value)

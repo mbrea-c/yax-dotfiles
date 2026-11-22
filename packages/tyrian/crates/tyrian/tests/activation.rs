@@ -84,13 +84,28 @@ fn publishing_commits_then_refreshes_registered_clients() -> Result<(), Box<dyn 
     assert_eq!((kind, method.as_str()), (2, "nvim_command"));
     assert_eq!(args, ["colorscheme tyrian"]);
 
-    fs::write(&hook, "#!/bin/sh\nexit 7\n")?;
+    // Each adapter and custom hook runs once, including those after a failure.
+    for (name, status) in [("kitty", 7), ("caelestia", 0), ("test-client", 0)] {
+        let path = hooks.join(name);
+        fs::write(
+            &path,
+            format!("#!/bin/sh\necho {name} >> \"$XDG_STATE_HOME/calls\"\nexit {status}\n"),
+        )?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    }
     palette.name = "saved despite hook error".into();
     fs::write(tmp.join("selected.json"), serde_json::to_vec(&palette)?)?;
-    let failed = cli(&["publish", "selected.json"])?;
+    let failed = cli(&["event", "scheme", "selected.json"])?;
     assert!(!failed.status.success());
     assert!(String::from_utf8_lossy(&failed.stderr).contains("palette saved"));
     assert_eq!(current()?.name, palette.name);
+    let calls = fs::read_to_string(state.join("calls"))?;
+    let mut names: Vec<_> = calls.lines().collect();
+    names.sort_unstable();
+    assert_eq!(names, ["caelestia", "kitty", "test-client"]);
+    // A pinned selection ignores wallpaper notifications without running any actions.
+    assert!(cli(&["event", "wallpaper", "unused.png"])?.status.success());
+    assert_eq!(fs::read_to_string(state.join("calls"))?, calls);
 
     fs::remove_dir_all(&tmp)?;
     Ok(())

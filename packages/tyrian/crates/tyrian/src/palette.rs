@@ -1,6 +1,19 @@
-use crate::{Rgb, desktop};
+use crate::{QuantizedRgb, desktop};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    fs::File,
+    io::{self, BufReader},
+    path::Path,
+};
+
+pub fn read_palette(path: &Path) -> io::Result<Palette> {
+    Ok(serde_json::from_reader(BufReader::new(File::open(path)?))?)
+}
+
+pub fn default_palette() -> Result<Palette, serde_json::Error> {
+    serde_json::from_str(include_str!("../gruvbox.json"))
+}
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -14,13 +27,13 @@ pub enum Mode {
 pub struct Palette {
     pub name: String,
     pub mode: Mode,
-    pub background: Rgb,
-    pub foreground: Rgb,
-    pub accent: Rgb,
-    pub ansi: [Rgb; 16],
-    pub desktop: BTreeMap<String, Rgb>,
+    pub background: QuantizedRgb,
+    pub foreground: QuantizedRgb,
+    pub accent: QuantizedRgb,
+    pub ansi: [QuantizedRgb; 16],
+    pub desktop: BTreeMap<String, QuantizedRgb>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub seeds: Vec<Rgb>,
+    pub seeds: Vec<QuantizedRgb>,
 }
 
 #[derive(Deserialize)]
@@ -28,14 +41,14 @@ pub struct Palette {
 struct PaletteFile {
     name: String,
     mode: Mode,
-    background: Rgb,
-    foreground: Rgb,
-    accent: Rgb,
-    ansi: [Rgb; 16],
+    background: QuantizedRgb,
+    foreground: QuantizedRgb,
+    accent: QuantizedRgb,
+    ansi: [QuantizedRgb; 16],
     #[serde(default)]
-    desktop: BTreeMap<String, Rgb>,
+    desktop: BTreeMap<String, QuantizedRgb>,
     #[serde(default)]
-    seeds: Vec<Rgb>,
+    seeds: Vec<QuantizedRgb>,
 }
 
 impl TryFrom<PaletteFile> for Palette {
@@ -67,7 +80,7 @@ impl TryFrom<PaletteFile> for Palette {
 }
 
 impl Palette {
-    pub fn wallpaper(seed: Rgb, mode: Mode) -> Self {
+    pub fn wallpaper(seed: QuantizedRgb, mode: Mode) -> Self {
         crate::analyze_seed(seed, mode).palette
     }
 
@@ -107,7 +120,11 @@ mod tests {
 
     #[test]
     fn wallpaper_keeps_text_readable_and_default_ansi_families_distinct() {
-        for seed in [Rgb(128, 128, 128), Rgb(24, 90, 220), Rgb(245, 80, 10)] {
+        for seed in [
+            QuantizedRgb(128, 128, 128),
+            QuantizedRgb(24, 90, 220),
+            QuantizedRgb(245, 80, 10),
+        ] {
             for mode in [Mode::Dark, Mode::Light] {
                 let palette = Palette::wallpaper(seed, mode);
                 assert!(palette.foreground.contrast(palette.background) >= 4.5);
@@ -145,7 +162,7 @@ mod tests {
         legacy.as_object_mut().unwrap().remove("desktop");
         let palette: Palette = serde_json::from_value(legacy.clone()).unwrap();
         assert!(palette.seeds.is_empty());
-        assert_eq!(palette.ansi[1], Rgb(251, 73, 52));
+        assert_eq!(palette.ansi[1], QuantizedRgb(251, 73, 52));
         let generated = &palette.desktop;
         assert_ne!(generated["secondary"], palette.ansi[6]);
         assert!(generated["onPrimary"].contrast(generated["primary"]) >= 4.5);

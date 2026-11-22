@@ -1,6 +1,6 @@
 # Tyrian
 
-A standalone Rust CLI for selecting and generating desktop and ANSI colors. The built-in default lives in `gruvbox.json`. Any preset can use the same JSON format.
+Tyrian selects and generates desktop and ANSI colors. The Cargo workspace has two sibling packages. [`crates/tyrian`](crates/tyrian) contains the library and CLI, and [`crates/tyrian-ui`](crates/tyrian-ui) contains Studio. The built-in default lives in [`gruvbox.json`](crates/tyrian/gruvbox.json). Any preset can use the same JSON format.
 
 ```sh
 nix run .#tyrian -- default
@@ -30,13 +30,28 @@ Background and foreground have their own slightly tinted anchors for each mode. 
 | Background | 180° | 0.04 | 0.03 |
 | Foreground | 65° | 0.03 | 0.04 |
 
-Override any group with `--ansi H,C,L`, `--background H,C,L`, or `--foreground H,C,L`. Use `15,64%,0.46` for an anchor-relative chroma allowance or `15,0.12,0.45` for a fixed OKLCH distance. For example, `tyrian wallpaper firewatch.jpg --ansi 18,0.15,0.32 --background 180,0.04,0.02` keeps the wallpaper's olive background dark while leaving more room for the ANSI shades.
+Set persistent limits in `$XDG_CONFIG_HOME/tyrian/config.json`. For example, this changes the ANSI chroma allowance and the background hue allowance. Omitted coordinates inherit the defaults for their own role.
+
+```json
+{
+  "paletteLimits": {
+    "ansi": { "chroma": "55%" },
+    "background": { "hue": 120 }
+  }
+}
+```
+
+Home Manager exposes the same fields under `kiln.tyrian.paletteLimits`. Wallpaper events, `tyrian wallpaper`, and Studio use these settings. Studio reads them at launch and uses them when you reset a role's sliders.
+
+For one generation, override any group with `--ansi H,C,L`, `--background H,C,L`, or `--foreground H,C,L`. Use `15,64%,0.46` for an anchor-relative chroma allowance or `15,0.12,0.45` for a fixed OKLCH distance. For example, `tyrian wallpaper firewatch.jpg --ansi 18,0.15,0.32 --background 180,0.04,0.02` keeps the wallpaper's olive background dark while leaving more room for the ANSI shades.
 
 Home Manager sets the default once with `kiln.tyrian.defaultPalette` and installs it as `$XDG_CONFIG_HOME/tyrian/default.json`. `tyrian default` reads that file and falls back to the bundled Gruvbox preset. `tyrian current` first looks for `$XDG_STATE_HOME/tyrian/active.json`, then the legacy `palette/active.json` in the same state directory, then the default.
 
 ### Applying a palette
 
-Run `tyrian publish palette.json`, or click **Apply palette** on a preview in the running Studio. Both atomically save the same JSON, pin that selection, and tell local clients to read it. A refresh error is reported after the palette has been saved. New instances always read the current selection.
+Tyrian accepts two [triggers](crates/tyrian/src/triggers/mod.rs). `tyrian event wallpaper IMAGE [THUMBNAIL]` follows the displayed wallpaper when enabled. `tyrian event scheme PALETTE.json`, `tyrian publish PALETTE.json`, and Studio’s **Apply palette** all select a specific scheme. Both CLI forms accept `-` for a scheme on standard input.
+
+The [actions](crates/tyrian/src/actions/mod.rs) commit the selection under a lock, then reload Neovim, reload Kitty, render Caelestia, and run any additional publish hooks. Kitty and Caelestia use their installed adapters. Tyrian attempts every client refresh and reports errors together.
 
 - The local Nixvim plugin installs the native `:colorscheme tyrian`. Each opted-in editor advertises its Unix RPC address under `$XDG_RUNTIME_DIR/tyrian/nvim` (under the state directory if no runtime directory is set). Publishing asks each editor to run that same colorscheme command. Highlight modules receive named and numbered color objects. For example, `colors.red:lightened(0.3):saturated(0.3)` derives an error shade, and `:out()` gives its hex value.
 - Kitty uses a native `geninclude` that runs `tyrian kitty` for its foreground, background, cursor, and 16 ANSI colors. Home Manager installs a reload hook in `$XDG_CONFIG_HOME/tyrian/after-publish.d/` that sends `SIGUSR1` to the user's Kitty instances. Tyrian runs executable files in this directory after publishing.
@@ -46,6 +61,8 @@ Run `tyrian publish palette.json`, or click **Apply palette** on a preview in th
 Enable **Follow wallpaper** in the running Studio or run `tyrian follow-wallpaper on`. Tyrian immediately samples the current Caelestia wallpaper and follows subsequent selections, including EUMETSAT updates. It keeps the active palette's light or dark mode. Animated videos use Caelestia's thumbnail. With no wallpaper yet, the current palette stays active until the first selection.
 
 Choosing a palette in Studio, publishing a JSON file, or choosing a built-in Caelestia preset pins that palette across wallpaper changes and restarts. `tyrian follow-wallpaper off` pins the current colors. Running `tyrian follow-wallpaper` prints the effective setting.
+
+The Rust schema for `config.json` and the generation defaults for the CLI and Studio live in [`config.rs`](crates/tyrian/src/config.rs).
 
 The declarative default is `kiln.tyrian.followWallpaper` (initially `false`). Standalone installations can set `{"followWallpaper": true}` in `$XDG_CONFIG_HOME/tyrian/config.json`. Run `tyrian follow-wallpaper config` to discard a runtime choice and use the configured default again.
 

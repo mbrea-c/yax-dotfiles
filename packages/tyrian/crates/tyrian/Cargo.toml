@@ -1,0 +1,16 @@
+[package]
+name = "tyrian"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy_color = { version = "0.20.1", default-features = false, features = [
+    "libm",
+] }
+clap = { version = "4", features = ["derive"] }
+material-color-utilities = "1.0.0-dev.18"
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rmp-serde = "1.3"

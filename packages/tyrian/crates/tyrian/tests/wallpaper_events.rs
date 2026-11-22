@@ -132,6 +132,33 @@ fn fixed_follow_and_configured_selections_survive_wallpaper_events() {
 }
 
 #[test]
+fn wallpaper_events_and_cli_share_configured_limits_with_local_flag_overrides() {
+    let d = Desktop::new();
+    let image = d.0.join("sample.ppm");
+    fs::write(&image, b"P3\n1 1\n255\n48 96 128\n").unwrap();
+    let image = image.to_str().unwrap();
+    let cli = |flags: &[&str]| -> Value {
+        let mut args = vec!["wallpaper", image];
+        args.extend_from_slice(flags);
+        serde_json::from_slice(&d.run(&args).stdout).unwrap()
+    };
+    let flags = ["--ansi", "22,50%,0.38"];
+    let overridden = cli(&flags);
+    let locked = cli(&["--ansi", "0,0,0"]);
+    assert_ne!(overridden["ansi"], locked["ansi"]);
+    fs::write(
+        d.0.join("config/tyrian/config.json"),
+        r#"{"followWallpaper":true,"paletteLimits":{"ansi":{"hue":0,"chroma":"0%","lightness":0}}}"#,
+    ).unwrap();
+    assert_eq!(cli(&[]), locked);
+    assert_eq!(cli(&flags), overridden);
+    d.display(Path::new(image));
+    d.run(&["event", "wallpaper", image]);
+    assert_eq!(d.current()["ansi"], locked["ansi"]);
+    assert_eq!(cli(&[]), locked);
+}
+
+#[test]
 fn sync_upgrades_an_existing_pin_without_inventing_seeds_or_pinning_the_default() {
     let d = Desktop::new();
     let active = d.0.join("state/tyrian/active.json");

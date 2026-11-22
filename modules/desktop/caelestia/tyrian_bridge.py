@@ -73,7 +73,7 @@ def import_preset(source):
     elif source["name"] == "tyrian":
         tyrian("sync")
     else:
-        tyrian("publish", "-", input=json.dumps(as_palette(source)))
+        tyrian("event", "scheme", "-", input=json.dumps(as_palette(source)))
         paths.atomic_dump(LAST_PRESET, source)
 
 

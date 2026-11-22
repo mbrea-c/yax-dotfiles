@@ -1,22 +1,64 @@
-use crate::{Mode, Palette, Rgb, oklab::shade};
+use crate::config::{AnchorLimits, PaletteLimits};
+use crate::{Mode, Palette, QuantizedRgb};
 use bevy_color::{Oklaba, Oklcha, color_difference::EuclideanDistance};
 use serde::Serialize;
-use std::cmp::Reverse;
+use std::{
+    cmp::Reverse,
+    error::Error,
+    fs::File,
+    path::Path,
+    process::{Command, Stdio},
+};
 
 pub const SAMPLE_SIDE: usize = 32;
 pub const SAMPLE_BYTES: usize = SAMPLE_SIDE * SAMPLE_SIDE * 3;
+
+pub fn sample_image(path: &Path) -> Result<[u8; SAMPLE_BYTES], Box<dyn Error>> {
+    let image = File::open(path)?;
+    let result = Command::new(option_env!("TYRIAN_MAGICK").unwrap_or("magick"))
+        .args([
+            "-[0]",
+            "-auto-orient",
+            "-colorspace",
+            "sRGB",
+            "-background",
+            "#808080",
+            "-alpha",
+            "remove",
+            "-resize",
+            &format!("{SAMPLE_SIDE}x{SAMPLE_SIDE}!"),
+            "-depth",
+            "8",
+            "rgb:-",
+        ])
+        .stdin(Stdio::from(image))
+        .output()?;
+    if !result.status.success() {
+        return Err(format!(
+            "ImageMagick failed: {}",
+            String::from_utf8_lossy(&result.stderr).trim()
+        )
+        .into());
+    }
+    let pixels: [u8; SAMPLE_BYTES] = result
+        .stdout
+        .try_into()
+        .map_err(|_| "unexpected number of pixels from ImageMagick")?;
+    Ok(pixels)
+}
+
 const MAX_SEEDS: usize = 6;
 const MERGE_DISTANCE: f32 = 0.075;
 const NEUTRAL_CHROMA: f32 = 0.005;
 const ANSI_CONTRAST: f64 = 4.8;
 
-const ANCHORS: [(&str, Rgb); 6] = [
-    ("Red", Rgb(255, 0, 0)),
-    ("Green", Rgb(0, 255, 0)),
-    ("Yellow", Rgb(255, 255, 0)),
-    ("Blue", Rgb(0, 0, 255)),
-    ("Magenta", Rgb(255, 0, 255)),
-    ("Cyan", Rgb(0, 255, 255)),
+const ANCHORS: [(&str, QuantizedRgb); 6] = [
+    ("Red", QuantizedRgb(255, 0, 0)),
+    ("Green", QuantizedRgb(0, 255, 0)),
+    ("Yellow", QuantizedRgb(255, 255, 0)),
+    ("Blue", QuantizedRgb(0, 0, 255)),
+    ("Magenta", QuantizedRgb(255, 0, 255)),
+    ("Cyan", QuantizedRgb(0, 255, 255)),
 ];
 
 #[derive(Clone, Copy, Default)]
@@ -33,15 +75,15 @@ impl Bin {
         self.pixels += other.pixels;
     }
 
-    fn color(self) -> Rgb {
+    fn color(self) -> QuantizedRgb {
         let [r, g, b] = self.sum.map(|channel| (channel / self.pixels) as u8);
-        Rgb(r, g, b)
+        QuantizedRgb(r, g, b)
     }
 }
 
 #[derive(Serialize)]
 struct Seed {
-    color: Rgb,
+    color: QuantizedRgb,
     pixels: u32,
     // Distance to the nearest earlier pick. The dominant seed is chosen by coverage alone.
     separation: Option<f32>,
@@ -50,7 +92,7 @@ struct Seed {
 }
 
 impl Seed {
-    fn new(color: Rgb, pixels: u32) -> Self {
+    fn new(color: QuantizedRgb, pixels: u32) -> Self {
         Self {
             color,
             pixels,
@@ -119,151 +161,6 @@ fn hue_delta(from: f64, to: f64) -> f64 {
     (to - from + 180.0).rem_euclid(360.0) - 180.0
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum ChromaLimit {
-    Absolute(f64),
-    Percent(f64),
-}
-
-impl ChromaLimit {
-    fn at(self, anchor_chroma: f64) -> f64 {
-        match self {
-            Self::Absolute(delta) => delta,
-            Self::Percent(percent) => anchor_chroma * percent / 100.0,
-        }
-    }
-}
-
-impl Serialize for ChromaLimit {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::Absolute(value) => serializer.serialize_f64(*value),
-            Self::Percent(value) => serializer.collect_str(&format_args!("{value}%")),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Serialize)]
-pub struct Tuning {
-    hue: f64,
-    chroma: ChromaLimit,
-    lightness: f64,
-}
-
-impl Tuning {
-    pub fn new(hue: f64, chroma: f64, lightness: f64) -> Option<Self> {
-        Self::validated(hue, ChromaLimit::Absolute(chroma), lightness)
-    }
-
-    fn validated(hue: f64, chroma: ChromaLimit, lightness: f64) -> Option<Self> {
-        let valid_chroma = match chroma {
-            ChromaLimit::Absolute(value) => (0.0..=0.4).contains(&value),
-            ChromaLimit::Percent(value) => (0.0..=100.0).contains(&value),
-        };
-        ((0.0..=180.0).contains(&hue) && valid_chroma && (0.0..=1.0).contains(&lightness))
-            .then_some(Self {
-                hue,
-                chroma,
-                lightness,
-            })
-    }
-
-    pub fn from_percent(hue: u16, chroma: u16, lightness: u16) -> Option<Self> {
-        // The original Studio influence sliders used percentages of these absolute limits.
-        if [hue, chroma, lightness].into_iter().any(|v| v > 200) {
-            return None;
-        }
-        Self::new(
-            15.0 * f64::from(hue) / 100.0,
-            0.12 * f64::from(chroma) / 100.0,
-            0.45 * f64::from(lightness) / 100.0,
-        )
-    }
-
-    fn at(self, anchor_chroma: f64) -> Shift {
-        Shift {
-            hue: self.hue,
-            chroma: self.chroma.at(anchor_chroma),
-            lightness: self.lightness,
-        }
-    }
-}
-
-impl std::str::FromStr for Tuning {
-    type Err = &'static str;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        let error = "expected hue,chroma,lightness with hue 0..180, chroma 0..0.4 or 0%..100%, and lightness 0..1";
-        let mut parts = value.split(',');
-        let hue = parts.next().and_then(|s| s.parse().ok()).ok_or(error)?;
-        let chroma = parts.next().ok_or(error)?;
-        let chroma = match chroma.strip_suffix('%') {
-            Some(percent) => ChromaLimit::Percent(percent.parse().map_err(|_| error)?),
-            None => ChromaLimit::Absolute(chroma.parse().map_err(|_| error)?),
-        };
-        let lightness = parts.next().and_then(|s| s.parse().ok()).ok_or(error)?;
-        if parts.next().is_some() {
-            return Err(error);
-        }
-        Self::validated(hue, chroma, lightness).ok_or(error)
-    }
-}
-
-impl Default for Tuning {
-    fn default() -> Self {
-        Self {
-            hue: 15.0,
-            chroma: ChromaLimit::Percent(64.0),
-            lightness: 0.46,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct PaletteLimits {
-    pub ansi: Tuning,
-    pub background: Tuning,
-    pub foreground: Tuning,
-}
-
-impl PaletteLimits {
-    pub fn role_mut(&mut self, role: &str) -> Option<&mut Tuning> {
-        match role {
-            "ansi" => Some(&mut self.ansi),
-            "background" => Some(&mut self.background),
-            "foreground" => Some(&mut self.foreground),
-            _ => None,
-        }
-    }
-}
-
-impl Default for PaletteLimits {
-    fn default() -> Self {
-        Self {
-            ansi: Tuning::default(),
-            background: Tuning {
-                hue: 180.0,
-                chroma: ChromaLimit::Absolute(0.04),
-                lightness: 0.03,
-            },
-            foreground: Tuning {
-                hue: 65.0,
-                chroma: ChromaLimit::Absolute(0.03),
-                lightness: 0.04,
-            },
-        }
-    }
-}
-
-impl From<Tuning> for PaletteLimits {
-    fn from(ansi: Tuning) -> Self {
-        Self {
-            ansi,
-            ..Self::default()
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 struct Shift {
     hue: f64,
@@ -310,11 +207,11 @@ fn fits(value: f64, bounds: (f64, f64), cap: f64, rounding: f64) -> bool {
 #[derive(Serialize)]
 struct AnsiMatch {
     family: &'static str,
-    anchor: Rgb,
+    anchor: QuantizedRgb,
     candidate: usize,
     distance: f32,
-    normal: Rgb,
-    bright: Rgb,
+    normal: QuantizedRgb,
+    bright: QuantizedRgb,
     normal_shift: Shift,
     bright_shift: Shift,
     normal_contrast: f64,
@@ -323,15 +220,21 @@ struct AnsiMatch {
 
 #[derive(Serialize)]
 struct SurfaceMatch {
-    anchor: Rgb,
+    anchor: QuantizedRgb,
     candidate: usize,
-    color: Rgb,
+    color: QuantizedRgb,
     shift: Shift,
-    limits: Tuning,
+    limits: AnchorLimits,
 }
 
 impl SurfaceMatch {
-    fn build(anchor: Rgb, seeds: &[Seed], candidate: usize, limits: Tuning, against: Rgb) -> Self {
+    fn build(
+        anchor: QuantizedRgb,
+        seeds: &[Seed],
+        candidate: usize,
+        limits: AnchorLimits,
+        against: QuantizedRgb,
+    ) -> Self {
         let color = project(
             anchor,
             &seeds[candidate],
@@ -352,11 +255,11 @@ impl SurfaceMatch {
 #[derive(Serialize)]
 pub struct WallpaperAnalysis {
     pub palette: Palette,
-    seed: Rgb,
+    seed: QuantizedRgb,
     sampled_pixels: usize,
     candidates: Vec<Seed>,
     matches: [AnsiMatch; 6],
-    limits: Tuning,
+    limits: AnchorLimits,
     background_match: SurfaceMatch,
     foreground_match: SurfaceMatch,
 }
@@ -378,12 +281,12 @@ pub fn analyze_wallpaper_tuned(
     )
 }
 
-pub fn analyze_seed(seed: Rgb, mode: Mode) -> WallpaperAnalysis {
+pub fn analyze_seed(seed: QuantizedRgb, mode: Mode) -> WallpaperAnalysis {
     analyze_seed_tuned(seed, mode, PaletteLimits::default())
 }
 
 pub fn analyze_seed_tuned(
-    seed: Rgb,
+    seed: QuantizedRgb,
     mode: Mode,
     limits: impl Into<PaletteLimits>,
 ) -> WallpaperAnalysis {
@@ -401,19 +304,29 @@ fn closest_seed(anchor: Oklaba, seeds: &[Seed]) -> (usize, f32) {
 
 enum Projection {
     Ansi,
-    Bright { normal: Rgb, contrast: f64 },
+    Bright { normal: QuantizedRgb, contrast: f64 },
     Surface,
 }
 
 // Find the closest encodable shade to the seed that meets the role's contrast
 // target. If the bounds prevent reaching it, prefer the best contrast available.
-fn project(anchor: Rgb, seed: &Seed, caps: Tuning, background: Rgb, projection: Projection) -> Rgb {
+fn project(
+    anchor: QuantizedRgb,
+    seed: &Seed,
+    limits: AnchorLimits,
+    background: QuantizedRgb,
+    projection: Projection,
+) -> QuantizedRgb {
     let origin = Oklaba::from(anchor);
     let anchor_lch = Oklcha::from(origin);
     let anchor_h = f64::from(anchor_lch.hue);
     let anchor_c = f64::from(anchor_lch.chroma);
     let anchor_l = f64::from(anchor_lch.lightness);
-    let caps = caps.at(anchor_c);
+    let caps = Shift {
+        hue: limits.hue,
+        chroma: limits.chroma.at(anchor_c),
+        lightness: limits.lightness,
+    };
     if caps.hue == 0.0 && caps.chroma == 0.0 && caps.lightness == 0.0 {
         return anchor;
     }
@@ -444,7 +357,11 @@ fn project(anchor: Rgb, seed: &Seed, caps: Tuning, background: Rgb, projection: 
     // Keep the same hue family and respect the configured lightness cap.
     let contrast_travel = match projection {
         Projection::Surface => 0.0,
-        _ if background.contrast(Rgb::WHITE) >= background.contrast(Rgb::BLACK) => caps.lightness,
+        _ if background.contrast(QuantizedRgb::WHITE)
+            >= background.contrast(QuantizedRgb::BLACK) =>
+        {
+            caps.lightness
+        }
         _ => -caps.lightness,
     };
     let light_travel = (
@@ -458,7 +375,7 @@ fn project(anchor: Rgb, seed: &Seed, caps: Tuning, background: Rgb, projection: 
     let mut min_chroma = anchor_c.min(target_c);
     let max_chroma = anchor_c.max(target_c);
     let ideal_lch = Oklcha::from(ideal);
-    let rank = |rgb: Rgb, lab: Oklaba| {
+    let rank = |rgb: QuantizedRgb, lab: Oklaba| {
         (
             (contrast_goal - rgb.contrast(background)).max(0.0),
             lab.distance(&ideal),
@@ -495,7 +412,11 @@ fn project(anchor: Rgb, seed: &Seed, caps: Tuning, background: Rgb, projection: 
                 let l = light_range.0 + f64::from(li) * light_step;
                 for ci in 0..=chroma_steps {
                     let chroma = start_c + span * f64::from(ci) / f64::from(chroma_steps);
-                    let rgb = shade(Oklcha::lch(l as f32, chroma as f32, hue as f32));
+                    let rgb = QuantizedRgb::from_oklch_gamut_mapped(Oklcha::lch(
+                        l as f32,
+                        chroma as f32,
+                        hue as f32,
+                    ));
                     let lab = Oklaba::from(rgb);
                     let actual = Shift::between(anchor_lch, lab.into());
                     let chroma_bounds = (min_chroma - anchor_c, max_chroma - anchor_c);
@@ -551,8 +472,16 @@ fn synthesize(
     let seed = candidates[0].color;
     // Slightly tinted anchors give even a locked hue a reproducible direction.
     let (base, text, ink) = match mode {
-        Mode::Dark => (Rgb(16, 18, 25), Rgb(182, 181, 173), Rgb::WHITE),
-        Mode::Light => (Rgb(249, 246, 238), Rgb(65, 64, 72), Rgb::BLACK),
+        Mode::Dark => (
+            QuantizedRgb(16, 18, 25),
+            QuantizedRgb(182, 181, 173),
+            QuantizedRgb::WHITE,
+        ),
+        Mode::Light => (
+            QuantizedRgb(249, 246, 238),
+            QuantizedRgb(65, 64, 72),
+            QuantizedRgb::BLACK,
+        ),
     };
     let background_match = SurfaceMatch::build(base, &candidates, 0, limits.background, text);
     let background = background_match.color;
@@ -641,8 +570,14 @@ mod tests {
             seeds.iter().map(|s| s.color).collect::<Vec<_>>()
         );
         assert_eq!(seeds.len(), 3);
-        assert_eq!((seeds[0].color, seeds[0].pixels), (Rgb(72, 72, 72), 770));
-        assert_eq!((seeds[1].color, seeds[1].pixels), (Rgb(255, 250, 55), 12));
+        assert_eq!(
+            (seeds[0].color, seeds[0].pixels),
+            (QuantizedRgb(72, 72, 72), 770)
+        );
+        assert_eq!(
+            (seeds[1].color, seeds[1].pixels),
+            (QuantizedRgb(255, 250, 55), 12)
+        );
         assert_eq!(seeds[0].separation, None);
         for i in 1..seeds.len() {
             let (_, nearest) = closest_seed(seeds[i].lab, &seeds[..i]);
@@ -653,8 +588,8 @@ mod tests {
     #[test]
     fn nearest_seed_uses_oklab_distance_including_neutrals() {
         let anchor = Oklaba::from(ANCHORS[0].1);
-        let dark_red = Rgb(40, 0, 0);
-        for closer in [Rgb(255, 70, 45), Rgb(135, 135, 135)] {
+        let dark_red = QuantizedRgb(40, 0, 0);
+        for closer in [QuantizedRgb(255, 70, 45), QuantizedRgb(135, 135, 135)] {
             let seeds = [Seed::new(dark_red, 1000), Seed::new(closer, 4)];
             let (index, distance) = closest_seed(anchor, &seeds);
             assert_eq!(index, 1);
@@ -666,9 +601,10 @@ mod tests {
 
     #[test]
     fn zero_limits_return_the_literal_anchors_in_both_modes() {
-        let seed = Rgb(29, 60, 109);
+        let seed = QuantizedRgb(29, 60, 109);
         for mode in [Mode::Dark, Mode::Light] {
-            let analysis = analyze_seed_tuned(seed, mode, Tuning::new(0.0, 0.0, 0.0).unwrap());
+            let analysis =
+                analyze_seed_tuned(seed, mode, AnchorLimits::new(0.0, 0.0, 0.0).unwrap());
             let anchors = ANCHORS.map(|(_, rgb)| rgb);
             assert_eq!(analysis.palette.ansi[1..7], anchors);
             assert_eq!(analysis.palette.ansi[9..15], anchors);
@@ -683,14 +619,14 @@ mod tests {
 
     #[test]
     fn independent_limits_hold_on_final_rgb_for_both_ansi_rows() {
-        let seed = Rgb(193, 117, 55);
+        let seed = QuantizedRgb(193, 117, 55);
         for (h, c, l) in [
             (9.0, 0.04, 0.08),
             (0.0, 0.10, 0.15),
             (22.0, 0.0, 0.18),
             (33.0, 0.10, 0.0),
         ] {
-            let limits = Tuning::new(h, c, l).unwrap();
+            let limits = AnchorLimits::new(h, c, l).unwrap();
             for mode in [Mode::Dark, Mode::Light] {
                 let analysis = analyze_seed_tuned(seed, mode, limits);
                 assert!(
@@ -726,11 +662,19 @@ mod tests {
 
     #[test]
     fn surface_limits_pin_each_role_independently_in_both_modes() {
-        let zero = Tuning::new(0.0, 0.0, 0.0).unwrap();
-        let seed = Rgb(196, 111, 62);
+        let zero = AnchorLimits::new(0.0, 0.0, 0.0).unwrap();
+        let seed = QuantizedRgb(196, 111, 62);
         for (mode, base, text) in [
-            (Mode::Dark, Rgb(16, 18, 25), Rgb(182, 181, 173)),
-            (Mode::Light, Rgb(249, 246, 238), Rgb(65, 64, 72)),
+            (
+                Mode::Dark,
+                QuantizedRgb(16, 18, 25),
+                QuantizedRgb(182, 181, 173),
+            ),
+            (
+                Mode::Light,
+                QuantizedRgb(249, 246, 238),
+                QuantizedRgb(65, 64, 72),
+            ),
         ] {
             let ordinary = analyze_seed(seed, mode).palette;
             let pinned_bg = analyze_seed_tuned(
@@ -775,14 +719,14 @@ mod tests {
 
     #[test]
     fn background_can_follow_a_distant_hue_and_both_surfaces_respect_their_caps() {
-        let seed = Rgb(192, 100, 46);
-        let foreground = Tuning::new(18.0, 0.02, 0.07).unwrap();
+        let seed = QuantizedRgb(192, 100, 46);
+        let foreground = AnchorLimits::new(18.0, 0.02, 0.07).unwrap();
         let generate = |hue| {
             analyze_seed_tuned(
                 seed,
                 Mode::Dark,
                 PaletteLimits {
-                    background: Tuning::new(hue, 0.04, 0.03).unwrap(),
+                    background: AnchorLimits::new(hue, 0.04, 0.03).unwrap(),
                     foreground,
                     ..PaletteLimits::default()
                 },
@@ -819,13 +763,13 @@ mod tests {
 
     #[test]
     fn text_stays_readable_with_wide_surface_limits() {
-        let wide = Tuning::new(180.0, 0.4, 1.0).unwrap();
+        let wide = AnchorLimits::new(180.0, 0.4, 1.0).unwrap();
         for mode in [Mode::Dark, Mode::Light] {
             for seed in [
-                Rgb::BLACK,
-                Rgb::WHITE,
-                Rgb(128, 128, 128),
-                Rgb(148, 77, 166),
+                QuantizedRgb::BLACK,
+                QuantizedRgb::WHITE,
+                QuantizedRgb(128, 128, 128),
+                QuantizedRgb(148, 77, 166),
             ] {
                 let palette = analyze_seed_tuned(
                     seed,
@@ -847,17 +791,17 @@ mod tests {
     fn brightness_allows_movement_in_the_seed_direction_and_stops_at_the_seed() {
         let anchor = ANCHORS[0].1;
         let origin = Oklaba::from(anchor);
-        for color in [Rgb(128, 30, 24), Rgb(255, 160, 140)] {
+        for color in [QuantizedRgb(128, 30, 24), QuantizedRgb(255, 160, 140)] {
             let seed = Seed::new(color, 1);
             let generate = |limit| {
                 project(
                     anchor,
                     &seed,
-                    Tuning::new(180.0, 0.4, limit).unwrap(),
+                    AnchorLimits::new(180.0, 0.4, limit).unwrap(),
                     if color.0 < 255 {
-                        Rgb::WHITE
+                        QuantizedRgb::WHITE
                     } else {
-                        Rgb::BLACK
+                        QuantizedRgb::BLACK
                     },
                     Projection::Ansi,
                 )
@@ -872,13 +816,13 @@ mod tests {
             assert_eq!(generate(1.0), color);
         }
         let seed = Seed::new(anchor, 1);
-        let wide = Tuning::new(120.0, 0.3, 0.9).unwrap();
+        let wide = AnchorLimits::new(120.0, 0.3, 0.9).unwrap();
         assert_eq!(
             project(
                 anchor,
                 &seed,
                 wide,
-                Rgb::BLACK,
+                QuantizedRgb::BLACK,
                 Projection::Bright {
                     normal: anchor,
                     contrast: ANSI_CONTRAST
@@ -894,7 +838,7 @@ mod tests {
             // These grays include lightnesses close to pure red, cyan and yellow,
             // where rounding the projected chroma used to return the raw anchor.
             for gray in [16, 128, 132, 136, 224, 244] {
-                let analysis = analyze_seed(Rgb(gray, gray, gray), mode);
+                let analysis = analyze_seed(QuantizedRgb(gray, gray, gray), mode);
                 for entry in analysis.matches {
                     let anchor = Oklcha::from(entry.anchor);
                     for shade in [entry.normal, entry.bright] {
@@ -909,8 +853,8 @@ mod tests {
                 }
             }
             let green = match mode {
-                Mode::Dark => Rgb(84, 205, 100),
-                Mode::Light => Rgb(25, 112, 44),
+                Mode::Dark => QuantizedRgb(84, 205, 100),
+                Mode::Light => QuantizedRgb(25, 112, 44),
             };
             assert_eq!(analyze_seed(green, mode).palette.ansi[2], green);
         }
@@ -919,8 +863,8 @@ mod tests {
     #[test]
     fn default_text_and_ansi_balance_on_dark_and_light_surfaces() {
         for (seed, mode) in [
-            (Rgb(23, 34, 53), Mode::Dark),
-            (Rgb(223, 223, 223), Mode::Light),
+            (QuantizedRgb(23, 34, 53), Mode::Dark),
+            (QuantizedRgb(223, 223, 223), Mode::Light),
         ] {
             let analysis = analyze_seed(seed, mode);
             let text_contrast = analysis
@@ -941,7 +885,7 @@ mod tests {
     }
 
     #[test]
-    fn gray_seed_preserves_the_anchors_hues_and_default_limit_units() {
+    fn gray_seed_preserves_the_anchor_hues() {
         let analysis = analyze_wallpaper(&[128; SAMPLE_BYTES], Mode::Light);
         assert_eq!(analysis.candidates.len(), 1);
         assert_eq!(analysis.candidates[0].pixels, 1024);
@@ -949,12 +893,5 @@ mod tests {
             assert!(entry.normal_shift.hue.abs() <= 0.35);
             assert!(entry.bright_shift.hue.abs() <= 0.35);
         }
-        let explicit: Tuning = "15,64%,0.46".parse().unwrap();
-        assert_eq!(explicit.chroma, Tuning::default().chroma);
-        let legacy = Tuning::from_percent(100, 100, 100).unwrap();
-        assert_eq!(legacy.chroma, ChromaLimit::Absolute(0.12));
-        assert_eq!((legacy.hue, legacy.lightness), (15.0, 0.45));
-        assert!(Tuning::new(12.0, f64::NAN, 0.3).is_none());
-        assert!(Tuning::from_percent(201, 100, 100).is_none());
     }
 }
