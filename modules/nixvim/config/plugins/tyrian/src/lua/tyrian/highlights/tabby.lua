@@ -1,8 +1,10 @@
 return function(colors)
+  local surface = colors.surfaces
+  local accent = colors.accent:contrast(surface.panel) >= 4.5 and colors.accent or colors.foreground
   return {
-    TabLineFill = { bg = colors.background:lightened(0.15) },
-    TabLine = { fg = colors.background, bg = colors.color8 },
-    TabLineSel = { fg = colors.foreground, bg = colors.background, bold = true },
+    TabLineFill = { bg = surface.gutter },
+    TabLine = { fg = colors.foreground, bg = surface.gutter },
+    TabLineSel = { fg = accent, bg = surface.panel, bold = true },
     TabbyFill = { link = "TabLineFill" },
     TabbyHead = { link = "TabLine" },
     TabbyCurrentTab = { link = "TabLineSel" },

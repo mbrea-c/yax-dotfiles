@@ -1,6 +1,17 @@
+mod accent;
+mod ansi;
+mod projection;
+mod reference;
+
+use self::{
+    accent::AccentAnalysis,
+    ansi::AnsiMatch,
+    projection::{Projection, Shift, project},
+    reference::FAMILIES,
+};
 use crate::config::{AnchorLimits, PaletteLimits};
 use crate::{Mode, Palette, QuantizedRgb};
-use bevy_color::{Oklaba, Oklcha, color_difference::EuclideanDistance};
+use bevy_color::{Oklaba, color_difference::EuclideanDistance};
 use serde::Serialize;
 use std::{
     cmp::Reverse,
@@ -49,18 +60,6 @@ pub fn sample_image(path: &Path) -> Result<[u8; SAMPLE_BYTES], Box<dyn Error>> {
 
 const MAX_SEEDS: usize = 6;
 const MERGE_DISTANCE: f32 = 0.075;
-const NEUTRAL_CHROMA: f32 = 0.005;
-const ANSI_CONTRAST: f64 = 4.8;
-
-const ANCHORS: [(&str, QuantizedRgb); 6] = [
-    ("Red", QuantizedRgb(255, 0, 0)),
-    ("Green", QuantizedRgb(0, 255, 0)),
-    ("Yellow", QuantizedRgb(255, 255, 0)),
-    ("Blue", QuantizedRgb(0, 0, 255)),
-    ("Magenta", QuantizedRgb(255, 0, 255)),
-    ("Cyan", QuantizedRgb(0, 255, 255)),
-];
-
 #[derive(Clone, Copy, Default)]
 struct Bin {
     sum: [u32; 3],
@@ -98,6 +97,14 @@ impl Seed {
             pixels,
             separation: None,
             lab: color.into(),
+        }
+    }
+
+    fn coverage(&self, sampled_pixels: usize) -> f64 {
+        if sampled_pixels == 0 {
+            1.0
+        } else {
+            f64::from(self.pixels) / sampled_pixels as f64
         }
     }
 }
@@ -140,7 +147,7 @@ fn wallpaper_seeds(pixels: &[u8; SAMPLE_BYTES]) -> Vec<Seed> {
                 .iter()
                 .map(|seed| region.lab.distance(&seed.lab))
                 .fold(f32::INFINITY, f32::min);
-            let coverage = f64::from(region.pixels) / (SAMPLE_SIDE * SAMPLE_SIDE) as f64;
+            let coverage = region.coverage(SAMPLE_SIDE * SAMPLE_SIDE);
             let score = coverage.sqrt() * f64::from(separation);
             if separation > MERGE_DISTANCE && score > best_score {
                 best = Some((index, separation));
@@ -157,65 +164,14 @@ fn wallpaper_seeds(pixels: &[u8; SAMPLE_BYTES]) -> Vec<Seed> {
     seeds
 }
 
-fn hue_delta(from: f64, to: f64) -> f64 {
-    (to - from + 180.0).rem_euclid(360.0) - 180.0
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-struct Shift {
-    hue: f64,
-    chroma: f64,
-    lightness: f64,
-}
-
-impl Shift {
-    fn between(anchor: Oklcha, color: Oklcha) -> Self {
-        Self {
-            hue: if color.chroma < NEUTRAL_CHROMA {
-                0.0
-            } else {
-                hue_delta(f64::from(anchor.hue), f64::from(color.hue))
-            },
-            chroma: f64::from(color.chroma) - f64::from(anchor.chroma),
-            lightness: f64::from(color.lightness) - f64::from(anchor.lightness),
-        }
-    }
-
-    fn bounded(self, caps: Shift) -> Self {
-        Self {
-            hue: self.hue.clamp(-caps.hue, caps.hue),
-            chroma: self.chroma.clamp(-caps.chroma, caps.chroma),
-            lightness: self.lightness.clamp(-caps.lightness, caps.lightness),
-        }
-    }
-}
-
-// Allow for sRGB byte rounding when a coordinate is locked.
-fn fits(value: f64, bounds: (f64, f64), cap: f64, rounding: f64) -> bool {
-    if bounds == (0.0, 0.0) {
-        let tolerance = if cap == 0.0 {
-            rounding
-        } else {
-            rounding.min(cap)
-        };
-        value.abs() <= tolerance
-    } else {
-        (bounds.0..=bounds.1).contains(&value)
-    }
-}
-
-#[derive(Serialize)]
-struct AnsiMatch {
-    family: &'static str,
-    anchor: QuantizedRgb,
-    candidate: usize,
-    distance: f32,
-    normal: QuantizedRgb,
-    bright: QuantizedRgb,
-    normal_shift: Shift,
-    bright_shift: Shift,
-    normal_contrast: f64,
-    bright_contrast: f64,
+fn median_lightness(pixels: &[u8; SAMPLE_BYTES]) -> f32 {
+    let mut values: [f32; SAMPLE_SIDE * SAMPLE_SIDE] = std::array::from_fn(|index| {
+        let i = 3 * index;
+        Oklaba::from(QuantizedRgb(pixels[i], pixels[i + 1], pixels[i + 2])).lightness
+    });
+    values.sort_unstable_by(f32::total_cmp);
+    let middle = values.len() / 2;
+    (values[middle - 1] + values[middle]) / 2.0
 }
 
 #[derive(Serialize)]
@@ -234,13 +190,14 @@ impl SurfaceMatch {
         candidate: usize,
         limits: AnchorLimits,
         against: QuantizedRgb,
+        image_lightness: Option<f32>,
     ) -> Self {
         let color = project(
             anchor,
-            &seeds[candidate],
+            seeds[candidate].color,
             limits,
             against,
-            Projection::Surface,
+            Projection::Surface { image_lightness },
         );
         Self {
             anchor,
@@ -254,11 +211,14 @@ impl SurfaceMatch {
 
 #[derive(Serialize)]
 pub struct WallpaperAnalysis {
+    #[serde(serialize_with = "Palette::serialize_editor_view")]
     pub palette: Palette,
     seed: QuantizedRgb,
     sampled_pixels: usize,
+    median_lightness: f32,
     candidates: Vec<Seed>,
-    matches: [AnsiMatch; 6],
+    matches: [AnsiMatch; FAMILIES.len()],
+    accent: AccentAnalysis,
     limits: AnchorLimits,
     background_match: SurfaceMatch,
     foreground_match: SurfaceMatch,
@@ -277,6 +237,7 @@ pub fn analyze_wallpaper_tuned(
         wallpaper_seeds(pixels),
         mode,
         SAMPLE_SIDE * SAMPLE_SIDE,
+        median_lightness(pixels),
         limits.into(),
     )
 }
@@ -290,239 +251,55 @@ pub fn analyze_seed_tuned(
     mode: Mode,
     limits: impl Into<PaletteLimits>,
 ) -> WallpaperAnalysis {
-    synthesize(vec![Seed::new(seed, 0)], mode, 0, limits.into())
-}
-
-fn closest_seed(anchor: Oklaba, seeds: &[Seed]) -> (usize, f32) {
-    seeds
-        .iter()
-        .enumerate()
-        .map(|(i, seed)| (i, anchor.distance(&seed.lab)))
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .expect("a palette has at least one seed")
-}
-
-enum Projection {
-    Ansi,
-    Bright { normal: QuantizedRgb, contrast: f64 },
-    Surface,
-}
-
-// Find the closest encodable shade to the seed that meets the role's contrast
-// target. If the bounds prevent reaching it, prefer the best contrast available.
-fn project(
-    anchor: QuantizedRgb,
-    seed: &Seed,
-    limits: AnchorLimits,
-    background: QuantizedRgb,
-    projection: Projection,
-) -> QuantizedRgb {
-    let origin = Oklaba::from(anchor);
-    let anchor_lch = Oklcha::from(origin);
-    let anchor_h = f64::from(anchor_lch.hue);
-    let anchor_c = f64::from(anchor_lch.chroma);
-    let anchor_l = f64::from(anchor_lch.lightness);
-    let caps = Shift {
-        hue: limits.hue,
-        chroma: limits.chroma.at(anchor_c),
-        lightness: limits.lightness,
-    };
-    if caps.hue == 0.0 && caps.chroma == 0.0 && caps.lightness == 0.0 {
-        return anchor;
-    }
-    let delta = Shift::between(anchor_lch, seed.lab.into());
-    let travel = delta.bounded(caps);
-    let target_c = anchor_c + travel.chroma;
-    let target_l = anchor_l + travel.lightness;
-    let (ideal, contrast_goal, mut best) = match projection {
-        Projection::Ansi => (seed.lab, ANSI_CONTRAST, anchor),
-        Projection::Bright { normal, contrast } => (seed.lab, contrast, normal),
-        // Background and foreground borrow the seed's hue at their own tonal level.
-        Projection::Surface => (
-            Oklcha::lch(
-                target_l as f32,
-                target_c as f32,
-                (anchor_h + travel.hue) as f32,
-            )
-            .into(),
-            7.0,
-            anchor,
-        ),
-    };
-    if travel == delta && seed.color.contrast(background) >= contrast_goal {
-        return seed.color;
-    }
-    let hue_bounds = (travel.hue.min(0.0), travel.hue.max(0.0));
-    // Text may need to move past the seed in lightness to remain legible.
-    // Keep the same hue family and respect the configured lightness cap.
-    let contrast_travel = match projection {
-        Projection::Surface => 0.0,
-        _ if background.contrast(QuantizedRgb::WHITE)
-            >= background.contrast(QuantizedRgb::BLACK) =>
-        {
-            caps.lightness
-        }
-        _ => -caps.lightness,
-    };
-    let light_travel = (
-        travel.lightness.min(contrast_travel).min(0.0),
-        travel.lightness.max(contrast_travel).max(0.0),
-    );
-    let light_bounds = (
-        (anchor_l + light_travel.0).max(0.0),
-        (anchor_l + light_travel.1).min(1.0),
-    );
-    let mut min_chroma = anchor_c.min(target_c);
-    let max_chroma = anchor_c.max(target_c);
-    let ideal_lch = Oklcha::from(ideal);
-    let rank = |rgb: QuantizedRgb, lab: Oklaba| {
-        (
-            (contrast_goal - rgb.contrast(background)).max(0.0),
-            lab.distance(&ideal),
-        )
-    };
-    let mut best_rank = rank(best, best.into());
-    let initial = Oklcha::from(best);
-    let mut center = (
-        hue_delta(anchor_h, f64::from(initial.hue)).clamp(hue_bounds.0, hue_bounds.1),
-        f64::from(initial.lightness).clamp(light_bounds.0, light_bounds.1),
-    );
-
-    // The clamped point may lie outside sRGB, especially at a pure primary.
-    // Include the endpoints, then refine around the nearest encodable shade.
-    let mut hue_range = hue_bounds;
-    let mut light_range = light_bounds;
-    let mut chroma_steps = 1;
-    for _ in 0..4 {
-        let hue_step = (hue_range.1 - hue_range.0) / 8.0;
-        let light_step = (light_range.1 - light_range.0) / 12.0;
-        for hi in 0..=8 {
-            let h = hue_range.0 + f64::from(hi) * hue_step;
-            let hue = anchor_h + h;
-            // At a given hue this is the seed's projection onto the chroma axis in OKLab.
-            let projected_c = f64::from(ideal_lch.chroma)
-                * hue_delta(hue, f64::from(ideal_lch.hue)).to_radians().cos();
-            let c = projected_c.clamp(min_chroma, max_chroma);
-            let (start_c, span) = if chroma_steps == 1 {
-                (c, (anchor_c - c).clamp(-0.0015, 0.0015))
-            } else {
-                (min_chroma, max_chroma - min_chroma)
-            };
-            for li in 0..=12 {
-                let l = light_range.0 + f64::from(li) * light_step;
-                for ci in 0..=chroma_steps {
-                    let chroma = start_c + span * f64::from(ci) / f64::from(chroma_steps);
-                    let rgb = QuantizedRgb::from_oklch_gamut_mapped(Oklcha::lch(
-                        l as f32,
-                        chroma as f32,
-                        hue as f32,
-                    ));
-                    let lab = Oklaba::from(rgb);
-                    let actual = Shift::between(anchor_lch, lab.into());
-                    let chroma_bounds = (min_chroma - anchor_c, max_chroma - anchor_c);
-                    if !fits(actual.hue, hue_bounds, caps.hue, 0.35)
-                        || !fits(actual.chroma, chroma_bounds, caps.chroma, 0.0015)
-                        || !fits(actual.lightness, light_travel, caps.lightness, 0.0015)
-                    {
-                        continue;
-                    }
-                    let score = rank(rgb, lab);
-                    if score < best_rank {
-                        best = rgb;
-                        best_rank = score;
-                        center = (h, l);
-                    }
-                }
-            }
-        }
-        // When hue or lightness is tightly constrained, rounding at the projected
-        // chroma can reject every shade. Search inside the permitted chroma
-        // interval before falling back to a fully saturated anchor.
-        if chroma_steps == 1
-            && caps.chroma > 0.0
-            && matches!(projection, Projection::Ansi)
-            && (best == anchor || best_rank.0 > 0.0)
-        {
-            if best_rank.0 > 0.0 {
-                // A vivid seed can be out of gamut at the lightness needed for contrast.
-                min_chroma = (anchor_c - caps.chroma).max(0.0);
-            }
-            chroma_steps = 64;
-            continue;
-        }
-        chroma_steps = 1;
-        hue_range = (
-            (center.0 - hue_step).max(hue_bounds.0),
-            (center.0 + hue_step).min(hue_bounds.1),
-        );
-        light_range = (
-            (center.1 - light_step).max(light_bounds.0),
-            (center.1 + light_step).min(light_bounds.1),
-        );
-    }
-    best
+    synthesize(
+        vec![Seed::new(seed, 0)],
+        mode,
+        0,
+        Oklaba::from(seed).lightness,
+        limits.into(),
+    )
 }
 
 fn synthesize(
     candidates: Vec<Seed>,
     mode: Mode,
     sampled_pixels: usize,
+    median_lightness: f32,
     limits: PaletteLimits,
 ) -> WallpaperAnalysis {
     let seed = candidates[0].color;
-    // Slightly tinted anchors give even a locked hue a reproducible direction.
-    let (base, text, ink) = match mode {
-        Mode::Dark => (
-            QuantizedRgb(16, 18, 25),
-            QuantizedRgb(182, 181, 173),
-            QuantizedRgb::WHITE,
-        ),
-        Mode::Light => (
-            QuantizedRgb(249, 246, 238),
-            QuantizedRgb(65, 64, 72),
-            QuantizedRgb::BLACK,
-        ),
-    };
-    let background_match = SurfaceMatch::build(base, &candidates, 0, limits.background, text);
+    let surfaces = reference::surfaces(mode);
+    let background_match = SurfaceMatch::build(
+        surfaces.background,
+        &candidates,
+        0,
+        limits.background,
+        surfaces.foreground,
+        Some(median_lightness),
+    );
     let background = background_match.color;
-    let (text_seed, _) = closest_seed(text.into(), &candidates);
-    let foreground_match =
-        SurfaceMatch::build(text, &candidates, text_seed, limits.foreground, background);
+    let foreground_match = SurfaceMatch::build(
+        surfaces.foreground,
+        &candidates,
+        0,
+        limits.foreground,
+        background,
+        None,
+    );
     let foreground = foreground_match.color;
-    let accent = seed.readable_on(background, ink, 4.5);
-    let matches = ANCHORS.map(|(family, anchor)| {
-        let origin = Oklcha::from(anchor);
-        let (candidate, distance) = closest_seed(anchor.into(), &candidates);
-        let target = &candidates[candidate];
-        let normal = project(anchor, target, limits.ansi, background, Projection::Ansi);
-        let normal_contrast = normal.contrast(background);
-        let bright = project(
-            anchor,
-            target,
-            limits.ansi,
-            background,
-            Projection::Bright {
-                normal,
-                contrast: (normal_contrast + 1.5).max(7.0),
-            },
-        );
-        AnsiMatch {
-            family,
-            anchor,
-            candidate,
-            distance,
-            normal,
-            bright,
-            normal_shift: Shift::between(origin, normal.into()),
-            bright_shift: Shift::between(origin, bright.into()),
-            normal_contrast,
-            bright_contrast: bright.contrast(background),
-        }
-    });
+    let mut matches = ansi::build(&candidates, sampled_pixels, mode, background, limits.ansi);
+    let accent = accent::select(
+        &candidates,
+        sampled_pixels,
+        &mut matches,
+        background,
+        surfaces.ink,
+        limits.ansi,
+    );
     let mut ansi = [background; 16];
     ansi[7] = foreground;
-    ansi[8] = background.mix(ink, 0.42);
-    ansi[15] = ink;
+    ansi[8] = background.readable_on(background, foreground, reference::MUTED_CONTRAST);
+    ansi[15] = surfaces.ink;
     for (index, entry) in matches.iter().enumerate() {
         ansi[index + 1] = entry.normal;
         ansi[index + 9] = entry.bright;
@@ -532,7 +309,7 @@ fn synthesize(
         mode,
         background,
         foreground,
-        accent,
+        accent: accent.color,
         ansi,
         desktop: crate::desktop::complete(Default::default(), seed, mode),
         seeds: candidates.iter().map(|candidate| candidate.color).collect(),
@@ -541,8 +318,10 @@ fn synthesize(
         palette,
         seed,
         sampled_pixels,
+        median_lightness,
         candidates,
         matches,
+        accent,
         limits: limits.ansi,
         background_match,
         foreground_match,
@@ -551,7 +330,28 @@ fn synthesize(
 
 #[cfg(test)]
 mod tests {
+    use super::projection::hue_delta;
     use super::*;
+    use bevy_color::Oklcha;
+
+    #[test]
+    fn image_median_moves_background_in_both_modes_and_ignores_small_highlights() {
+        let dark = [45; SAMPLE_BYTES];
+        let light = [225; SAMPLE_BYTES];
+        let mut highlighted = dark;
+        highlighted[..32 * 3].fill(255);
+        for mode in [Mode::Dark, Mode::Light] {
+            let dim = analyze_wallpaper(&dark, mode);
+            let bright = analyze_wallpaper(&light, mode);
+            let spot = analyze_wallpaper(&highlighted, mode);
+            assert!(
+                Oklaba::from(bright.palette.background).lightness
+                    > Oklaba::from(dim.palette.background).lightness
+            );
+            assert_eq!(dim.median_lightness, spot.median_lightness);
+            assert_eq!(dim.palette.background, spot.palette.background);
+        }
+    }
 
     #[test]
     fn dominant_region_then_a_small_distinct_highlight() {
@@ -580,23 +380,12 @@ mod tests {
         );
         assert_eq!(seeds[0].separation, None);
         for i in 1..seeds.len() {
-            let (_, nearest) = closest_seed(seeds[i].lab, &seeds[..i]);
+            let nearest = seeds[..i]
+                .iter()
+                .map(|other| other.lab.distance(&seeds[i].lab))
+                .fold(f32::INFINITY, f32::min);
             assert_eq!(seeds[i].separation, Some(nearest));
         }
-    }
-
-    #[test]
-    fn nearest_seed_uses_oklab_distance_including_neutrals() {
-        let anchor = Oklaba::from(ANCHORS[0].1);
-        let dark_red = QuantizedRgb(40, 0, 0);
-        for closer in [QuantizedRgb(255, 70, 45), QuantizedRgb(135, 135, 135)] {
-            let seeds = [Seed::new(dark_red, 1000), Seed::new(closer, 4)];
-            let (index, distance) = closest_seed(anchor, &seeds);
-            assert_eq!(index, 1);
-            assert_eq!(distance, anchor.distance(&closer.into()));
-        }
-        assert_eq!(hue_delta(358.0, 2.0), 4.0);
-        assert_eq!(hue_delta(2.0, 358.0), -4.0);
     }
 
     #[test]
@@ -605,13 +394,12 @@ mod tests {
         for mode in [Mode::Dark, Mode::Light] {
             let analysis =
                 analyze_seed_tuned(seed, mode, AnchorLimits::new(0.0, 0.0, 0.0).unwrap());
-            let anchors = ANCHORS.map(|(_, rgb)| rgb);
+            let anchors = FAMILIES.map(|family| family.anchor(mode));
             assert_eq!(analysis.palette.ansi[1..7], anchors);
             assert_eq!(analysis.palette.ansi[9..15], anchors);
             let ordinary = analyze_seed(seed, mode).palette;
             assert_eq!(analysis.palette.background, ordinary.background);
             assert_eq!(analysis.palette.foreground, ordinary.foreground);
-            assert_eq!(analysis.palette.accent, ordinary.accent);
             assert_eq!(analysis.palette.seeds, [seed]);
             assert_eq!(analysis.palette.desktop, ordinary.desktop);
         }
@@ -629,12 +417,6 @@ mod tests {
             let limits = AnchorLimits::new(h, c, l).unwrap();
             for mode in [Mode::Dark, Mode::Light] {
                 let analysis = analyze_seed_tuned(seed, mode, limits);
-                assert!(
-                    analysis
-                        .matches
-                        .iter()
-                        .any(|entry| entry.normal != entry.anchor)
-                );
                 for (i, entry) in analysis.matches.iter().enumerate() {
                     assert_eq!(entry.normal, analysis.palette.ansi[i + 1]);
                     assert_eq!(entry.bright, analysis.palette.ansi[i + 9]);
@@ -654,7 +436,9 @@ mod tests {
                                 <= if l == 0.0 { 0.0015 } else { l }
                         );
                     }
-                    assert!(entry.bright_contrast >= entry.normal_contrast);
+                    assert!(
+                        entry.bright.contrast(analysis.palette.background) >= entry.normal_contrast
+                    );
                 }
             }
         }
@@ -788,79 +572,6 @@ mod tests {
     }
 
     #[test]
-    fn brightness_allows_movement_in_the_seed_direction_and_stops_at_the_seed() {
-        let anchor = ANCHORS[0].1;
-        let origin = Oklaba::from(anchor);
-        for color in [QuantizedRgb(128, 30, 24), QuantizedRgb(255, 160, 140)] {
-            let seed = Seed::new(color, 1);
-            let generate = |limit| {
-                project(
-                    anchor,
-                    &seed,
-                    AnchorLimits::new(180.0, 0.4, limit).unwrap(),
-                    if color.0 < 255 {
-                        QuantizedRgb::WHITE
-                    } else {
-                        QuantizedRgb::BLACK
-                    },
-                    Projection::Ansi,
-                )
-            };
-            let tight = Oklaba::from(generate(0.03));
-            let loose = Oklaba::from(generate(0.09));
-            let toward = (seed.lab.lightness - origin.lightness).signum();
-            assert!((tight.lightness - origin.lightness) * toward > 0.0);
-            assert!((loose.lightness - tight.lightness) * toward > 0.04);
-            assert!(loose.distance(&seed.lab) < tight.distance(&seed.lab));
-            assert_eq!(generate(0.7), color);
-            assert_eq!(generate(1.0), color);
-        }
-        let seed = Seed::new(anchor, 1);
-        let wide = AnchorLimits::new(120.0, 0.3, 0.9).unwrap();
-        assert_eq!(
-            project(
-                anchor,
-                &seed,
-                wide,
-                QuantizedRgb::BLACK,
-                Projection::Bright {
-                    normal: anchor,
-                    contrast: ANSI_CONTRAST
-                }
-            ),
-            anchor
-        );
-    }
-
-    #[test]
-    fn neutral_seeds_mute_both_ansi_rows_while_colorful_seeds_can_match_exactly() {
-        for mode in [Mode::Dark, Mode::Light] {
-            // These grays include lightnesses close to pure red, cyan and yellow,
-            // where rounding the projected chroma used to return the raw anchor.
-            for gray in [16, 128, 132, 136, 224, 244] {
-                let analysis = analyze_seed(QuantizedRgb(gray, gray, gray), mode);
-                for entry in analysis.matches {
-                    let anchor = Oklcha::from(entry.anchor);
-                    for shade in [entry.normal, entry.bright] {
-                        let retained = Oklcha::from(shade).chroma / anchor.chroma;
-                        assert!(
-                            (0.3599..0.47).contains(&retained),
-                            "{} for gray {gray}: retained {retained}",
-                            entry.family
-                        );
-                    }
-                    assert!(entry.bright_contrast >= entry.normal_contrast);
-                }
-            }
-            let green = match mode {
-                Mode::Dark => QuantizedRgb(84, 205, 100),
-                Mode::Light => QuantizedRgb(25, 112, 44),
-            };
-            assert_eq!(analyze_seed(green, mode).palette.ansi[2], green);
-        }
-    }
-
-    #[test]
     fn default_text_and_ansi_balance_on_dark_and_light_surfaces() {
         for (seed, mode) in [
             (QuantizedRgb(23, 34, 53), Mode::Dark),
@@ -879,19 +590,50 @@ mod tests {
                     entry.family,
                     entry.normal_contrast
                 );
-                assert!(entry.bright_contrast >= entry.normal_contrast);
+                assert!(
+                    entry.bright.contrast(analysis.palette.background) >= entry.normal_contrast
+                );
             }
         }
     }
 
     #[test]
-    fn gray_seed_preserves_the_anchor_hues() {
+    fn gray_seed_preserves_the_reference_colors() {
         let analysis = analyze_wallpaper(&[128; SAMPLE_BYTES], Mode::Light);
         assert_eq!(analysis.candidates.len(), 1);
         assert_eq!(analysis.candidates[0].pixels, 1024);
-        for entry in analysis.matches {
-            assert!(entry.normal_shift.hue.abs() <= 0.35);
-            assert!(entry.bright_shift.hue.abs() <= 0.35);
+        let reference = FAMILIES.map(|family| family.anchor(Mode::Light));
+        assert_eq!(analysis.palette.ansi[1..7], reference);
+        assert_eq!(
+            analysis.palette.accent,
+            reference[reference::REFERENCE_ACCENT]
+        );
+    }
+    #[test]
+    fn distinct_amber_beats_a_muted_blue_background_and_tiny_red_speck() {
+        let mut pixels = [0; SAMPLE_BYTES];
+        for (n, pixel) in pixels.chunks_exact_mut(3).enumerate() {
+            pixel.copy_from_slice(match n {
+                0..900 => &[70, 77, 90],
+                900..1012 => &[201, 141, 62],
+                _ => &[244, 36, 49],
+            });
+        }
+        for mode in [Mode::Dark, Mode::Light] {
+            let result = analyze_wallpaper(&pixels, mode);
+            assert_eq!(result.seed, QuantizedRgb(70, 77, 90));
+            assert_eq!(result.palette.accent, result.palette.ansi[3]);
+            assert!(result.palette.accent.contrast(result.palette.background) >= 4.5);
+            let trace = serde_json::to_value(&result.accent).unwrap();
+            let seed = trace["selected_seed"].as_u64().unwrap() as usize;
+            assert_eq!(result.candidates[seed].color, QuantizedRgb(201, 141, 62));
+            assert!(
+                trace["candidates"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|candidate| candidate["status"] == "too_small")
+            );
         }
     }
 }

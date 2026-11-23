@@ -9,7 +9,7 @@ pub mod triggers;
 mod wallpaper;
 
 pub use config::{AnchorLimits, PaletteLimits, configured_default};
-pub use palette::{Mode, Palette, default_palette, read_palette};
+pub use palette::{EditorColors, Mode, Palette, default_palette, read_palette};
 pub use rgb::QuantizedRgb;
 #[deprecated(note = "use QuantizedRgb")]
 pub use rgb::QuantizedRgb as Rgb;

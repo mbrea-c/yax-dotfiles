@@ -53,7 +53,11 @@ pub enum Cli {
     Sync,
 
     /// Print the active palette.
-    Current,
+    Current {
+        /// Include derived editor surface colors.
+        #[arg(long)]
+        editor: bool,
+    },
 
     /// Export the active palette as a Kitty color configuration.
     Kitty,

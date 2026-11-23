@@ -59,6 +59,10 @@ function parsePalette(palette) {
       return [name, color(value)];
     }));
   }
+  if (palette.editor != null) {
+    const { gutter, panel, edge } = palette.editor;
+    fields.editor = { gutter: color(gutter), panel: color(panel), edge: color(edge) };
+  }
   if (palette.seeds !== undefined) {
     if (!Array.isArray(palette.seeds)) throw new Error("Seeds must be a list of colors.");
     fields.seeds = palette.seeds.map(color);
@@ -125,18 +129,25 @@ function resultSwatch(value, ratio, shift) {
   return group;
 }
 
-function renderAnalysis(palette) {
-  const { analysis, pixels } = palette;
-  byId("analysis").hidden = !analysis;
-  if (!analysis) return;
+function formatCoverage(coverage) {
+  return (coverage * 100).toFixed(1).replace(/\.0$/, "") + "%";
+}
 
-  const { seed, candidates, sampled_pixels, matches, limits } = analysis;
-  byId("analysis-source").textContent = sampled_pixels ? "32 × 32 wallpaper sample" : "Single color seed";
-  byId("sample-note").textContent = sampled_pixels
-    ? "The largest cluster is the first seed. Each next pick balances pixel coverage with OKLab distance from the nearest earlier seed. The bar shows sample coverage."
-    : "This example starts with one color. A wallpaper can contribute up to six distinct colors.";
+function colorFlowStep(label, color, detail) {
+  const item = document.createElement("li");
+  const title = document.createElement("strong");
+  title.textContent = label;
+  item.append(title, color ? traceSwatch(color, detail) : detail);
+  return item;
+}
+
+function renderSeedAnalysis({ candidates, sampled_pixels }, pixels) {
   const canvas = byId("sample-image");
-  canvas.hidden = !pixels;
+  byId("sample-figure").hidden = !pixels;
+  byId("candidate-bar").hidden = !sampled_pixels;
+  byId("sample-note").textContent = sampled_pixels
+    ? "Tyrian reduces the image to " + sampled_pixels.toLocaleString() + " pixels and groups similar colors. The largest group comes first. Later picks balance area with how different they are from the colors already picked."
+    : "This example starts with one seed color. A wallpaper can supply up to six.";
   if (pixels) {
     const context = canvas.getContext("2d");
     const image = context.createImageData(canvas.width, canvas.height);
@@ -148,65 +159,186 @@ function renderAnalysis(palette) {
   }
 
   const segments = candidates.map((candidate, index) => {
-    const span = document.createElement("span");
-    const coverage = sampled_pixels ? (candidate.pixels / sampled_pixels) * 100 : 100;
-    span.style.width = coverage + "%";
-    span.style.backgroundColor = candidate.color;
-    span.title = candidate.color + (sampled_pixels ? " · " + coverage.toFixed(1) + "%" : "");
-    return span;
+    const segment = document.createElement("span");
+    const coverage = candidate.pixels / (sampled_pixels || 1);
+    segment.style.width = coverage * 100 + "%";
+    segment.style.backgroundColor = candidate.color;
+    segment.title = "Seed " + (index + 1) + " · " + formatCoverage(coverage);
+    return segment;
   });
-  const coverage = sampled_pixels ? candidates.reduce((total, candidate) => total + candidate.pixels, 0) / sampled_pixels : 1;
-  if (coverage < 1) {
+  const covered = candidates.reduce((total, candidate) => total + candidate.pixels, 0);
+  if (covered < sampled_pixels) {
     const other = document.createElement("span");
-    other.style.width = ((1 - coverage) * 100) + "%";
-    other.title = "Other sampled colors";
+    const coverage = (sampled_pixels - covered) / sampled_pixels;
+    other.style.width = coverage * 100 + "%";
+    other.title = "Other sampled colors · " + formatCoverage(coverage);
     segments.push(other);
   }
   byId("candidate-bar").replaceChildren(...segments);
   byId("candidates").replaceChildren(...candidates.map((candidate, index) => {
-    const coverage = sampled_pixels ? " · " + (candidate.pixels / sampled_pixels * 100).toFixed(1) + "%" : "";
-    const rank = index === 0 && sampled_pixels ? "Dominant" : "Seed " + (index + 1);
-    const distance = candidate.separation == null ? "" : " · ΔE " + candidate.separation.toFixed(3);
-    return colorChip(rank + coverage + distance, candidate.color);
+    const label = index === 0 ? "Seed 1 · Dominant" : "Seed " + (index + 1);
+    const size = sampled_pixels ? formatCoverage(candidate.pixels / sampled_pixels) + " of the sample" : "Only input color";
+    const separation = candidate.separation == null ? "" : " · distance " + candidate.separation.toFixed(3);
+    return colorFlowStep(label, candidate.color, size + separation);
   }));
-  byId("surface-note").textContent = "The background takes its hue from the dominant seed. The foreground moves toward the seed nearest its text anchor. " +
-    "Text contrast is " + contrast(palette.background, palette.foreground).toFixed(2) + ":1.";
-  byId("surface-matches").replaceChildren(...[["Background", analysis.background_match], ["Foreground", analysis.foreground_match]].map(([name, match]) => {
+}
+
+function renderSurfaceAnalysis(analysis) {
+  const { palette, candidates, background_match, foreground_match } = analysis;
+  const lightness = Math.round(analysis.median_lightness * 100) + "%";
+  const source = analysis.sampled_pixels ? "Median sampled lightness" : "Seed lightness";
+  byId("surface-note").textContent = "Seed 1 tints both colors. " + source + " is " + lightness +
+    " on the OKLab scale and nudges the background lighter or darker within the selected mode and limits.";
+  const roles = [["Background", background_match], ["Foreground", foreground_match]];
+  byId("surface-matches").replaceChildren(...roles.map(([name, match]) => {
+    const group = document.createElement("div");
+    const heading = document.createElement("h4");
+    heading.textContent = name;
+    const flow = document.createElement("ol");
+    flow.className = "color-flow";
+    flow.append(
+      colorFlowStep("Reference", match.anchor, "Starting color"),
+      colorFlowStep("Tint source", candidates[match.candidate].color, "Seed " + (match.candidate + 1)),
+      colorFlowStep("Result", match.color, match.color === match.anchor ? "Reference retained" : "Within the shift limits"),
+    );
+    group.append(heading, flow);
+    return group;
+  }));
+
+  const preview = byId("analysis-text-preview");
+  preview.style.setProperty("--walk-bg", palette.background);
+  preview.style.setProperty("--walk-fg", palette.foreground);
+  preview.textContent = "Foreground on background · " + contrast(palette.foreground, palette.background).toFixed(2) + ":1";
+}
+
+function renderAnsiTrace({ candidates, matches, accent }, family) {
+  const match = matches[family];
+  const influence = match.seed_match;
+  const hasBoost = accent.family === family && accent.emphasized;
+  const rankedShade = hasBoost ? accent.candidates[accent.selected_seed] : null;
+  byId("match-note").textContent = influence
+    ? "Seed " + (influence.seed + 1) + " pulls the " + match.family.toLowerCase() + " reference toward its hue with " + formatCoverage(influence.influence) +
+      " influence. Tyrian then applies the shift limits and aims for 4.8:1 against the background."
+    : "No seed fits " + match.family.toLowerCase() + " closely enough. Tyrian starts from the reference and adjusts it only if it needs more contrast.";
+  const steps = [colorFlowStep("Reference", match.anchor, match.family)];
+  if (influence) {
+    steps.push(
+      colorFlowStep("Matching seed", candidates[influence.seed].color, influence.hue_error.toFixed(1) + "° hue difference"),
+      colorFlowStep("Mixed target", match.target, "Before limits and contrast"),
+    );
+  }
+  steps.push(
+    colorFlowStep("Normal shade", rankedShade?.swatch ?? match.normal,
+      (rankedShade?.contrast ?? match.normal_contrast).toFixed(2) + ":1 against the background"),
+    colorFlowStep("Bright shade", match.bright, match.bright_contrast.toFixed(2) +
+      (hasBoost ? ":1 after accent boost" : ":1 against the background")),
+  );
+  byId("matches").replaceChildren(...steps);
+}
+
+let inspectedFamily;
+function renderAnsiAnalysis(analysis) {
+  const { matches, accent, limits } = analysis;
+  const family = inspectedFamily ?? accent.family;
+  const buttons = matches.map((match, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-controls", "ansi-trace");
+    button.setAttribute("aria-pressed", index === family);
+    const swatch = document.createElement("i");
+    swatch.style.backgroundColor = match.normal;
+    button.append(swatch, match.family);
+    button.addEventListener("click", () => {
+      inspectedFamily = index;
+      buttons.forEach((other, slot) => other.setAttribute("aria-pressed", index === slot));
+      renderAnsiTrace(analysis, index);
+    });
+    return button;
+  });
+  byId("ansi-families").replaceChildren(...buttons);
+  renderAnsiTrace(analysis, family);
+
+  const chroma = typeof limits.chroma === "string" ? limits.chroma + " of the reference" : Number(limits.chroma.toFixed(3));
+  byId("limit-note").textContent = "Both rows share the same maximum changes from their reference. Hue ±" +
+    limits.hue + "°, chroma ±" + chroma + ", lightness ±" + Number(limits.lightness.toFixed(3)) +
+    ". The measured shifts below include any accent boost.";
+  byId("ansi-measurements").replaceChildren(...matches.map(match => {
     const row = document.createElement("tr");
     const heading = document.createElement("th");
     heading.scope = "row";
-    heading.textContent = name;
+    heading.textContent = match.family;
     row.append(heading);
-    for (const content of [traceSwatch(match.anchor), traceSwatch(candidates[match.candidate].color, "Seed " + (match.candidate + 1)),
-      resultSwatch(match.color, null, match.shift)]) {
-      const cell = row.insertCell();
-      cell.append(content);
-    }
+    row.insertCell().append(resultSwatch(match.normal, match.normal_contrast, match.normal_shift));
+    row.insertCell().append(resultSwatch(match.bright, match.bright_contrast, match.bright_shift));
     return row;
   }));
-  byId("analysis-roles").replaceChildren(colorChip("Accent", palette.accent));
-  const chromaLimit = typeof limits.chroma === "string" ? limits.chroma + " of the anchor's chroma" : limits.chroma.toFixed(2) + " chroma";
-  byId("match-note").textContent = "Each pure ANSI anchor picks the nearest seed by OKLab distance (ΔE). " +
-    "Both shades stay within ±" + limits.hue + "° hue, ±" + chromaLimit + " and ±" +
-    limits.lightness.toFixed(2) + " lightness. Normal aims for 4.8:1 contrast against the background, then favors the closest shade to the seed. Bright seeks extra contrast within the same bounds.";
-  byId("matches").replaceChildren(...matches.map(match => {
+}
+
+function renderAccentAnalysis({ accent, candidates, matches }) {
+  const { color, selected_seed, emphasized, family } = accent;
+  const match = matches[family];
+  const winner = accent.candidates[selected_seed];
+  if (winner) {
+    byId("accent-note").textContent = "Seed " + (selected_seed + 1) + " covers " + formatCoverage(winner.coverage) +
+      " and scores highest because of its chroma, its difference from the base tint, and its fit to " + match.family.toLowerCase() +
+      ". " + (emphasized ? "The final accent adds a small chroma boost to that ANSI family." : "Tyrian uses the matched shade as the accent.");
+    byId("analysis-roles").replaceChildren(
+      colorFlowStep("Winning seed", candidates[selected_seed].color, "Seed " + (selected_seed + 1)),
+      colorFlowStep("Readable match", winner.swatch, match.family + " · " + winner.contrast.toFixed(2) + ":1"),
+      colorFlowStep("Editor accent", color, emphasized ? "Chroma boost applied" : "Matched shade retained"),
+    );
+  } else if (accent.tinted_fallback) {
+    byId("accent-note").textContent = "No seed qualified for an ANSI accent. The dominant seed still gives the editor accent a quiet tint.";
+    byId("analysis-roles").replaceChildren(
+      colorFlowStep("Tint source", candidates[0].color, "Seed 1"),
+      colorFlowStep("Editor accent", color, "Tinted fallback"),
+    );
+  } else {
+    byId("accent-note").textContent = "No seed has enough coverage and chroma to supply a readable hue match. Tyrian uses its " +
+      match.family.toLowerCase() + " reference accent.";
+    byId("analysis-roles").replaceChildren(colorFlowStep("Reference accent", color, match.family));
+  }
+
+  const reasons = {
+    too_small: "Too little coverage",
+    too_neutral: "Too little chroma",
+    no_readable_match: "No readable hue match",
+  };
+  byId("accent-candidates").replaceChildren(...accent.candidates.map((candidate, index) => {
     const row = document.createElement("tr");
-    const family = document.createElement("th");
-    family.scope = "row";
-    family.textContent = match.family;
-    row.append(family);
-    for (const content of [
-      traceSwatch(match.anchor),
-      traceSwatch(candidates[match.candidate].color, "Seed " + (match.candidate + 1) + " · ΔE " + match.distance.toFixed(3)),
-      resultSwatch(match.normal, match.normal_contrast, match.normal_shift),
-      resultSwatch(match.bright, match.bright_contrast, match.bright_shift),
-    ]) {
-      const cell = document.createElement("td");
-      cell.append(content);
-      row.append(cell);
+    const eligible = candidate.status === "eligible";
+    const seed = document.createElement("th");
+    seed.scope = "row";
+    seed.append(traceSwatch(candidates[index].color, "Seed " + (index + 1)));
+    row.append(seed);
+    row.insertCell().textContent = formatCoverage(candidate.coverage) + " coverage · chroma " +
+      candidate.chroma.toFixed(3) + " · difference " + candidate.separation.toFixed(3);
+    row.insertCell().append(eligible ? traceSwatch(candidate.swatch, matches[candidate.family].family + " · " +
+      candidate.hue_error.toFixed(1) + "° · " + candidate.contrast.toFixed(2) + ":1") : "—");
+    const decision = row.insertCell();
+    decision.textContent = eligible
+      ? (index === selected_seed ? "Selected · " : "Score ") + candidate.score.toFixed(3)
+      : reasons[candidate.status];
+    if (eligible) {
+      const bonus = document.createElement("small");
+      bonus.textContent = "Hue-group bonus +" + formatCoverage(candidate.hue_group_bonus);
+      decision.append(bonus);
     }
+    row.classList.toggle("selected-candidate", index === selected_seed);
     return row;
   }));
+}
+
+function renderAnalysis({ analysis, pixels }) {
+  byId("analysis").hidden = !analysis;
+  byId("analysis-link").hidden = !analysis;
+  if (!analysis) return;
+
+  byId("analysis-source").textContent = analysis.sampled_pixels ? "Wallpaper" : "Single seed";
+  renderSeedAnalysis(analysis, pixels);
+  renderSurfaceAnalysis(analysis);
+  renderAnsiAnalysis(analysis);
+  renderAccentAnalysis(analysis);
 }
 
 function renderTuningShades(palette) {
@@ -256,6 +388,11 @@ function select(index) {
   preview.style.setProperty("--bg", background);
   preview.style.setProperty("--fg", foreground);
   preview.style.setProperty("--accent", accent);
+  for (const role of ["gutter", "panel", "edge"]) {
+    const property = "--editor-" + role;
+    if (palette.editor) preview.style.setProperty(property, palette.editor[role]);
+    else preview.style.removeProperty(property);
+  }
   const ink = contrast(accent, "#000000") >= contrast(accent, "#ffffff") ? "#000000" : "#ffffff";
   preview.style.setProperty("--accent-ink", ink);
   ansi.forEach((value, slot) => preview.style.setProperty("--c" + slot, value));
@@ -583,5 +720,6 @@ if (served) {
   });
 }
 
+byId("analysis-link").addEventListener("click", () => { byId("analysis").open = true; });
 palettes.forEach(addPaletteButton);
 select(sourceData.initial);

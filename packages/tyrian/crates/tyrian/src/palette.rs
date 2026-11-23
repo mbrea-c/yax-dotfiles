@@ -1,4 +1,5 @@
 use crate::{QuantizedRgb, desktop};
+use bevy_color::Oklcha;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -20,6 +21,41 @@ pub fn default_palette() -> Result<Palette, serde_json::Error> {
 pub enum Mode {
     Dark,
     Light,
+}
+
+pub(crate) const MIN_EDITOR_TINT_CHROMA: f32 = 0.012;
+
+/// Coordinated editor surfaces for wallpaper-generated palettes.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditorColors {
+    pub gutter: QuantizedRgb,
+    pub panel: QuantizedRgb,
+    pub edge: QuantizedRgb,
+}
+
+impl EditorColors {
+    pub(crate) fn tinted(
+        background: QuantizedRgb,
+        foreground: QuantizedRgb,
+        tint: QuantizedRgb,
+    ) -> Self {
+        let tint = Oklcha::from(tint);
+        let toward = if tint.chroma >= MIN_EDITOR_TINT_CHROMA {
+            QuantizedRgb::from_oklch_gamut_mapped(Oklcha::lch(
+                Oklcha::from(foreground).lightness,
+                tint.chroma.clamp(0.028, 0.055),
+                tint.hue,
+            ))
+        } else {
+            foreground
+        };
+        Self {
+            gutter: background.mix(toward, 0.055),
+            panel: background.mix(toward, 0.115),
+            edge: background.mix(toward, 0.32),
+        }
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -47,6 +83,9 @@ struct PaletteFile {
     ansi: [QuantizedRgb; 16],
     #[serde(default)]
     desktop: BTreeMap<String, QuantizedRgb>,
+    // Accept palettes written by the Studio build that persisted editor surfaces.
+    #[serde(default, rename = "editor")]
+    _editor: Option<EditorColors>,
     #[serde(default)]
     seeds: Vec<QuantizedRgb>,
 }
@@ -80,6 +119,31 @@ impl TryFrom<PaletteFile> for Palette {
 }
 
 impl Palette {
+    /// Include derived surfaces for editor and Studio consumers.
+    pub fn editor_view(&self) -> impl Serialize + '_ {
+        #[derive(Serialize)]
+        struct EditorView<'a> {
+            #[serde(flatten)]
+            palette: &'a Palette,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            editor: Option<EditorColors>,
+        }
+        EditorView {
+            palette: self,
+            editor: self
+                .seeds
+                .first()
+                .map(|seed| EditorColors::tinted(self.background, self.foreground, *seed)),
+        }
+    }
+
+    pub(crate) fn serialize_editor_view<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        self.editor_view().serialize(serializer)
+    }
+
     pub fn wallpaper(seed: QuantizedRgb, mode: Mode) -> Self {
         crate::analyze_seed(seed, mode).palette
     }
@@ -136,6 +200,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn editor_view_round_trips_without_persisting_the_editor_field() {
+        let palette = Palette::wallpaper(QuantizedRgb(60, 100, 140), Mode::Dark);
+        let view = serde_json::to_value(palette.editor_view()).unwrap();
+        assert!(view["editor"]["panel"].is_string());
+        let from_view: Palette = serde_json::from_value(view.clone()).unwrap();
+        let saved = serde_json::to_value(&from_view).unwrap();
+        assert!(saved.get("editor").is_none());
+        let restored: Palette = serde_json::from_value(saved).unwrap();
+        assert_eq!(serde_json::to_value(restored.editor_view()).unwrap(), view);
     }
 
     #[test]

@@ -1,4 +1,5 @@
 return function(colors)
+  local punctuation = colors.editor and colors.color8:mixed_rgb(colors.foreground, 0.45)
   return {
     ["@note"] = { fg = colors.background, bg = colors.color5 },
     ["@comment"] = { fg = colors.color8 },
@@ -29,8 +30,8 @@ return function(colors)
     ["@operator"] = { fg = colors.color3, bold = true },
     ["@parameter"] = { fg = colors.color4 },
     ["@property"] = { fg = colors.color6:darkened(0.1) },
-    ["@punctuation.delimiter"] = { fg = colors.color3:darkened(0.2) },
-    ["@punctuation.bracket"] = { fg = colors.color3:desaturated(0.2):lightened(0.2) },
+    ["@punctuation.delimiter"] = { fg = punctuation or colors.color3:darkened(0.2) },
+    ["@punctuation.bracket"] = { fg = punctuation or colors.color3:desaturated(0.2):lightened(0.2) },
     ["@punctuation.special"] = { fg = colors.color3 },
     ["@repeat"] = { fg = colors.color2 },
     ["@symbol"] = { fg = colors.foreground:darkened(0.2) },

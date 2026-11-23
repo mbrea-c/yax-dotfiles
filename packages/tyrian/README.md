@@ -18,16 +18,16 @@ The CLI and explorer share the Rust Material Color Utilities generator for deskt
 
 `wallpaper` defaults to dark mode and accepts `--light`. ImageMagick downsamples the image to 32 × 32 pixels. Similar colors are merged in OKLab. The cluster covering the most pixels is the first seed. Each subsequent pick maximizes `sqrt(coverage) × distance to the nearest selected seed`, up to six distinct seeds. This lets a small highlight stand out among larger, similar regions.
 
-Each pure sRGB ANSI anchor (red, green, yellow, blue, magenta or cyan) chooses its nearest seed by Euclidean OKLab distance. Normal shades aim for 4.8:1 contrast against the generated background, then favor the closest displayable shade to that seed. A readable seed inside the limits is an exact match. To make low-contrast seeds legible, lightness can move past the seed, and chroma can decrease further if the shade would fall outside sRGB. The defaults allow ±15° hue, up to 64% of each anchor’s starting OKLCH chroma, and ±0.46 lightness. Even a gray image retains at least 36% of each family's anchor chroma. With stricter limits the contrast target may be unreachable.
+The [reference palette](crates/tyrian/src/wallpaper/reference.rs) gives each ANSI family a preferred hue, lightness, and chroma for dark and light mode. [ANSI adaptation](crates/tyrian/src/wallpaper/ansi.rs) weights each seed by hue fit, chroma, and coverage. A compatible seed has the most influence on hue and a smaller influence on tone and chroma. Neutral or incompatible seeds leave the reference in place. Normal shades aim for at least 4.8:1 against the generated background. Bright shades keep the same family and seek extra contrast. Both rows obey the same limits from the reference color and can coincide with tight limits.
 
-Bright shades start from the normal color and seek more contrast against the background within the same bounds. Both rows can coincide when the search finds no more legible shade.
+The dominant seed tints the background and foreground within their own limits. The generator aims for a 7:1 text contrast and derives the muted ANSI neutral used for comments and gutters from the two surfaces at 3.5:1.
 
-Background and foreground have their own slightly tinted anchors for each mode. The background follows the dominant seed. The foreground follows the seed closest in OKLab to a muted warm gray in dark mode (`#b6b5ad`) or a charcoal in light mode (`#414048`). Both borrow the seed's hue at a lightness suitable for the role. The generator keeps at least 7:1 between text and background within the selected limits.
+[Accent selection](crates/tyrian/src/wallpaper/accent.rs) requires at least 3% image coverage and 0.04 OKLCH chroma. It pairs each eligible seed with a rendered ANSI shade within 35° and at least 4.5:1 contrast. The score multiplies square-root coverage and hue fit by the sum of retained chroma and 0.65 times the chromatic distance from the dominant seed. A seed can earn up to 20% more when its hue differs from a coherent group of other seeds. Tyrian weights that group by coverage and chroma. A small chroma boost is applied only if it fits the anchor bounds, keeps the color readable, and avoids crowding its neighbors. If nothing qualifies, the editor accent borrows a quiet tint from the dominant seed when it has enough chroma. A neutral image uses the blue reference. Neovim and Studio derive coordinated gutter, panel, and edge colors from the palette. `tyrian current --editor` includes them under `editor`. Caelestia's Material palette uses the dominant seed.
 
 | Role | Maximum hue | Maximum chroma | Maximum lightness |
 | --- | ---: | ---: | ---: |
 | ANSI | 15° | 64% of the anchor | 0.46 |
-| Background | 180° | 0.04 | 0.03 |
+| Background | 180° | 0.02 | 0.015 |
 | Foreground | 65° | 0.03 | 0.04 |
 
 Set persistent limits in `$XDG_CONFIG_HOME/tyrian/config.json`. For example, this changes the ANSI chroma allowance and the background hue allowance. Omitted coordinates inherit the defaults for their own role.
@@ -72,7 +72,7 @@ The desktop integration forwards Caelestia's wallpaper hook to Tyrian. Its nativ
 
 ## Tyrian Studio
 
-`tyrian-ui` is a separate workspace package. It generates a self-contained browser preview with the configured default and five sample palettes from the Rust generator. Switch between editor, terminal, and desktop scenes, or use **Import palette** to load a JSON file. Click a swatch to copy its hex value. For a generated palette, **Wallpaper analysis** shows seed selection order, coverage and separation, then the nearest seed and the measured hue, chroma, lightness and contrast of both ANSI shades.
+`tyrian-ui` is a separate workspace package. It generates a self-contained browser preview with the configured default and five sample palettes from the Rust generator. Switch between editor, terminal, and desktop scenes, or use **Import palette** to load a JSON file. Click a swatch to copy its hex value. For a generated palette, **How this palette was made** walks through seed extraction and the base colors. Choose an ANSI family to see its reference, matching seed, mixed target, and output shades. The accent step shows the winning path or reference fallback, with candidate scores in an expandable table.
 
 ```sh
 nix run .#tyrian-ui > preview.html
@@ -81,7 +81,7 @@ nix run .#tyrian-ui -- palette.json > preview.html
 
 The served explorer opens with your current palette. You can preview and adjust colors before applying them. For wallpaper upload, launch `nix run .#tyrian-ui -- --serve` and open the printed loopback URL. Select light or dark, then choose **Load wallpaper**. The browser downsamples the image locally and sends the 32 × 32 RGB sample to the shared Rust generator. You can also open images directly with `tyrian-ui --serve --wallpaper firewatch.jpg --light-wallpaper dune/night.jpg`. The same three limit flags apply to subsequent wallpaper arguments.
 
-Under **Wallpaper analysis → Maximum shift from each anchor**, choose **ANSI colors**, **Background**, or **Foreground**. Hue is measured in degrees. The ANSI saturation slider defaults to a percentage of each anchor’s chroma. Background and foreground default to absolute OKLCH chroma distances. Brightness uses OKLCH lightness on a 0–1 scale. Zero locks a coordinate to the precision of 8-bit RGB. Setting all three to zero reproduces that role's exact anchor. **Reset selected limits** restores only the selected role's defaults. The analysis shows which seeds supplied the background and text, how far they moved, and the measured contrast.
+Under **How this palette was made → Experiment with the limits**, choose **ANSI colors**, **Background**, or **Foreground**. Hue is measured in degrees. The ANSI saturation slider defaults to a percentage of each anchor’s chroma. Background and foreground default to absolute OKLCH chroma distances. Brightness uses OKLCH lightness on a 0–1 scale. Zero locks a coordinate to the precision of 8-bit RGB. Setting all three to zero reproduces that role's exact anchor. **Reset selected limits** restores only the selected role's defaults. The analysis shows how far the background and text moved toward the dominant seed and their measured contrast.
 
 Open `preview.html` in a browser for JSON import and previews as a standalone file. To generate it with Cargo, run `cargo run -p tyrian-ui -- > preview.html` from this directory.
 

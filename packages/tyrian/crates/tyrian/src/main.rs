@@ -77,7 +77,14 @@ fn run(command: Cli) -> Result<(), Box<dyn Error>> {
             event: Event::Wallpaper { image, thumbnail },
         } => Ok(Trigger::Wallpaper(Wallpaper { image, thumbnail }).dispatch()?),
         Cli::Sync => Ok(sync()?),
-        Cli::Current => print_json(&current_palette()?),
+        Cli::Current { editor } => {
+            let palette = current_palette()?;
+            if editor {
+                print_json(&palette.editor_view())
+            } else {
+                print_json(&palette)
+            }
+        }
         Cli::Kitty => Ok(current_palette()?.write_kitty(io::stdout().lock())?),
     }
 }

@@ -30,7 +30,11 @@
     </aside>
     <main>
       <div class="heading">
-        <div><p id="mode" class="mode"></p><h1 id="name"></h1></div>
+        <div>
+          <p id="mode" class="mode"></p>
+          <h1 id="name"></h1>
+          <a href="#analysis" id="analysis-link" hidden>See how it was made ↓</a>
+        </div>
         <div id="tabs" class="tabs" aria-label="Preview">
           <button type="button" data-view="editor" aria-pressed="true">Editor</button>
           <button type="button" data-view="terminal" aria-pressed="false">Terminal</button>
@@ -93,14 +97,76 @@
         </div>
       </section>
       <details class="analysis" id="analysis" open hidden>
-        <summary>Wallpaper analysis <span id="analysis-source"></span></summary>
+        <summary>How this palette was made <span id="analysis-source"></span></summary>
         <div class="analysis-body">
-          <div id="tuning" class="tuning" hidden>
-            <div class="tuning-title"><h3>Maximum shift from each anchor</h3><button id="reset-limits" type="button">Reset selected limits</button></div>
+          <nav class="analysis-steps" aria-label="Palette generation steps">
+            <a href="#analysis-seeds">1. Find the seeds</a>
+            <a href="#analysis-surfaces">2. Set the base colors</a>
+            <a href="#analysis-ansi">3. Build the ANSI colors</a>
+            <a href="#analysis-accent">4. Pick the accent</a>
+          </nav>
+
+          <section id="analysis-seeds">
+            <h3>1. Find the colors that represent the image</h3>
+            <p id="sample-note"></p>
+            <figure class="sample-figure" id="sample-figure" hidden>
+              <canvas id="sample-image" width="32" height="32" aria-label="Pixels sampled from the wallpaper" role="img"></canvas>
+              <figcaption>32 × 32 pixels</figcaption>
+            </figure>
+            <div class="candidate-bar" id="candidate-bar" aria-label="Coverage of selected wallpaper regions"></div>
+            <ol id="candidates" class="seed-list" aria-label="Seeds in selection order"></ol>
+          </section>
+
+          <section id="analysis-surfaces">
+            <h3>2. Use the dominant seed to tint the base colors</h3>
+            <p id="surface-note"></p>
+            <div id="surface-matches" class="surface-matches"></div>
+            <p id="analysis-text-preview" class="analysis-text-preview"></p>
+          </section>
+
+          <section id="analysis-ansi">
+            <h3>3. Adapt six reference colors for code and terminals</h3>
+            <p>Tyrian looks for a seed in each color family. A close hue, vivid color, and more pixels give a seed more influence. The mix changes hue more than lightness or chroma to keep the families distinct. The bright row seeks more contrast and can be darker in a light palette.</p>
+            <div id="ansi-families" class="ansi-families" role="group" aria-label="Inspect an ANSI color family"></div>
+            <div id="ansi-trace" aria-live="polite">
+              <p id="match-note"></p>
+              <ol class="color-flow" id="matches" aria-label="How the selected ANSI color was generated"></ol>
+            </div>
+            <details class="analysis-details">
+              <summary>Limits and measured shifts</summary>
+              <p id="limit-note"></p>
+              <div class="match-table">
+                <table>
+                  <thead><tr><th scope="col">Family</th><th scope="col">Normal shift and contrast</th><th scope="col">Bright shift and contrast</th></tr></thead>
+                  <tbody id="ansi-measurements"></tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+
+          <section id="analysis-accent">
+            <h3>4. Pick a readable accent with a strong signal from the image</h3>
+            <p id="accent-note"></p>
+            <ol id="analysis-roles" class="color-flow" aria-label="How the accent was chosen"></ol>
+            <details class="analysis-details">
+              <summary>Compare all accent candidates</summary>
+              <p>A seed needs enough area and chroma, plus a nearby ANSI shade that already reads against the background. Coverage, retained chroma, difference from the dominant tint, and hue fit determine the base score. A seed can gain up to 20% when its hue stands apart from a group formed by the other seeds.</p>
+              <div class="match-table">
+                <table>
+                  <thead><tr><th scope="col">Seed</th><th scope="col">Image evidence</th><th scope="col">ANSI match before boost</th><th scope="col">Decision</th></tr></thead>
+                  <tbody id="accent-candidates"></tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+
+          <details id="tuning" class="tuning" hidden>
+            <summary>Experiment with the limits</summary>
+            <div class="tuning-title"><h3>Maximum shift from the reference</h3><button id="reset-limits" type="button">Reset selected limits</button></div>
             <label class="limit-role">Adjust <select id="limit-role">
               <option value="ansi">ANSI colors</option><option value="background">Background</option><option value="foreground">Foreground</option>
             </select></label>
-            <p>Zero locks that coordinate. Each role has its own limits.</p>
+            <p>Each slider caps how far Tyrian can move a color from its reference. Zero locks that coordinate. Changes regenerate the palette and the walkthrough.</p>
             <div class="tuning-sliders">
               <label for="hue-limit">Hue <output for="hue-limit"></output><input id="hue-limit" type="range" min="0" max="180" step="1"></label>
               <label for="chroma-limit">Saturation (chroma) <output for="chroma-limit"></output><input id="chroma-limit" type="range" min="0" max="0.4" step="0.01"></label>
@@ -109,39 +175,7 @@
             <div class="tuning-swatches" id="tuning-swatches" aria-label="Current ANSI shades"></div>
             <p id="tuning-surface" hidden></p>
             <p id="tuning-status" class="status" role="status"></p>
-          </div>
-          <section>
-            <h3>1. Select the seed colors</h3>
-            <p id="sample-note"></p>
-            <div class="sample-layout">
-              <canvas id="sample-image" width="32" height="32" aria-label="Pixels sampled from the wallpaper" hidden></canvas>
-              <div class="sample-colors">
-                <div id="candidate-bar" class="candidate-bar" aria-label="Coverage of selected wallpaper regions"></div>
-                <div id="candidates" class="candidate-list"></div>
-              </div>
-            </div>
-          </section>
-          <section>
-            <h3>2. Choose the background and foreground</h3>
-            <p id="surface-note"></p>
-            <div class="match-table">
-              <table>
-                <thead><tr><th scope="col">Role</th><th scope="col">Anchor</th><th scope="col">Seed</th><th scope="col">Result</th></tr></thead>
-                <tbody id="surface-matches"></tbody>
-              </table>
-            </div>
-            <div id="analysis-roles" class="roles"></div>
-          </section>
-          <section>
-            <h3>3. Move each ANSI anchor toward its nearest seed</h3>
-            <p id="match-note"></p>
-            <div class="match-table">
-              <table>
-                <thead><tr><th scope="col">Family</th><th scope="col">Anchor</th><th scope="col">Nearest seed</th><th scope="col">Normal</th><th scope="col">Bright</th></tr></thead>
-                <tbody id="matches"></tbody>
-              </table>
-            </div>
-          </section>
+          </details>
         </div>
       </details>
       <section class="inspect" aria-labelledby="colors-heading">

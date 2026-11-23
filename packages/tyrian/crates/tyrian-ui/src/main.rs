@@ -117,7 +117,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
     }
     // Escape HTML's script delimiter before embedding user-supplied palette names.
-    let data = serde_json::to_string(&palettes)?.replace('<', "\\u003c");
+    let views: Vec<_> = palettes.iter().map(tyrian::Palette::editor_view).collect();
+    let data = serde_json::to_string(&views)?.replace('<', "\\u003c");
     let page = PAGE
         .replace("/* STYLES */", STYLE)
         .replace("/* SCRIPT */", SCRIPT)

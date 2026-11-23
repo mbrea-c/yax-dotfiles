@@ -10,11 +10,15 @@ local function visual(colors)
 end
 
 return function(colors)
+  local editor = colors.editor
+  local gutter = editor and editor.gutter or colors.background:darkened(0.1)
+  local panel = editor and editor.panel or gutter
+  local edge = colors.surfaces.edge
   return {
     Normal = { fg = colors.foreground, bg = colors.background },
-    StatusLineNC = { fg = colors.background, bg = colors.color8 },
-    StatusLine = { fg = colors.background, bg = colors.foreground },
-    SignColumn = { bg = colors.background:darkened(0.1), fg = colors.background },
+    StatusLineNC = { fg = colors.color7, bg = colors.surfaces.gutter },
+    StatusLine = { fg = colors.foreground, bg = colors.surfaces.panel },
+    SignColumn = { bg = gutter, fg = colors.background },
     MsgArea = { fg = colors.foreground, bg = colors.background },
     ModeMsg = { fg = colors.foreground, bg = colors.background },
     MsgSeparator = { fg = colors.foreground, bg = colors.background },
@@ -40,15 +44,15 @@ return function(colors)
     Comment = { fg = colors.color8 },
     Folded = { fg = colors.blue, bg = colors.background },
     FoldColumn = { fg = colors.blue, bg = colors.background },
-    LineNr = { fg = colors.color8, bg = colors.background:darkened(0.1) },
+    LineNr = { fg = colors.color8, bg = gutter },
     CursorLineNr = { fg = colors.color8:lightened(0.3), bold = true },
     CursorLine = { bg = colors.background:lightened(0.1) },
     CursorColumn = { bg = colors.background },
     -- Floats
-    FloatBorder = { fg = colors.color8:lightened(0.15), bg = colors.background:darkened(0.1) },
-    NormalFloat = { fg = colors.foreground, bg = colors.background:darkened(0.1) },
-    FloatTitle = { fg = colors.foreground, bg = colors.background:darkened(0.1), bold = true },
-    WinSeparator = { fg = colors.color8:lightened(0.15) },
+    FloatBorder = { fg = edge, bg = panel },
+    NormalFloat = { fg = colors.foreground, bg = panel },
+    FloatTitle = { fg = editor and colors.accent:contrast(panel) >= 4.5 and colors.accent or colors.foreground, bg = panel, bold = true },
+    WinSeparator = { fg = edge },
     Visual = visual(colors),
     VisualNOS = { link = "Visual" },
   }

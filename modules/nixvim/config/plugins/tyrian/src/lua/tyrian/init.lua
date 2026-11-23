@@ -9,7 +9,11 @@ end
 local families = { "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white" }
 
 function M.colors()
-  local result = vim.system({ command, "current" }, { text = true }):wait()
+  local result = vim.system({ command, "current", "--editor" }, { text = true }):wait()
+  if result.code == 2 then
+    -- Older binaries expose the base palette through current.
+    result = vim.system({ command, "current" }, { text = true }):wait()
+  end
   if result.code ~= 0 then
     error(vim.trim(result.stderr))
   end
@@ -20,6 +24,14 @@ function M.colors()
     background = Color.from_hex(palette.background),
     foreground = Color.from_hex(palette.foreground),
     accent = Color.from_hex(palette.accent),
+  }
+  if palette.editor then
+    colors.editor = vim.tbl_map(Color.from_hex, palette.editor)
+  end
+  colors.surfaces = colors.editor or {
+    gutter = colors.background:mixed_rgb(colors.foreground, 0.055),
+    panel = colors.background:mixed_rgb(colors.foreground, 0.115),
+    edge = colors.background:mixed_rgb(colors.foreground, 0.32),
   }
   for i, value in ipairs(palette.ansi) do
     local color = Color.from_hex(value)
