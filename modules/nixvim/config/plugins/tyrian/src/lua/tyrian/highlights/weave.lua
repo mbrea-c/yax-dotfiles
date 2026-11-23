@@ -56,9 +56,14 @@ end
 return function(colors)
   local track = colors.background:mixed_rgb(colors.foreground, 0.18)
   local groups = {
-    WeaveUserMessage = { fg = colors.blue, italic = true },
-    WeaveUserBubble = { bg = colors.background:mixed_rgb(colors.foreground, 0.10) },
-    WeaveUserBubbleBorder = { fg = colors.blue },
+    WeavePanelSurface = { fg = colors.foreground, bg = colors.surfaces.gutter },
+    WeavePanelDivider = { fg = colors.surfaces.edge },
+    WeavePromptSurface = { fg = colors.foreground, bg = colors.surfaces.panel },
+    WeavePromptTitle = { fg = colors.foreground },
+    WeaveUserMessage = { fg = colors.foreground },
+    WeaveUserMarker = { fg = colors.accent, bold = true },
+    WeaveUserBubble = { bg = colors.surfaces.panel },
+    WeaveUserBubbleBorder = { fg = colors.surfaces.panel, bg = colors.surfaces.panel },
     WeaveThinkingTag = { link = "Comment" },
     WeaveTutorMessage = { link = "Comment" },
 
@@ -66,7 +71,7 @@ return function(colors)
     WeaveTaskIconDone = { link = "WeaveToolHeaderCompleted" },
     WeaveTaskIconFailed = { link = "WeaveToolHeaderFailed" },
     WeaveTaskDone = { fg = colors.bright_black, strikethrough = true },
-    WeaveTaskOutput = { fg = colors.foreground, bg = colors.background:mixed_rgb(colors.foreground, 0.06) },
+    WeaveTaskOutput = { fg = colors.foreground, bg = colors.background },
     WeaveTaskOutputBorder = { link = "FibrousBorder" },
 
     WeaveUsageBarTrack = { bg = track },
