@@ -79,7 +79,8 @@ fn publishing_commits_then_refreshes_registered_clients() -> Result<(), Box<dyn 
     );
     assert!(!registry.join("stale").is_symlink());
     let (socket, _) = listener.accept()?;
-    socket.set_read_timeout(Some(Duration::from_secs(1)))?;
+    // macOS rejects SO_RCVTIMEO once the peer has closed; the message is already buffered.
+    let _ = socket.set_read_timeout(Some(Duration::from_secs(1)));
     let (kind, method, args): (u8, String, Vec<String>) = rmp_serde::from_read(socket)?;
     assert_eq!((kind, method.as_str()), (2, "nvim_command"));
     assert_eq!(args, ["colorscheme tyrian"]);
