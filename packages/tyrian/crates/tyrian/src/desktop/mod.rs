@@ -1,3 +1,8 @@
+mod authored;
+mod surfaces;
+
+pub(crate) use authored::authored;
+
 use crate::{Mode, QuantizedRgb};
 use material_color_utilities::{
     dynamiccolor::{DynamicSchemeBuilder, MaterialDynamicColors, SpecVersion, Variant},
@@ -55,8 +60,15 @@ const KEY_ALIASES: [(&str, &str); 5] = [
     ),
 ];
 
-/// Complete an imported role table, preserving every color supplied by its author.
-pub(crate) fn complete(mut roles: Roles, seed: QuantizedRgb, mode: Mode) -> Roles {
+fn import_key_aliases(roles: &mut Roles) {
+    for (name, legacy) in KEY_ALIASES {
+        if let Some(&value) = roles.get(legacy) {
+            roles.entry(name.to_owned()).or_insert(value);
+        }
+    }
+}
+
+fn fill_material(roles: &mut Roles, seed: QuantizedRgb, mode: Mode) {
     let dark = matches!(mode, Mode::Dark);
     let scheme = LazyCell::new(|| {
         DynamicSchemeBuilder::default()
@@ -67,16 +79,22 @@ pub(crate) fn complete(mut roles: Roles, seed: QuantizedRgb, mode: Mode) -> Role
             .build()
     });
 
-    for (name, legacy) in KEY_ALIASES {
-        if let Some(&value) = roles.get(legacy) {
-            roles.entry(name.to_owned()).or_insert(value);
-        }
-    }
     for role in MaterialDynamicColors::new().all_dynamic_colors() {
         roles
             .entry(camel_case(role.name()))
             .or_insert_with(|| rgb(role.get_argb(&scheme)));
     }
+}
+
+/// Complete an imported role table, preserving every color supplied by its author.
+pub(crate) fn complete(mut roles: Roles, seed: QuantizedRgb, mode: Mode) -> Roles {
+    import_key_aliases(&mut roles);
+    fill_material(&mut roles, seed, mode);
+    finish(roles, mode)
+}
+
+fn finish(mut roles: Roles, mode: Mode) -> Roles {
+    let dark = matches!(mode, Mode::Dark);
     for (name, alias) in KEY_ALIASES {
         let color = roles[name];
         roles.entry(alias.into()).or_insert(color);

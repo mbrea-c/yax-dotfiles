@@ -20,10 +20,10 @@ const MIN_HUE_AGREEMENT: f64 = 0.65;
 
 // Measure the other seeds' agreement on the hue circle. Weight each by its
 // area and chroma so near-grays and tiny regions have little say.
-fn hue_group_bonus(index: usize, seeds: &[Seed], sampled_pixels: usize) -> f64 {
+fn hue_group_bonus(index: usize, seeds: &[Seed]) -> f64 {
     let (mut x, mut y, mut total_weight, mut regions) = (0.0, 0.0, 0.0, 0);
     for (other, seed) in seeds.iter().enumerate() {
-        let coverage = seed.coverage(sampled_pixels);
+        let coverage = seed.coverage;
         if other == index || coverage < MIN_COVERAGE {
             continue;
         }
@@ -86,16 +86,11 @@ pub(super) struct AccentAnalysis {
 }
 
 impl Candidate {
-    fn evaluate(
-        index: usize,
-        seeds: &[Seed],
-        sampled_pixels: usize,
-        matches: &[AnsiMatch; FAMILIES.len()],
-    ) -> Self {
+    fn evaluate(index: usize, seeds: &[Seed], matches: &[AnsiMatch; FAMILIES.len()]) -> Self {
         let seed = &seeds[index];
         let dominant = &seeds[0];
         let lch = Oklcha::from(seed.lab);
-        let coverage = seed.coverage(sampled_pixels);
+        let coverage = seed.coverage;
         // Ignore lightness in the color difference. A gray shadow is still gray.
         let separation = (seed.lab.a - dominant.lab.a).hypot(seed.lab.b - dominant.lab.b);
         let evidence = if coverage < MIN_COVERAGE {
@@ -103,7 +98,7 @@ impl Candidate {
         } else if lch.chroma < MIN_CHROMA {
             Evidence::TooNeutral
         } else {
-            let hue_group_bonus = hue_group_bonus(index, seeds, sampled_pixels);
+            let hue_group_bonus = hue_group_bonus(index, seeds);
             matches
                 .iter()
                 .enumerate()
@@ -154,7 +149,6 @@ impl Evidence {
 
 pub(super) fn select(
     seeds: &[Seed],
-    sampled_pixels: usize,
     matches: &mut [AnsiMatch; FAMILIES.len()],
     background: QuantizedRgb,
     ink: QuantizedRgb,
@@ -163,7 +157,7 @@ pub(super) fn select(
     let candidates: Vec<_> = seeds
         .iter()
         .enumerate()
-        .map(|(index, _)| Candidate::evaluate(index, seeds, sampled_pixels, matches))
+        .map(|(index, _)| Candidate::evaluate(index, seeds, matches))
         .collect();
     let winner = candidates
         .iter()
@@ -209,26 +203,26 @@ mod tests {
 
     #[test]
     fn a_coherent_hue_group_favors_a_distinct_seed_in_either_direction() {
-        let blue = Seed::new(QuantizedRgb(48, 92, 149), 450);
-        let slate = Seed::new(QuantizedRgb(79, 112, 152), 300);
-        let amber = Seed::new(QuantizedRgb(209, 147, 65), 274);
-        assert!(hue_group_bonus(2, &[blue, slate, amber], 1024) > 0.10);
+        let blue = Seed::sampled(QuantizedRgb(48, 92, 149), 450);
+        let slate = Seed::sampled(QuantizedRgb(79, 112, 152), 300);
+        let amber = Seed::sampled(QuantizedRgb(209, 147, 65), 274);
+        assert!(hue_group_bonus(2, &[blue, slate, amber]) > 0.10);
 
-        let copper = Seed::new(QuantizedRgb(167, 102, 52), 450);
-        let ochre = Seed::new(QuantizedRgb(196, 146, 97), 300);
-        let blue = Seed::new(QuantizedRgb(48, 92, 149), 274);
-        assert!(hue_group_bonus(2, &[copper, ochre, blue], 1024) > 0.10);
+        let copper = Seed::sampled(QuantizedRgb(167, 102, 52), 450);
+        let ochre = Seed::sampled(QuantizedRgb(196, 146, 97), 300);
+        let blue = Seed::sampled(QuantizedRgb(48, 92, 149), 274);
+        assert!(hue_group_bonus(2, &[copper, ochre, blue]) > 0.10);
     }
 
     #[test]
     fn mixed_hues_and_grays_do_not_create_a_group() {
         for other in [QuantizedRgb(140, 140, 140), QuantizedRgb(229, 151, 60)] {
             let seeds = [
-                Seed::new(QuantizedRgb(52, 99, 159), 425),
-                Seed::new(other, 425),
-                Seed::new(QuantizedRgb(173, 73, 115), 174),
+                Seed::sampled(QuantizedRgb(52, 99, 159), 425),
+                Seed::sampled(other, 425),
+                Seed::sampled(QuantizedRgb(173, 73, 115), 174),
             ];
-            assert_eq!(hue_group_bonus(2, &seeds, 1024), 0.0);
+            assert_eq!(hue_group_bonus(2, &seeds), 0.0);
         }
     }
 }

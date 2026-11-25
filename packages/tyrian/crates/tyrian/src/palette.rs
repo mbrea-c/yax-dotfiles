@@ -91,20 +91,25 @@ pub(crate) fn validate_desktop_roles(roles: &BTreeMap<String, QuantizedRgb>) -> 
 impl TryFrom<PartialPalette> for Palette {
     type Error = String;
 
-    fn try_from(input: PartialPalette) -> Result<Self, Self::Error> {
-        let name = input.name.ok_or("palette is missing name")?;
+    fn try_from(mut input: PartialPalette) -> Result<Self, Self::Error> {
+        let name = input.name.take().ok_or("palette is missing name")?;
         let mode = input.mode.ok_or("palette is missing mode")?;
         let background = input.background.ok_or("palette is missing background")?;
         let foreground = input.foreground.ok_or("palette is missing foreground")?;
         let accent = input.accent.ok_or("palette is missing accent")?;
         let ansi = input
             .ansi
-            .into_iter()
+            .iter()
+            .copied()
             .collect::<Option<Vec<_>>>()
             .and_then(|colors| colors.try_into().ok())
             .ok_or("a published palette requires all 16 ANSI colors")?;
+        if input.has_weighted_seeds() {
+            return input.resolve(&name, Default::default());
+        }
         validate_desktop_roles(&input.desktop)?;
-        let seed = input.seeds.first().copied();
+        let seeds: Vec<_> = input.seeds.iter().map(|entry| entry.color).collect();
+        let seed = seeds.first().copied();
         Ok(Self {
             name,
             mode,
@@ -117,7 +122,7 @@ impl TryFrom<PartialPalette> for Palette {
                 .editor
                 .unwrap_or_default()
                 .resolve(background, foreground, seed),
-            seeds: input.seeds,
+            seeds,
         })
     }
 }

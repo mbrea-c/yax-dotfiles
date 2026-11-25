@@ -70,7 +70,13 @@ function parsePalette(palette) {
   }
   if (palette.seeds !== undefined) {
     if (!Array.isArray(palette.seeds)) throw new Error("Seeds must be a list of colors.");
-    fields.seeds = palette.seeds.map(color);
+    fields.seeds = palette.seeds.map(seed => {
+      if (typeof seed === "string") return color(seed);
+      if (!seed || typeof seed !== "object" || !Number.isFinite(seed.weight) || seed.weight <= 0) {
+        throw new Error("A weighted seed needs a color and a positive finite weight.");
+      }
+      return { color: color(seed.color), weight: seed.weight };
+    });
   }
   return {
     ...fields,
@@ -414,7 +420,10 @@ function select(index) {
   byId("desktop-roles").replaceChildren(...Object.entries(desktop).map(([role, value]) => colorChip(role, value)));
   const seeds = palette.seeds ?? [];
   byId("saved-seeds").hidden = !seeds.length || Boolean(palette.analysis);
-  byId("seed-colors").replaceChildren(...seeds.map((value, i) => colorChip(i === 0 ? "Desktop seed" : "Seed " + (i + 1), value)));
+  byId("seed-colors").replaceChildren(...seeds.map((seed, i) =>
+    typeof seed === "string"
+      ? colorChip("Seed " + (i + 1), seed)
+      : colorChip("Seed " + (i + 1) + " · weight " + seed.weight, seed.color)));
   for (const [position, button] of [...byId("palettes").children].entries()) {
     button.setAttribute("aria-pressed", String(position === index));
   }

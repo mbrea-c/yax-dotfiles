@@ -42,7 +42,7 @@ pub(super) struct AnsiMatch {
     bright_contrast: f64,
 }
 
-fn match_seed(anchor: Oklcha, seeds: &[Seed], sampled_pixels: usize) -> Option<SeedMatch> {
+fn match_seed(anchor: Oklcha, seeds: &[Seed]) -> Option<SeedMatch> {
     seeds
         .iter()
         .enumerate()
@@ -52,9 +52,7 @@ fn match_seed(anchor: Oklcha, seeds: &[Seed], sampled_pixels: usize) -> Option<S
             let hue_fit = 1.0 - (hue_error / MAX_SEED_HUE_ERROR).powi(2);
             let chroma = ((lch.chroma - MIN_SEED_CHROMA) / (FULL_CHROMA_SIGNAL - MIN_SEED_CHROMA))
                 .clamp(0.0, 1.0);
-            let coverage = (seed.coverage(sampled_pixels) / FULL_COVERAGE_SIGNAL)
-                .sqrt()
-                .min(1.0);
+            let coverage = (seed.coverage / FULL_COVERAGE_SIGNAL).sqrt().min(1.0);
             let influence = (hue_fit.max(0.0) * coverage) as f32 * chroma;
             (influence > 0.0).then_some(SeedMatch {
                 seed: index,
@@ -83,7 +81,6 @@ impl AnsiMatch {
     fn build(
         family: Family,
         seeds: &[Seed],
-        sampled_pixels: usize,
         mode: Mode,
         background: QuantizedRgb,
         limits: AnchorLimits,
@@ -91,7 +88,7 @@ impl AnsiMatch {
     ) -> Self {
         let anchor = family.anchor(mode);
         let lch = Oklcha::from(anchor);
-        let seed_match = match_seed(lch, seeds, sampled_pixels);
+        let seed_match = match_seed(lch, seeds);
         let target = seed_match.map_or(anchor, |matched| {
             adapted_target(lch, seeds[matched.seed].lab.into(), matched.influence)
         });
@@ -132,7 +129,6 @@ impl AnsiMatch {
 
 pub(super) fn build(
     seeds: &[Seed],
-    sampled_pixels: usize,
     mode: Mode,
     background: QuantizedRgb,
     limits: AnchorLimits,
@@ -142,7 +138,6 @@ pub(super) fn build(
         AnsiMatch::build(
             FAMILIES[i],
             seeds,
-            sampled_pixels,
             mode,
             background,
             limits,
@@ -207,12 +202,12 @@ mod tests {
     fn darkness_and_tiny_unrelated_highlights_do_not_hide_a_compatible_green_seed() {
         let anchor = FAMILIES[1].anchor(Mode::Dark);
         let seeds = [
-            Seed::new(QuantizedRgb(135, 135, 135), 600),
-            Seed::new(QuantizedRgb(186, 130, 35), 243),
-            Seed::new(QuantizedRgb(26, 82, 37), 177),
-            Seed::new(QuantizedRgb(12, 232, 36), 4),
+            Seed::sampled(QuantizedRgb(135, 135, 135), 600),
+            Seed::sampled(QuantizedRgb(186, 130, 35), 243),
+            Seed::sampled(QuantizedRgb(26, 82, 37), 177),
+            Seed::sampled(QuantizedRgb(12, 232, 36), 4),
         ];
-        let matched = match_seed(anchor.into(), &seeds, 1024).unwrap();
+        let matched = match_seed(anchor.into(), &seeds).unwrap();
         assert_eq!(matched.seed, 2);
         assert!(matched.influence > 0.0);
     }

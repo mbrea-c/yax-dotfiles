@@ -84,6 +84,8 @@ impl Bin {
 struct Seed {
     color: QuantizedRgb,
     pixels: u32,
+    #[serde(skip)]
+    coverage: f64,
     // Distance to the nearest earlier pick. The dominant seed is chosen by coverage alone.
     separation: Option<f32>,
     #[serde(skip)]
@@ -91,20 +93,21 @@ struct Seed {
 }
 
 impl Seed {
-    fn new(color: QuantizedRgb, pixels: u32) -> Self {
+    fn sampled(color: QuantizedRgb, pixels: u32) -> Self {
+        Self::new(
+            color,
+            pixels,
+            f64::from(pixels) / (SAMPLE_SIDE * SAMPLE_SIDE) as f64,
+        )
+    }
+
+    fn new(color: QuantizedRgb, pixels: u32, coverage: f64) -> Self {
         Self {
             color,
             pixels,
+            coverage,
             separation: None,
             lab: color.into(),
-        }
-    }
-
-    fn coverage(&self, sampled_pixels: usize) -> f64 {
-        if sampled_pixels == 0 {
-            1.0
-        } else {
-            f64::from(self.pixels) / sampled_pixels as f64
         }
     }
 }
@@ -136,7 +139,7 @@ fn wallpaper_seeds(pixels: &[u8; SAMPLE_BYTES]) -> Vec<Seed> {
     regions.sort_by_key(|bin| Reverse(bin.pixels));
     let mut remaining: Vec<_> = regions
         .into_iter()
-        .map(|bin| Seed::new(bin.color(), bin.pixels))
+        .map(|bin| Seed::sampled(bin.color(), bin.pixels))
         .collect();
     let mut seeds = vec![remaining.remove(0)];
     while seeds.len() < MAX_SEEDS {
@@ -147,7 +150,7 @@ fn wallpaper_seeds(pixels: &[u8; SAMPLE_BYTES]) -> Vec<Seed> {
                 .iter()
                 .map(|seed| region.lab.distance(&seed.lab))
                 .fold(f32::INFINITY, f32::min);
-            let coverage = region.coverage(SAMPLE_SIDE * SAMPLE_SIDE);
+            let coverage = region.coverage;
             let score = coverage.sqrt() * f64::from(separation);
             if separation > MERGE_DISTANCE && score > best_score {
                 best = Some((index, separation));
@@ -252,7 +255,7 @@ pub fn analyze_seed_tuned(
     limits: impl Into<PaletteLimits>,
 ) -> WallpaperAnalysis {
     synthesize(
-        vec![Seed::new(seed, 0)],
+        vec![Seed::new(seed, 0, 1.0)],
         mode,
         0,
         Oklaba::from(seed).lightness,
@@ -261,23 +264,22 @@ pub fn analyze_seed_tuned(
     )
 }
 
-/// Authored seeds have equal weight. The first supplies the surface tint and Material source.
-pub(crate) fn from_authored_seeds(
-    first: QuantizedRgb,
-    rest: &[QuantizedRgb],
-    preset: &PartialPalette,
-    limits: PaletteLimits,
-) -> Palette {
-    let candidates: Vec<_> = std::iter::once(first)
-        .chain(rest.iter().copied())
-        .map(|color| Seed::new(color, 1))
+/// Stable ranking preserves declaration order when weights tie.
+pub(crate) fn from_authored_seeds(preset: &PartialPalette, limits: PaletteLimits) -> Palette {
+    let mut ranked = preset.seeds.clone();
+    ranked.sort_by(|a, b| b.weight().total_cmp(&a.weight()));
+    let first = ranked[0];
+    // Scale before summing so any finite positive weights can be normalized.
+    let total: f64 = ranked.iter().map(|s| s.weight() / first.weight()).sum();
+    let candidates = ranked
+        .iter()
+        .map(|s| Seed::new(s.color, 0, (s.weight() / first.weight()) / total))
         .collect();
-    let count = candidates.len();
     synthesize(
         candidates,
         preset.mode.unwrap_or_default(),
-        count,
-        Oklaba::from(first).lightness,
+        0,
+        Oklaba::from(first.color).lightness,
         limits,
         Some(preset),
     )
@@ -319,17 +321,9 @@ fn synthesize(
         .and_then(|p| p.foreground)
         .unwrap_or(foreground_match.color);
     let slots = preset.map_or(&[][..], |p| p.ansi.as_slice());
-    let mut matches = ansi::build(
-        &candidates,
-        sampled_pixels,
-        mode,
-        background,
-        limits.ansi,
-        slots,
-    );
+    let mut matches = ansi::build(&candidates, mode, background, limits.ansi, slots);
     let accent = accent::select(
         &candidates,
-        sampled_pixels,
         &mut matches,
         background,
         surfaces.ink,
@@ -348,6 +342,7 @@ fn synthesize(
             *slot = *color;
         }
     }
+    let seeds: Vec<_> = candidates.iter().map(|s| s.color).collect();
     let palette = Palette {
         name: "Wallpaper".into(),
         mode,
@@ -355,17 +350,19 @@ fn synthesize(
         foreground,
         accent: preset.and_then(|p| p.accent).unwrap_or(accent.color),
         ansi,
-        desktop: crate::desktop::complete(
-            preset.map(|p| p.desktop.clone()).unwrap_or_default(),
-            seed,
-            mode,
-        ),
+        desktop: match preset {
+            Some(p) => {
+                let weighted: Vec<_> = candidates.iter().map(|s| (s.color, s.coverage)).collect();
+                crate::desktop::authored(p, &weighted, mode)
+            }
+            None => crate::desktop::complete(Default::default(), seed, mode),
+        },
         editor: preset.and_then(|p| p.editor).unwrap_or_default().resolve(
             background,
             foreground,
             Some(seed),
         ),
-        seeds: candidates.iter().map(|candidate| candidate.color).collect(),
+        seeds,
     };
     WallpaperAnalysis {
         palette,

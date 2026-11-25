@@ -318,7 +318,11 @@ fn sync_upgrades_an_existing_pin_without_inventing_seeds_or_pinning_the_default(
     let mut legacy = d.current();
     legacy.as_object_mut().unwrap().remove("seeds");
     legacy.as_object_mut().unwrap().remove("editor");
-    let desktop = legacy.as_object_mut().unwrap().remove("desktop").unwrap();
+    legacy.as_object_mut().unwrap().remove("desktop");
+    // Old pins without seeds or desktop roles recover the Material palette from their accent.
+    let accent = serde_json::from_value(legacy["accent"].clone()).unwrap();
+    let mode = serde_json::from_value(legacy["mode"].clone()).unwrap();
+    let desktop = serde_json::to_value(tyrian::Palette::wallpaper(accent, mode).desktop).unwrap();
     fs::write(&active, legacy.to_string()).unwrap();
     d.run(&["sync"]);
     let saved: Value = serde_json::from_slice(&fs::read(&active).unwrap()).unwrap();

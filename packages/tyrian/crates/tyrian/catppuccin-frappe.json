@@ -1,7 +1,12 @@
 {
   "name": "Catppuccin Frappé",
   "mode": "dark",
-  "seeds": ["#ca9ee6", "#8caaee", "#e5c890", "#81c8be"],
+  "seeds": [
+    { "color": "#ca9ee6", "weight": 4 },
+    { "color": "#8caaee", "weight": 3 },
+    { "color": "#e5c890", "weight": 2 },
+    { "color": "#81c8be", "weight": 1 }
+  ],
   "background": "#303446",
   "foreground": "#c6d0f5",
   "accent": "#ca9ee6",

@@ -1,7 +1,12 @@
 {
   "name": "Gruvbox Dark Medium",
   "mode": "dark",
-  "seeds": ["#83a598", "#fabd2f", "#b8bb26", "#d3869b"],
+  "seeds": [
+    { "color": "#83a598", "weight": 4 },
+    { "color": "#fabd2f", "weight": 3 },
+    { "color": "#b8bb26", "weight": 2 },
+    { "color": "#d3869b", "weight": 1 }
+  ],
   "background": "#282828",
   "foreground": "#d5c4a1",
   "accent": "#83a598",

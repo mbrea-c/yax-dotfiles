@@ -66,7 +66,11 @@ Add partial palettes to `$XDG_CONFIG_HOME/tyrian/config.json` (normally `~/.conf
 }
 ```
 
-Only `seeds` is required. The first seed tints the surfaces and generates Material roles. All seeds have equal weight when choosing ANSI colors and the accent. The mode defaults to `dark`. You can supply `mode`, a display `name`, `background`, `foreground`, `accent`, any of the 16 ANSI slots, and individual `desktop` and `editor` roles. Explicit colors are preserved. Use `null` or omit trailing ANSI slots to generate them. Omitted editor surfaces derive from the final colors and first seed.
+Only `seeds` is required. Each entry can be a hex color (weight 1) or an object such as `{"color":"#ca9ee6","weight":4}`. Weights are positive, finite, relative numbers. Doubling all of them gives the same result. Tyrian uses their shares as coverage for ANSI matching and accent selection. The highest-weight seed provides the default surface tint. Ties follow declaration order.
+
+An explicit `background` anchors desktop surfaces, and an explicit `foreground` anchors desktop text. Each omitted endpoint uses Material’s generated color. For authored presets, Tyrian maps Material’s surface lightness steps between those endpoints in OKLab. Weighted seeds gently tint intermediate shades. A supplied ANSI bright black can anchor a middle shade when it is muted and falls between the endpoints. Raised panels and the primary container use this ramp. An explicit `accent` sets the primary control color. The highest-ranked remaining seeds with distinct hues guide secondary and tertiary controls. Supplied ANSI slots also provide named desktop colors such as red, green, and yellow. Individual `desktop` overrides take precedence.
+
+The mode defaults to `dark`. You can also supply a display `name` and individual `editor` roles. Use `null` or omit trailing ANSI slots to generate them. Resolved snapshots store the final colors and ranked hex seeds. Edit weights in the named preset and select it again to regenerate a pinned palette.
 
 The bundled [Gruvbox Dark Medium](crates/tyrian/gruvbox.json) preserves this repo’s terminal colors. [Catppuccin Frappé](crates/tyrian/catppuccin-frappe.json) uses the Catppuccin Kitty theme’s terminal colors and mauve as its accent. Both generate their desktop roles from seeds. A config entry can replace a built-in by using the same key.
 
