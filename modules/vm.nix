@@ -1,9 +1,8 @@
 { inputs, ... }:
 {
-  systems = [ "x86_64-linux" ];
   perSystem =
-    { pkgs, ... }:
-    {
+    { pkgs, lib, system, ... }:
+    lib.optionalAttrs (system == "x86_64-linux") {
       packages.vm = pkgs.writeShellApplication {
         name = "vm";
         text =

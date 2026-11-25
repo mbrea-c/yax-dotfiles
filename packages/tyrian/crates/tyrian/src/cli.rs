@@ -9,6 +9,12 @@ pub enum Cli {
     /// Print the configured default palette.
     Default,
 
+    /// List built-in and configured palette names.
+    Schemes,
+
+    /// Select a named palette and refresh clients.
+    Select { name: String },
+
     /// Generate a palette from an image.
     #[command(args_override_self = true)]
     Wallpaper {
@@ -54,9 +60,9 @@ pub enum Cli {
 
     /// Print the active palette.
     Current {
-        /// Include derived editor surface colors.
-        #[arg(long)]
-        editor: bool,
+        // Accepted for clients that requested editor surfaces separately.
+        #[arg(long = "editor", hide = true)]
+        _editor: bool,
     },
 
     /// Export the active palette as a Kitty color configuration.

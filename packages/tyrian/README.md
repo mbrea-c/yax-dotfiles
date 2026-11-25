@@ -1,6 +1,6 @@
 # Tyrian
 
-Tyrian selects and generates desktop and ANSI colors. The Cargo workspace has two sibling packages. [`crates/tyrian`](crates/tyrian) contains the library and CLI, and [`crates/tyrian-ui`](crates/tyrian-ui) contains Studio. The built-in default lives in [`gruvbox.json`](crates/tyrian/gruvbox.json). Any preset can use the same JSON format.
+Tyrian selects and generates desktop and ANSI colors. The Cargo workspace has two sibling packages. [`crates/tyrian`](crates/tyrian) contains the library and CLI, and [`crates/tyrian-ui`](crates/tyrian-ui) contains Studio. The flake exports `nixvim`, `tyrian`, and `tyrian-ui` for `x86_64-linux` and `aarch64-darwin`.
 
 ```sh
 nix run .#tyrian -- default
@@ -10,9 +10,9 @@ nix run .#tyrian -- current
 nix run .#tyrian -- caelestia
 ```
 
-A palette stores the editor and terminal `background`, `foreground`, `accent`, and 16 `ansi` colors. Its `desktop` table contains the resolved Material roles and Caelestia's named colors as hex values, including `surface`, `primary`, `primaryContainer`, and their text colors. Caelestia, GTK, Qt, and Studio’s desktop preview use these saved roles. A native Caelestia preset keeps its supplied values on import.
+A palette stores the editor and terminal `background`, `foreground`, `accent`, and 16 `ansi` colors. The `editor` table stores the resolved `gutter`, `panel`, and `edge` colors used by Neovim and Studio. Its `desktop` table contains the resolved Material roles and Caelestia's named colors as hex values, including `surface`, `primary`, `primaryContainer`, and their text colors. Caelestia, GTK, Qt, and Studio’s desktop preview use these saved roles. A native Caelestia preset keeps its supplied values on import.
 
-Wallpaper and single-color palettes also store `seeds`, an array of hex colors in selection order. The first is the source for the desktop’s Material 3 Tonal Spot scheme. Every seed is available to the ANSI anchor matcher. Authored presets and older palettes can omit this field. When loading an older or incomplete palette, Tyrian fills missing desktop roles using its first seed or, if none is recorded, its accent. Explicit desktop colors take precedence. The next publish or sync of a saved selection writes the expanded JSON.
+Wallpaper and single-color palettes also store `seeds`, an array of hex colors in selection order. The first is the source for the desktop’s Material 3 Tonal Spot scheme. Every seed is available to the ANSI anchor matcher. Older saved palettes can omit this field. When loading an older or incomplete palette, Tyrian fills missing desktop roles using its first seed or, if none is recorded, its accent. Missing editor roles are derived from background and foreground with a tint from the first seed when present. Supplied editor and desktop roles take precedence. The next publish or sync of a saved selection writes the expanded JSON.
 
 The CLI and explorer share the Rust Material Color Utilities generator for desktop roles and use `bevy_color` for ANSI color-space conversions, OKLab distances, and relative luminance.
 
@@ -22,7 +22,7 @@ The [reference palette](crates/tyrian/src/wallpaper/reference.rs) gives each ANS
 
 The dominant seed tints the background and foreground within their own limits. The generator aims for a 7:1 text contrast and derives the muted ANSI neutral used for comments and gutters from the two surfaces at 3.5:1.
 
-[Accent selection](crates/tyrian/src/wallpaper/accent.rs) requires at least 3% image coverage and 0.04 OKLCH chroma. It pairs each eligible seed with a rendered ANSI shade within 35° and at least 4.5:1 contrast. The score multiplies square-root coverage and hue fit by the sum of retained chroma and 0.65 times the chromatic distance from the dominant seed. A seed can earn up to 20% more when its hue differs from a coherent group of other seeds. Tyrian weights that group by coverage and chroma. A small chroma boost is applied only if it fits the anchor bounds, keeps the color readable, and avoids crowding its neighbors. If nothing qualifies, the editor accent borrows a quiet tint from the dominant seed when it has enough chroma. A neutral image uses the blue reference. Neovim and Studio derive coordinated gutter, panel, and edge colors from the palette. `tyrian current --editor` includes them under `editor`. Caelestia's Material palette uses the dominant seed.
+[Accent selection](crates/tyrian/src/wallpaper/accent.rs) requires at least 3% image coverage and 0.04 OKLCH chroma. It pairs each eligible seed with a rendered ANSI shade within 35° and at least 4.5:1 contrast. The score multiplies square-root coverage and hue fit by the sum of retained chroma and 0.65 times the chromatic distance from the dominant seed. A seed can earn up to 20% more when its hue differs from a coherent group of other seeds. Tyrian weights that group by coverage and chroma. A small chroma boost is applied only if it fits the anchor bounds, keeps the color readable, and avoids crowding its neighbors. If nothing qualifies, the editor accent borrows a quiet tint from the dominant seed when it has enough chroma. A neutral image uses the blue reference. `tyrian current` includes the same `editor` colors that are stored when the palette is published. Caelestia's Material palette uses the dominant seed.
 
 | Role | Maximum hue | Maximum chroma | Maximum lightness |
 | --- | ---: | ---: | ---: |
@@ -45,7 +45,32 @@ Home Manager exposes the same fields under `kiln.tyrian.paletteLimits`. Wallpape
 
 For one generation, override any group with `--ansi H,C,L`, `--background H,C,L`, or `--foreground H,C,L`. Use `15,64%,0.46` for an anchor-relative chroma allowance or `15,0.12,0.45` for a fixed OKLCH distance. For example, `tyrian wallpaper firewatch.jpg --ansi 18,0.15,0.32 --background 180,0.04,0.02` keeps the wallpaper's olive background dark while leaving more room for the ANSI shades.
 
-Home Manager sets the default once with `kiln.tyrian.defaultPalette` and installs it as `$XDG_CONFIG_HOME/tyrian/default.json`. `tyrian default` reads that file and falls back to the bundled Gruvbox preset. `tyrian current` first looks for `$XDG_STATE_HOME/tyrian/active.json`, then the legacy `palette/active.json` in the same state directory, then the default.
+### Named palettes
+
+Run `tyrian schemes` to list available names. `tyrian select catppuccin-frappe` pins a resolved palette and refreshes clients. Both Linux and macOS can use named palettes with wallpaper following disabled (the default).
+
+Add partial palettes to `$XDG_CONFIG_HOME/tyrian/config.json` (normally `~/.config/tyrian/config.json`). Each key is a name accepted by `select`. For example:
+
+```json
+{
+  "defaultScheme": "dusk",
+  "palettes": {
+    "dusk": {
+      "seeds": ["#8877aa", "#dba574"],
+      "background": "#21202a",
+      "ansi": [null, "#e18278"],
+      "editor": { "panel": "#2c2835" },
+      "desktop": { "primary": "#cab4e9" }
+    }
+  }
+}
+```
+
+Only `seeds` is required. The first seed tints the surfaces and generates Material roles. All seeds have equal weight when choosing ANSI colors and the accent. The mode defaults to `dark`. You can supply `mode`, a display `name`, `background`, `foreground`, `accent`, any of the 16 ANSI slots, and individual `desktop` and `editor` roles. Explicit colors are preserved. Use `null` or omit trailing ANSI slots to generate them. Omitted editor surfaces derive from the final colors and first seed.
+
+The bundled [Gruvbox Dark Medium](crates/tyrian/gruvbox.json) preserves this repo’s terminal colors. [Catppuccin Frappé](crates/tyrian/catppuccin-frappe.json) uses the Catppuccin Kitty theme’s terminal colors and mauve as its accent. Both generate their desktop roles from seeds. A config entry can replace a built-in by using the same key.
+
+Home Manager exposes `kiln.tyrian.palettes` and `kiln.tyrian.defaultScheme`. With the Tyrian aspect enabled, `kiln.tyrian.defaultScheme = "catppuccin-frappe";` sets the default for a fresh profile. `tyrian default` resolves the named default, then falls back to the existing `tyrian/default.json` file (also configurable with `kiln.tyrian.defaultPalette`) when no name is configured, then to `gruvbox`. An explicit selection takes precedence over the default and survives restarts. Selecting a name again picks up any edits to its definition.
 
 ### Applying a palette
 

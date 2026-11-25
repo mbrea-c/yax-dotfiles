@@ -66,6 +66,72 @@ impl Drop for Desktop {
 }
 
 #[test]
+fn named_palettes_complete_then_pin_the_resolved_colors() {
+    let d = Desktop::new();
+    let config = serde_json::json!({
+        "defaultScheme": "catppuccin-frappe",
+        "followWallpaper": true,
+        "palettes": {
+            "dusk": {
+                "seeds": ["#787080", "#83a598"],
+                "background": "#282828",
+                "foreground": "#ebdbb2",
+                "ansi": [null, "#fa6450"],
+                "editor": {"edge": "#775599"},
+                "desktop": {"primary": "#cbb8ef"}
+            },
+            "empty": {"seeds": []},
+            "oversize": {"seeds": ["#ffffff"], "ansi": vec![Value::Null; 17]},
+            "reserved": {"seeds": ["#ffffff"], "desktop": {"term1": "#ffffff"}}
+        }
+    });
+    fs::write(d.0.join("config/tyrian/config.json"), config.to_string()).unwrap();
+    let names = String::from_utf8(d.run(&["schemes"]).stdout).unwrap();
+    for name in ["catppuccin-frappe", "gruvbox", "dusk"] {
+        assert!(names.lines().any(|line| line == name));
+    }
+    let frappe = d.current();
+    assert_eq!(frappe["background"], "#303446");
+    assert_eq!(frappe["ansi"][4], "#8caaee");
+    assert!(frappe["desktop"]["onPrimary"].is_string());
+
+    d.run(&["select", "dusk"]);
+    let palette = d.current();
+    assert_eq!(palette["name"], "dusk");
+    assert_eq!(palette["seeds"], config["palettes"]["dusk"]["seeds"]);
+    assert_eq!(palette["ansi"][0], "#282828");
+    assert_eq!(palette["ansi"][1], "#fa6450");
+    assert_eq!(palette["ansi"][7], "#ebdbb2");
+    assert_eq!(palette["ansi"].as_array().unwrap().len(), 16);
+    assert_eq!(palette["editor"]["edge"], "#775599");
+    assert!(palette["editor"]["panel"].is_string());
+    assert!(palette["editor"]["gutter"].is_string());
+    let stored: Value =
+        serde_json::from_slice(&fs::read(d.0.join("state/tyrian/active.json")).unwrap()).unwrap();
+    assert_eq!(stored, palette);
+    assert_eq!(
+        d.run(&["current", "--editor"]).stdout,
+        d.run(&["current"]).stdout
+    );
+    assert_eq!(palette["desktop"]["primary"], "#cbb8ef");
+    assert!(palette["desktop"]["surface"].is_string());
+    assert!(!d.follows());
+
+    for invalid in ["unknown", "empty", "oversize", "reserved"] {
+        let result = d.command(&["select", invalid]).output().unwrap();
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr).contains(invalid));
+        assert_eq!(d.current(), palette);
+    }
+    // A pin is a portable snapshot, even if the original preset is removed.
+    fs::remove_file(d.0.join("config/tyrian/config.json")).unwrap();
+    d.run(&["sync"]);
+    assert_eq!(d.current(), palette);
+    d.run(&["select", "gruvbox"]);
+    assert_eq!(d.current()["ansi"][4], "#83a598");
+}
+
+#[test]
 fn fixed_follow_and_configured_selections_survive_wallpaper_events() {
     let d = Desktop::new();
     let first = d.0.join("first image.ppm");
@@ -167,6 +233,8 @@ fn sync_upgrades_an_existing_pin_without_inventing_seeds_or_pinning_the_default(
     d.run(&["follow-wallpaper", "off"]);
     let target = fs::read_link(&active).unwrap();
     let mut legacy = d.current();
+    legacy.as_object_mut().unwrap().remove("seeds");
+    legacy.as_object_mut().unwrap().remove("editor");
     let desktop = legacy.as_object_mut().unwrap().remove("desktop").unwrap();
     fs::write(&active, legacy.to_string()).unwrap();
     d.run(&["sync"]);
@@ -175,6 +243,7 @@ fn sync_upgrades_an_existing_pin_without_inventing_seeds_or_pinning_the_default(
     assert_eq!(saved["desktop"], desktop);
     assert_eq!(saved["ansi"], legacy["ansi"]);
     assert!(saved.get("seeds").is_none());
+    assert!(saved["editor"]["panel"].is_string());
 }
 
 #[test]

@@ -26,9 +26,28 @@
     in
     {
       options.kiln.tyrian.defaultPalette = lib.mkOption {
-        type = lib.types.path;
-        default = ../../packages/tyrian/crates/tyrian/gruvbox.json;
+        type = lib.types.nullOr lib.types.path;
+        default = null;
         description = "Default Tyrian palette JSON used until a palette is selected.";
+      };
+
+      options.kiln.tyrian.defaultScheme = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "catppuccin-frappe";
+        description = "Named default scheme, taking precedence over the default palette file.";
+      };
+
+      options.kiln.tyrian.palettes = lib.mkOption {
+        type = lib.types.attrsOf (lib.types.submodule {
+          freeformType = (pkgs.formats.json { }).type;
+          options.seeds = lib.mkOption {
+            type = lib.types.nonEmptyListOf (lib.types.strMatching "#?[[:xdigit:]]{6}");
+            description = "Ordered seed colors. The first sets the desktop tint.";
+          };
+        });
+        default = { };
+        description = "Named partial palettes with optional terminal and desktop color overrides.";
       };
 
       options.kiln.tyrian.followWallpaper = lib.mkEnableOption "following Caelestia's wallpaper by default";
@@ -52,10 +71,12 @@
           packages.tyrian-ui
         ];
         xdg.configFile."tyrian/config.json".text = builtins.toJSON {
-          inherit (config.kiln.tyrian) followWallpaper;
+          inherit (config.kiln.tyrian) followWallpaper palettes defaultScheme;
           paletteLimits = lib.filterAttrsRecursive (_: value: value != null) config.kiln.tyrian.paletteLimits;
         };
-        xdg.configFile."tyrian/default.json".source = config.kiln.tyrian.defaultPalette;
+        xdg.configFile."tyrian/default.json" = lib.mkIf (config.kiln.tyrian.defaultPalette != null) {
+          source = config.kiln.tyrian.defaultPalette;
+        };
       };
     };
 }

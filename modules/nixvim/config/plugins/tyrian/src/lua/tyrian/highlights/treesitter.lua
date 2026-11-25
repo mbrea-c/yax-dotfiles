@@ -1,5 +1,5 @@
 return function(colors)
-  local punctuation = colors.editor and colors.color8:mixed_rgb(colors.foreground, 0.45)
+  local punctuation = colors.has_seeds and colors.color8:mixed_rgb(colors.foreground, 0.45)
   return {
     ["@note"] = { fg = colors.background, bg = colors.color5 },
     ["@comment"] = { fg = colors.color8 },

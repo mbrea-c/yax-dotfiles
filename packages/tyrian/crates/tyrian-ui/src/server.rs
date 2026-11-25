@@ -118,7 +118,7 @@ fn handle(
 fn selection_response(request: Request) -> Result<(), ServerError> {
     let selection = (|| -> std::io::Result<_> {
         Ok(
-            serde_json::json!({ "followWallpaper": follows_wallpaper()?, "palette": current_palette()?.editor_view() }),
+            serde_json::json!({ "followWallpaper": follows_wallpaper()?, "palette": current_palette()? }),
         )
     })();
     match selection {
@@ -158,7 +158,7 @@ fn palette_request(mut request: Request, action: PaletteRequest) -> Result<(), S
                     request,
                     200,
                     "application/json",
-                    serde_json::to_vec(&palette.editor_view())?,
+                    serde_json::to_vec(&palette)?,
                 ),
                 Err(error) => respond(request, 400, "text/plain", error.to_string().into_bytes()),
             };

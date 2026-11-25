@@ -38,7 +38,6 @@ let
     pkgs.writeText "aspect-dag-${hostName}.dot" dot;
 in
 {
-  systems = [ "x86_64-linux" ];
   perSystem =
     { pkgs, system, ... }:
     let

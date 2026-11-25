@@ -1,9 +1,12 @@
 //! User configuration and the default limits for palette generation.
 
-use crate::palette::{Palette, default_palette, read_palette};
+mod palettes;
+
+use crate::palette::{Palette, read_palette};
 use crate::paths::{config_dir, optional};
+pub use palettes::{PartialPalette, default_palette};
 use serde::{Deserialize, Serialize};
-use std::{fs::File, io};
+use std::{collections::BTreeMap, fs::File, io};
 
 /// The contents of `$XDG_CONFIG_HOME/tyrian/config.json`.
 #[derive(Debug, Default, Deserialize)]
@@ -14,6 +17,10 @@ pub struct Config {
     pub follow_wallpaper: bool,
     /// Maximum shifts used when generating a palette from a wallpaper or seed.
     pub palette_limits: PaletteLimits,
+    /// Named presets. A configured entry takes precedence over the built-in of the same name.
+    pub palettes: BTreeMap<String, PartialPalette>,
+    /// Use this named scheme until a palette is explicitly selected.
+    pub default_scheme: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -140,12 +147,16 @@ impl Config {
 }
 
 pub fn configured_default() -> io::Result<Palette> {
+    let settings = Config::load()?;
+    if let Some(name) = &settings.default_scheme {
+        return settings.resolve_scheme(name);
+    }
     if let Some(config) = config_dir()
         && let Some(palette) = optional(read_palette(&config.join("default.json")))?
     {
         return Ok(palette);
     }
-    Ok(default_palette()?)
+    settings.resolve_scheme("gruvbox")
 }
 
 impl ChromaLimit {

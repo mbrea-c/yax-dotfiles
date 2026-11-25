@@ -61,7 +61,7 @@
           ];
 
           home.sessionVariables = envVars;
-          systemd.user.sessionVariables = envVars;
+          systemd.user.sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux envVars;
         };
     };
 

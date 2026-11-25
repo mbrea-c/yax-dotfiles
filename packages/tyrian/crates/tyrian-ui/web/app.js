@@ -60,8 +60,13 @@ function parsePalette(palette) {
     }));
   }
   if (palette.editor != null) {
-    const { gutter, panel, edge } = palette.editor;
-    fields.editor = { gutter: color(gutter), panel: color(panel), edge: color(edge) };
+    if (typeof palette.editor !== "object" || Array.isArray(palette.editor)) {
+      throw new Error("Editor colors must be a table of named colors.");
+    }
+    fields.editor = Object.fromEntries(Object.entries(palette.editor).map(([role, value]) => {
+      if (!["gutter", "panel", "edge"].includes(role)) throw new Error("Invalid editor role " + role);
+      return [role, color(value)];
+    }));
   }
   if (palette.seeds !== undefined) {
     if (!Array.isArray(palette.seeds)) throw new Error("Seeds must be a list of colors.");
@@ -390,7 +395,7 @@ function select(index) {
   preview.style.setProperty("--accent", accent);
   for (const role of ["gutter", "panel", "edge"]) {
     const property = "--editor-" + role;
-    if (palette.editor) preview.style.setProperty(property, palette.editor[role]);
+    if (palette.editor?.[role]) preview.style.setProperty(property, palette.editor[role]);
     else preview.style.removeProperty(property);
   }
   const ink = contrast(accent, "#000000") >= contrast(accent, "#ffffff") ? "#000000" : "#ffffff";

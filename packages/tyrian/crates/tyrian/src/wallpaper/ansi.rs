@@ -32,6 +32,8 @@ pub(super) struct AnsiMatch {
     seed_match: Option<SeedMatch>,
     // The seed-adjusted shade before applying anchor limits or contrast.
     target: QuantizedRgb,
+    #[serde(skip)]
+    authored_normal: bool,
     pub(super) normal: QuantizedRgb,
     pub(super) bright: QuantizedRgb,
     normal_shift: Shift,
@@ -85,6 +87,7 @@ impl AnsiMatch {
         mode: Mode,
         background: QuantizedRgb,
         limits: AnchorLimits,
+        supplied: Option<QuantizedRgb>,
     ) -> Self {
         let anchor = family.anchor(mode);
         let lch = Oklcha::from(anchor);
@@ -92,12 +95,14 @@ impl AnsiMatch {
         let target = seed_match.map_or(anchor, |matched| {
             adapted_target(lch, seeds[matched.seed].lab.into(), matched.influence)
         });
-        let normal = project(anchor, target, limits, background, Projection::Ansi);
+        let normal = supplied
+            .unwrap_or_else(|| project(anchor, target, limits, background, Projection::Ansi));
         let mut result = Self {
             family: family.name,
             anchor,
             seed_match,
             target,
+            authored_normal: supplied.is_some(),
             normal,
             bright: normal,
             normal_shift: Shift::between(lch, normal.into()),
@@ -131,8 +136,19 @@ pub(super) fn build(
     mode: Mode,
     background: QuantizedRgb,
     limits: AnchorLimits,
+    slots: &[Option<QuantizedRgb>],
 ) -> [AnsiMatch; FAMILIES.len()] {
-    FAMILIES.map(|family| AnsiMatch::build(family, seeds, sampled_pixels, mode, background, limits))
+    std::array::from_fn(|i| {
+        AnsiMatch::build(
+            FAMILIES[i],
+            seeds,
+            sampled_pixels,
+            mode,
+            background,
+            limits,
+            slots.get(i + 1).copied().flatten(),
+        )
+    })
 }
 
 /// A small chroma increase is worthwhile only if the finished ANSI row still works together.
@@ -143,6 +159,9 @@ pub(super) fn emphasize(
     limits: AnchorLimits,
 ) -> bool {
     let entry = &matches[family];
+    if entry.authored_normal {
+        return false;
+    }
     let normal = Oklcha::from(entry.normal);
     let anchor = Oklcha::from(entry.anchor);
     let target = Oklcha {

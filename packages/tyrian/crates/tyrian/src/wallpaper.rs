@@ -9,7 +9,7 @@ use self::{
     projection::{Projection, Shift, project},
     reference::FAMILIES,
 };
-use crate::config::{AnchorLimits, PaletteLimits};
+use crate::config::{AnchorLimits, PaletteLimits, PartialPalette};
 use crate::{Mode, Palette, QuantizedRgb};
 use bevy_color::{Oklaba, color_difference::EuclideanDistance};
 use serde::Serialize;
@@ -211,7 +211,6 @@ impl SurfaceMatch {
 
 #[derive(Serialize)]
 pub struct WallpaperAnalysis {
-    #[serde(serialize_with = "Palette::serialize_editor_view")]
     pub palette: Palette,
     seed: QuantizedRgb,
     sampled_pixels: usize,
@@ -239,6 +238,7 @@ pub fn analyze_wallpaper_tuned(
         SAMPLE_SIDE * SAMPLE_SIDE,
         median_lightness(pixels),
         limits.into(),
+        None,
     )
 }
 
@@ -257,7 +257,31 @@ pub fn analyze_seed_tuned(
         0,
         Oklaba::from(seed).lightness,
         limits.into(),
+        None,
     )
+}
+
+/// Authored seeds have equal weight. The first supplies the surface tint and Material source.
+pub(crate) fn from_authored_seeds(
+    first: QuantizedRgb,
+    rest: &[QuantizedRgb],
+    preset: &PartialPalette,
+    limits: PaletteLimits,
+) -> Palette {
+    let candidates: Vec<_> = std::iter::once(first)
+        .chain(rest.iter().copied())
+        .map(|color| Seed::new(color, 1))
+        .collect();
+    let count = candidates.len();
+    synthesize(
+        candidates,
+        preset.mode.unwrap_or_default(),
+        count,
+        Oklaba::from(first).lightness,
+        limits,
+        Some(preset),
+    )
+    .palette
 }
 
 fn synthesize(
@@ -266,6 +290,7 @@ fn synthesize(
     sampled_pixels: usize,
     median_lightness: f32,
     limits: PaletteLimits,
+    preset: Option<&PartialPalette>,
 ) -> WallpaperAnalysis {
     let seed = candidates[0].color;
     let surfaces = reference::surfaces(mode);
@@ -274,10 +299,14 @@ fn synthesize(
         &candidates,
         0,
         limits.background,
-        surfaces.foreground,
+        preset
+            .and_then(|p| p.foreground)
+            .unwrap_or(surfaces.foreground),
         Some(median_lightness),
     );
-    let background = background_match.color;
+    let background = preset
+        .and_then(|p| p.background)
+        .unwrap_or(background_match.color);
     let foreground_match = SurfaceMatch::build(
         surfaces.foreground,
         &candidates,
@@ -286,8 +315,18 @@ fn synthesize(
         background,
         None,
     );
-    let foreground = foreground_match.color;
-    let mut matches = ansi::build(&candidates, sampled_pixels, mode, background, limits.ansi);
+    let foreground = preset
+        .and_then(|p| p.foreground)
+        .unwrap_or(foreground_match.color);
+    let slots = preset.map_or(&[][..], |p| p.ansi.as_slice());
+    let mut matches = ansi::build(
+        &candidates,
+        sampled_pixels,
+        mode,
+        background,
+        limits.ansi,
+        slots,
+    );
     let accent = accent::select(
         &candidates,
         sampled_pixels,
@@ -304,14 +343,28 @@ fn synthesize(
         ansi[index + 1] = entry.normal;
         ansi[index + 9] = entry.bright;
     }
+    for (slot, supplied) in ansi.iter_mut().zip(slots) {
+        if let Some(color) = supplied {
+            *slot = *color;
+        }
+    }
     let palette = Palette {
         name: "Wallpaper".into(),
         mode,
         background,
         foreground,
-        accent: accent.color,
+        accent: preset.and_then(|p| p.accent).unwrap_or(accent.color),
         ansi,
-        desktop: crate::desktop::complete(Default::default(), seed, mode),
+        desktop: crate::desktop::complete(
+            preset.map(|p| p.desktop.clone()).unwrap_or_default(),
+            seed,
+            mode,
+        ),
+        editor: preset.and_then(|p| p.editor).unwrap_or_default().resolve(
+            background,
+            foreground,
+            Some(seed),
+        ),
         seeds: candidates.iter().map(|candidate| candidate.color).collect(),
     };
     WallpaperAnalysis {

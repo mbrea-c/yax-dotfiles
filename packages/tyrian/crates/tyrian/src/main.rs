@@ -21,6 +21,16 @@ fn print_json(value: &impl serde::Serialize) -> Result<(), Box<dyn Error>> {
 fn run(command: Cli) -> Result<(), Box<dyn Error>> {
     match command {
         Cli::Default => print_json(&configured_default()?),
+        Cli::Schemes => {
+            for name in Config::load()?.scheme_names() {
+                println!("{name}");
+            }
+            Ok(())
+        }
+        Cli::Select { name } => {
+            let palette = Config::load()?.resolve_scheme(&name)?;
+            Ok(Trigger::Scheme(palette).dispatch()?)
+        }
         Cli::Wallpaper {
             image,
             light,
@@ -77,14 +87,7 @@ fn run(command: Cli) -> Result<(), Box<dyn Error>> {
             event: Event::Wallpaper { image, thumbnail },
         } => Ok(Trigger::Wallpaper(Wallpaper { image, thumbnail }).dispatch()?),
         Cli::Sync => Ok(sync()?),
-        Cli::Current { editor } => {
-            let palette = current_palette()?;
-            if editor {
-                print_json(&palette.editor_view())
-            } else {
-                print_json(&palette)
-            }
-        }
+        Cli::Current { .. } => print_json(&current_palette()?),
         Cli::Kitty => Ok(current_palette()?.write_kitty(io::stdout().lock())?),
     }
 }

@@ -9,11 +9,7 @@ end
 local families = { "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white" }
 
 function M.colors()
-  local result = vim.system({ command, "current", "--editor" }, { text = true }):wait()
-  if result.code == 2 then
-    -- Older binaries expose the base palette through current.
-    result = vim.system({ command, "current" }, { text = true }):wait()
-  end
+  local result = vim.system({ command, "current" }, { text = true }):wait()
   if result.code ~= 0 then
     error(vim.trim(result.stderr))
   end
@@ -21,6 +17,7 @@ function M.colors()
   local colors = {
     name = palette.name,
     mode = palette.mode,
+    has_seeds = palette.seeds ~= nil and #palette.seeds > 0,
     background = Color.from_hex(palette.background),
     foreground = Color.from_hex(palette.foreground),
     accent = Color.from_hex(palette.accent),
