@@ -1,3 +1,4 @@
+mod accents;
 mod authored;
 mod surfaces;
 
@@ -16,6 +17,10 @@ pub(crate) type Roles = BTreeMap<String, QuantizedRgb>;
 
 fn argb(QuantizedRgb(r, g, b): QuantizedRgb) -> u32 {
     argb_from_rgb(r, g, b)
+}
+
+fn hct(color: QuantizedRgb) -> Hct {
+    Hct::from_int(argb(color))
 }
 
 fn rgb(value: u32) -> QuantizedRgb {

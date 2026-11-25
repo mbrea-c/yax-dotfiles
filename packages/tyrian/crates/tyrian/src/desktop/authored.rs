@@ -1,30 +1,14 @@
 //! Map authored colors to Material role families before expanding Caelestia's aliases.
-use super::{Roles, argb, fill_material, finish, import_key_aliases, rgb, surfaces::SurfaceRamp};
+use super::{
+    Roles, accents, fill_material, finish, hct, import_key_aliases, rgb, surfaces::SurfaceRamp,
+};
 use crate::{Mode, QuantizedRgb, config::PartialPalette};
-use bevy_color::Oklcha;
 use material_color_utilities::hct::Hct;
-
-fn hct(color: QuantizedRgb) -> Hct {
-    Hct::from_int(argb(color))
-}
 
 // Transfer Material's role tone to an authored hue and chroma.
 fn at_tone(color: QuantizedRgb, tone: f64) -> QuantizedRgb {
     let source = hct(color);
     rgb(Hct::from(source.hue(), source.chroma(), tone.clamp(0.0, 100.0)).to_int())
-}
-
-// Seeds arrive in stable descending weight order. Skip grays and near-duplicate hues.
-fn next_accent(seeds: &[(QuantizedRgb, f64)], used: &[QuantizedRgb]) -> Option<QuantizedRgb> {
-    seeds.iter().map(|&(color, _)| color).find(|&seed| {
-        let candidate = Oklcha::from(seed);
-        candidate.chroma >= 0.035
-            && used.iter().all(|&previous| {
-                let other = Oklcha::from(previous);
-                other.chroma < 0.035
-                    || ((candidate.hue - other.hue + 180.0).rem_euclid(360.0) - 180.0).abs() >= 25.0
-            })
-    })
 }
 
 fn ink_on(fill: QuantizedRgb, ink: QuantizedRgb) -> QuantizedRgb {
@@ -40,12 +24,11 @@ pub(crate) fn authored(
     preset: &PartialPalette,
     ranked: &[(QuantizedRgb, f64)],
     mode: Mode,
+    accent: QuantizedRgb,
 ) -> Roles {
     let mut roles = Roles::new();
     fill_material(&mut roles, ranked[0].0, mode);
-    let primary = preset.accent.unwrap_or(ranked[0].0);
-    let secondary = next_accent(ranked, &[primary]);
-    let tertiary = secondary.and_then(|s| next_accent(ranked, &[primary, s]));
+    let primary = preset.desktop.get("primary").copied().unwrap_or(accent);
     let ansi = |index: usize| preset.ansi.get(index).copied().flatten();
     let ramp = SurfaceRamp::new(&roles, preset, ranked);
 
@@ -73,10 +56,8 @@ pub(crate) fn authored(
             | "surfaceTint"
             | "primaryContainer"
             | "onPrimaryContainer" => Some(ramp.shade(*value)),
-            "primary" if preset.accent.is_some() => preset.accent,
-            _ if lower.contains("primary") => preset.accent.map(|c| at_tone(c, tone)),
-            _ if lower.contains("secondary") => secondary.map(|c| at_tone(c, tone)),
-            _ if lower.contains("tertiary") => tertiary.map(|c| at_tone(c, tone)),
+            "primary" => Some(primary),
+            _ if lower.contains("primary") => Some(at_tone(primary, tone)),
             "error" => ansi(1),
             _ if lower.contains("error") => ansi(1).map(|c| at_tone(c, tone)),
             _ => None,
@@ -85,6 +66,7 @@ pub(crate) fn authored(
             *value = color;
         }
     }
+    accents::apply_supporting(&mut roles, primary, ranked, preset);
     for (slot, names) in [
         (1, &["red", "knegative"][..]),
         (2, &["green", "success", "kpositive"]),
@@ -109,6 +91,8 @@ pub(crate) fn authored(
         ("primaryContainer", "onPrimaryContainer"),
         ("secondary", "onSecondary"),
         ("tertiary", "onTertiary"),
+        ("secondaryContainer", "onSecondaryContainer"),
+        ("tertiaryContainer", "onTertiaryContainer"),
         ("inverseSurface", "inverseOnSurface"),
         ("error", "onError"),
         ("success", "onSuccess"),

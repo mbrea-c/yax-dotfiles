@@ -167,10 +167,10 @@ mod tests {
         );
         let swapped = resolve(make([3.0, 1.0, 2.0]));
         assert_eq!(a.desktop["primary"], swapped.desktop["primary"]);
-        assert_ne!(a.desktop["secondary"], swapped.desktop["secondary"]);
+        assert_eq!(a.desktop["secondary"], swapped.desktop["secondary"]);
         let new_dominant = resolve(make([1.0, 4.0, 2.0]));
         assert_eq!(new_dominant.seeds[0], a.seeds[1]);
-        assert_ne!(a.desktop["primary"], new_dominant.desktop["primary"]);
+        assert_eq!(new_dominant.desktop["primary"], new_dominant.accent);
         for invalid in [json!(0), json!(-1), json!("high")] {
             assert!(
                 serde_json::from_value::<PartialPalette>(
@@ -229,6 +229,46 @@ mod tests {
         for role in ["primary", "surface", "onSurface"] {
             assert_eq!(warm.desktop[role], cool.desktop[role]);
         }
+    }
+
+    #[test]
+    fn supporting_accents_share_a_primary_and_keep_chart_strokes_distinct() {
+        use bevy_color::{Oklaba, Oklcha};
+
+        for (mode, bg, primary) in [
+            ("dark", "#282828", "#83a598"),
+            ("light", "#eff1f5", "#406650"),
+        ] {
+            let make = |warm, cool| {
+                resolve(json!({
+                    "mode":mode, "background":bg, "accent":primary,
+                    "seeds":[{"color":"#e07030","weight":warm},{"color":"#8970cc","weight":cool}]
+                }))
+            };
+            let a = make(4, 1);
+            let b = make(1, 4);
+            assert_eq!(String::from(a.desktop["primary"]), primary);
+            assert_eq!(a.desktop["secondary"], b.desktop["secondary"]);
+            assert_ne!(a.desktop["tertiary"], b.desktop["tertiary"]);
+            assert!(Oklcha::from(a.desktop["secondary"]).chroma < Oklcha::from(a.accent).chroma);
+            for role in ["secondary", "tertiary"] {
+                for surface in ["surface", "surfaceContainer", "surfaceContainerHighest"] {
+                    assert!(
+                        a.desktop[role].contrast(a.desktop[surface]) >= 3.0,
+                        "{mode}: {role}/{surface}"
+                    );
+                }
+            }
+            let secondary = Oklaba::from(a.desktop["secondary"]);
+            let tertiary = Oklaba::from(a.desktop["tertiary"]);
+            assert!((secondary.lightness - tertiary.lightness).abs() > 0.06);
+        }
+
+        let gray = resolve(json!({"accent":"#aaaaaa", "seeds":["#888888"]}));
+        for role in ["secondary", "tertiary"] {
+            assert!(Oklcha::from(gray.desktop[role]).chroma < 0.012);
+        }
+        assert_ne!(gray.desktop["secondary"], gray.desktop["tertiary"]);
     }
 
     #[test]

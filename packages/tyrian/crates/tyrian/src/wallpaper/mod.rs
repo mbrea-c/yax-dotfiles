@@ -343,17 +343,18 @@ fn synthesize(
         }
     }
     let seeds: Vec<_> = candidates.iter().map(|s| s.color).collect();
+    let primary = preset.and_then(|p| p.accent).unwrap_or(accent.color);
     let palette = Palette {
         name: "Wallpaper".into(),
         mode,
         background,
         foreground,
-        accent: preset.and_then(|p| p.accent).unwrap_or(accent.color),
+        accent: primary,
         ansi,
         desktop: match preset {
             Some(p) => {
                 let weighted: Vec<_> = candidates.iter().map(|s| (s.color, s.coverage)).collect();
-                crate::desktop::authored(p, &weighted, mode)
+                crate::desktop::authored(p, &weighted, mode, primary)
             }
             None => crate::desktop::complete(Default::default(), seed, mode),
         },
