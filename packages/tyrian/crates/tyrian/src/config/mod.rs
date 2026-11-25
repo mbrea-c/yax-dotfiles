@@ -2,7 +2,7 @@
 
 mod palettes;
 
-use crate::palette::{Palette, read_palette};
+use crate::palette::Palette;
 use crate::paths::{config_dir, optional};
 pub use palettes::{PartialPalette, default_palette};
 use serde::{Deserialize, Serialize};
@@ -21,6 +21,17 @@ pub struct Config {
     pub palettes: BTreeMap<String, PartialPalette>,
     /// Use this named scheme until a palette is explicitly selected.
     pub default_scheme: Option<String>,
+    /// Application configuration fragments rendered from the active palette.
+    pub targets: BTreeMap<String, Target>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Target {
+    pub path: std::path::PathBuf,
+    pub text: String,
+    /// Executable and literal arguments to run after installing the fragment.
+    pub on_change: Option<Vec<String>>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -148,15 +159,7 @@ impl Config {
 
 pub fn configured_default() -> io::Result<Palette> {
     let settings = Config::load()?;
-    if let Some(name) = &settings.default_scheme {
-        return settings.resolve_scheme(name);
-    }
-    if let Some(config) = config_dir()
-        && let Some(palette) = optional(read_palette(&config.join("default.json")))?
-    {
-        return Ok(palette);
-    }
-    settings.resolve_scheme("gruvbox")
+    settings.resolve_scheme(settings.default_scheme.as_deref().unwrap_or("gruvbox"))
 }
 
 impl ChromaLimit {

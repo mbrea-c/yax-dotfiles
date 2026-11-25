@@ -5,7 +5,7 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::net::UnixListener;
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tyrian::{Palette, default_palette};
+use tyrian::Palette;
 
 #[test]
 fn publishing_commits_then_refreshes_registered_clients() -> Result<(), Box<dyn std::error::Error>>
@@ -36,13 +36,12 @@ fn publishing_commits_then_refreshes_registered_clients() -> Result<(), Box<dyn 
         );
         Ok(serde_json::from_slice(&output.stdout)?)
     };
-    let mut palette = default_palette()?;
-    palette.name = "configured".into();
     fs::write(
-        config.join("tyrian/default.json"),
-        serde_json::to_vec(&palette)?,
+        config.join("tyrian/config.json"),
+        r##"{"defaultScheme":"configured","palettes":{"configured":{"seeds":["#83a598"]}}}"##,
     )?;
-    assert_eq!(current()?.name, "configured");
+    let mut palette = current()?;
+    assert_eq!(palette.name, "configured");
 
     fs::create_dir_all(state.join("palette"))?;
     palette.name = "legacy".into();

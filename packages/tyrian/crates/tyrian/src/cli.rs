@@ -56,7 +56,11 @@ pub enum Cli {
     },
 
     /// Reapply the active palette to desktop clients.
-    Sync,
+    Sync {
+        /// Install configured target files and notify only targets whose contents changed.
+        #[arg(long)]
+        targets_only: bool,
+    },
 
     /// Print the active palette.
     Current {

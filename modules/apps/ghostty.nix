@@ -1,16 +1,46 @@
-{ inputs, __findFile, ... }:
+{ __findFile, ... }:
 {
   kiln.ghostty = {
     includes = [
-      <kiln/colors>
+      <kiln/tyrian>
       <kiln/synthetic-fonts>
     ];
     homeManager =
-      { config, ... }:
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
       let
-        col = inputs.nix-color-utils.lib.fromBase16 config.kiln.staticColors.colorscheme;
+        color = config.lib.tyrian.color;
+        path = "${config.xdg.configHome}/ghostty/tyrian.conf";
       in
       {
+        programs.tyrian.config.targets.ghostty = {
+          inherit path;
+          onChange = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [
+            (pkgs.writeShellScript "tyrian-reload-ghostty" ''
+              if [[ -z "''${DBUS_SESSION_BUS_ADDRESS:-}" && ! -S "''${XDG_RUNTIME_DIR:-}/bus" ]]; then
+                exit 0
+              fi
+              busctl=${lib.getExe' pkgs.systemd "busctl"}
+              app=com.mitchellh.ghostty
+              owner=$("$busctl" --user call org.freedesktop.DBus /org/freedesktop/DBus \
+                org.freedesktop.DBus NameHasOwner s "$app") || exit 1
+              if [[ $owner == 'b true' ]]; then
+                "$busctl" --user --auto-start=no call "$app" /com/mitchellh/ghostty \
+                  org.gtk.Actions Activate 'sava{sv}' reload-config 0 0
+              fi
+            '')
+          ];
+          text = ''
+            background = ${color "background"}
+            foreground = ${color "foreground"}
+          ''
+          + lib.concatMapStrings (i: "palette = ${i}=${color "ansi.${i}"}\n") (map toString (lib.range 0 15));
+        };
+
         programs.ghostty = {
           enable = true;
           settings = {
@@ -19,26 +49,7 @@
             # own default instead of anything in fontconfig.xml.
             font-family = config.kiln.syntheticFonts.terminal.familyName;
             font-size = 11;
-            background = "#${col.background}";
-            foreground = "#${col.foreground}";
-            palette = [
-              "0=${col.color0}"
-              "1=${col.color1}"
-              "2=${col.color2}"
-              "3=${col.color3}"
-              "4=${col.color4}"
-              "5=${col.color5}"
-              "6=${col.color6}"
-              "7=${col.color7}"
-              "8=${col.color8}"
-              "9=${col.color9}"
-              "10=${col.color10}"
-              "11=${col.color11}"
-              "12=${col.color12}"
-              "13=${col.color13}"
-              "14=${col.color14}"
-              "15=${col.color15}"
-            ];
+            config-file = lib.mkIf config.programs.tyrian.enable path;
           };
         };
       };

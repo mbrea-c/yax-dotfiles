@@ -16,13 +16,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nix-colors.url = "github:misterio77/nix-colors";
-
-    nix-color-utils = {
-      url = "github:mbrea-c/nix-color-utils";
-      inputs.nix-colors.follows = "nix-colors";
-    };
-
     nixvim = {
       url = "github:nix-community/nixvim";
       # Removed due to the following:

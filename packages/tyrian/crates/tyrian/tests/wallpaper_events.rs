@@ -65,6 +65,89 @@ impl Drop for Desktop {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn targets_follow_the_selection_and_sync_retries_refreshes() {
+    use std::os::unix::fs::MetadataExt;
+
+    let d = Desktop::new();
+    let path = d.0.join("config/app/tyrian");
+    let config_file = d.0.join("config/tyrian/config.json");
+    let calls = d.0.join("calls");
+    // Invoke the installed shell explicitly. The second argument must reach it literally.
+    let mut config = serde_json::json!({
+        "defaultScheme": "catppuccin-frappe",
+        "targets": {"app": {
+            "path": path,
+            "text": "@tyrian(background)@ @tyrian(ansi.1)@ @tyrian(editor.panel)@ @tyrian(desktop.primary)@",
+            "onChange": ["sh", "-c", "echo \"$2\" >> \"$1\"", "--", calls, "$(false); a b"]
+        }}
+    });
+    fs::write(&config_file, config.to_string()).unwrap();
+    let expected = |p: Value| {
+        [
+            &p["background"],
+            &p["ansi"][1],
+            &p["editor"]["panel"],
+            &p["desktop"]["primary"],
+        ]
+        .map(|color| color.as_str().unwrap())
+        .join(" ")
+    };
+
+    d.run(&["sync", "--targets-only"]);
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected(d.current()));
+    assert!(!d.0.join("state/tyrian/active.json").exists());
+    let first_file = fs::metadata(&path).unwrap().ino();
+    d.run(&["select", "catppuccin-frappe"]);
+    assert_eq!(fs::metadata(&path).unwrap().ino(), first_file);
+    assert_eq!(fs::read_to_string(&calls).unwrap(), "$(false); a b\n");
+
+    d.run(&["select", "gruvbox"]);
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected(d.current()));
+    assert_ne!(fs::metadata(&path).unwrap().ino(), first_file);
+    assert_eq!(fs::read_to_string(&calls).unwrap().lines().count(), 2);
+    let gruvbox = d.current();
+    let installed = fs::read(&path).unwrap();
+
+    for template in [
+        "@tyrian(ansi.16)@",
+        "@tyrian(desktop.typo)@",
+        "@tyrian(foreground",
+    ] {
+        config["targets"]["zzz"] = serde_json::json!({"path": d.0.join("bad"), "text": template});
+        fs::write(&config_file, config.to_string()).unwrap();
+        let result = d
+            .command(&["select", "catppuccin-frappe"])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        let error = String::from_utf8(result.stderr).unwrap();
+        assert!(
+            error.contains("zzz") && (error.contains("role") || error.contains("unterminated"))
+        );
+        assert_eq!(d.current(), gruvbox);
+        assert_eq!(fs::read(&path).unwrap(), installed);
+    }
+
+    config["targets"].as_object_mut().unwrap().remove("zzz");
+    let hook = config["targets"]["app"]["onChange"].take();
+    config["targets"]["app"]["onChange"] = serde_json::json!(["sh", "-c", "exit 7"]);
+    fs::write(&config_file, config.to_string()).unwrap();
+    let failed = d
+        .command(&["select", "catppuccin-frappe"])
+        .output()
+        .unwrap();
+    assert!(!failed.status.success());
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected(d.current()));
+    let saved_file = fs::metadata(&path).unwrap().ino();
+    config["targets"]["app"]["onChange"] = hook;
+    fs::write(&config_file, config.to_string()).unwrap();
+    d.run(&["sync"]);
+    assert_eq!(fs::metadata(&path).unwrap().ino(), saved_file);
+    assert_eq!(fs::read_to_string(&calls).unwrap().lines().count(), 3);
+}
+
 #[test]
 fn named_palettes_complete_then_pin_the_resolved_colors() {
     let d = Desktop::new();

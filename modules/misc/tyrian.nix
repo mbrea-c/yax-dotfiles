@@ -1,6 +1,6 @@
 { inputs, ... }:
-{
-  kiln.tyrian.homeManager =
+let
+  homeModule =
     {
       config,
       lib,
@@ -8,75 +8,43 @@
       ...
     }:
     let
+      cfg = config.programs.tyrian;
       packages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
-      optionalLimit =
-        type: description:
-        lib.mkOption {
-          type = lib.types.nullOr type;
-          default = null;
-          inherit description;
-        };
-      anchorLimits = lib.types.submodule {
-        options = {
-          hue = optionalLimit (lib.types.numbers.between 0 180) "Maximum hue shift in degrees.";
-          chroma = optionalLimit (lib.types.either (lib.types.numbers.between 0 0.4) (lib.types.strMatching "(100([.]0+)?|[0-9]?[0-9]([.][0-9]+)?)%")) "Maximum OKLCH chroma shift, absolute or a percentage of the anchor's chroma.";
-          lightness = optionalLimit (lib.types.numbers.between 0 1) "Maximum OKLCH lightness shift.";
-        };
-      };
     in
     {
-      options.kiln.tyrian.defaultPalette = lib.mkOption {
-        type = lib.types.nullOr lib.types.path;
-        default = null;
-        description = "Default Tyrian palette JSON used until a palette is selected.";
-      };
+      options.programs.tyrian = {
+        enable = lib.mkEnableOption "Tyrian palette management";
 
-      options.kiln.tyrian.defaultScheme = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        example = "catppuccin-frappe";
-        description = "Named default scheme, taking precedence over the default palette file.";
-      };
-
-      options.kiln.tyrian.palettes = lib.mkOption {
-        type = lib.types.attrsOf (lib.types.submodule {
-          freeformType = (pkgs.formats.json { }).type;
-          options.seeds = lib.mkOption {
-            type = lib.types.nonEmptyListOf (lib.types.strMatching "#?[[:xdigit:]]{6}");
-            description = "Ordered seed colors. The first sets the desktop tint.";
+        config = lib.mkOption {
+          type = lib.types.attrsOf (pkgs.formats.json { }).type;
+          default = { };
+          example = {
+            defaultScheme = "catppuccin-frappe";
           };
-        });
-        default = { };
-        description = "Named partial palettes with optional terminal and desktop color overrides.";
+          description = "Tyrian settings written to tyrian/config.json.";
+        };
       };
 
-      options.kiln.tyrian.followWallpaper = lib.mkEnableOption "following Caelestia's wallpaper by default";
-
-      options.kiln.tyrian.paletteLimits = lib.mkOption {
-        type = lib.types.submodule {
-          options = lib.genAttrs [ "ansi" "background" "foreground" ] (
-            role: optionalLimit anchorLimits "Anchor limits for ${role} colors."
+      config = lib.mkMerge [
+        { lib.tyrian.color = role: "@tyrian(${role})@"; }
+        (lib.mkIf cfg.enable {
+          home.packages = [
+            packages.tyrian
+            packages.tyrian-ui
+          ];
+          xdg.configFile."tyrian/config.json".text = builtins.toJSON cfg.config;
+          home.activation.tyrianTargets = lib.mkIf ((cfg.config.targets or { }) != { }) (
+            lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+              run env XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome} \
+                XDG_STATE_HOME=${lib.escapeShellArg config.xdg.stateHome} \
+                ${lib.getExe packages.tyrian} sync --targets-only
+            ''
           );
-        };
-        default = { };
-        description = "Overrides for Tyrian's built-in palette generation limits.";
-        example = {
-          ansi.chroma = "55%";
-        };
-      };
-
-      config = {
-        home.packages = [
-          packages.tyrian
-          packages.tyrian-ui
-        ];
-        xdg.configFile."tyrian/config.json".text = builtins.toJSON {
-          inherit (config.kiln.tyrian) followWallpaper palettes defaultScheme;
-          paletteLimits = lib.filterAttrsRecursive (_: value: value != null) config.kiln.tyrian.paletteLimits;
-        };
-        xdg.configFile."tyrian/default.json" = lib.mkIf (config.kiln.tyrian.defaultPalette != null) {
-          source = config.kiln.tyrian.defaultPalette;
-        };
-      };
+        })
+      ];
     };
+in
+{
+  flake.homeManagerModules.tyrian = homeModule;
+  kiln.tyrian.homeManager.imports = [ homeModule ];
 }

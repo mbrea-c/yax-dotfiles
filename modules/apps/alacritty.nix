@@ -1,14 +1,49 @@
-{ inputs, __findFile, ... }:
+{ __findFile, ... }:
 {
   kiln.alacritty = {
-    includes = [ <kiln/colors> ];
+    includes = [ <kiln/tyrian> ];
     homeManager =
-      { config, ... }:
+      { config, lib, ... }:
       let
-        col = inputs.nix-color-utils.lib.fromBase16 config.kiln.staticColors.colorscheme;
+        color = config.lib.tyrian.color;
+        path = "${config.xdg.configHome}/alacritty/tyrian.toml";
+        colors = [
+          "black"
+          "red"
+          "green"
+          "yellow"
+          "blue"
+          "magenta"
+          "cyan"
+          "white"
+        ];
+        ansi =
+          offset:
+          lib.concatStringsSep "\n" (
+            lib.imap0 (i: name: ''${name} = "${color "ansi.${toString (offset + i)}"}"'') colors
+          );
         esc = builtins.fromJSON ''"\u001b"'';
       in
       {
+        programs.tyrian.config.targets.alacritty = {
+          inherit path;
+          text = ''
+            [colors.primary]
+            background = "${color "background"}"
+            foreground = "${color "foreground"}"
+
+            [colors.cursor]
+            text = "${color "background"}"
+            cursor = "${color "foreground"}"
+
+            [colors.normal]
+            ${ansi 0}
+
+            [colors.bright]
+            ${ansi 8}
+          '';
+        };
+
         programs.alacritty = {
           enable = true;
           settings = {
@@ -30,36 +65,7 @@
               bold_italic.style = "Extrabold Italic";
               italic.style = "Italic";
             };
-            colors = {
-              primary = {
-                foreground = "#${col.foreground}";
-                background = "#${col.background}";
-              };
-              cursor = {
-                text = "#${col.background}";
-                background = "#${col.foreground}";
-              };
-              normal = {
-                black = "#${col.black}";
-                red = "#${col.red}";
-                green = "#${col.green}";
-                yellow = "#${col.yellow}";
-                blue = "#${col.blue}";
-                magenta = "#${col.magenta}";
-                cyan = "#${col.cyan}";
-                white = "#${col.white}";
-              };
-              bright = {
-                black = "#${col.color8}";
-                red = "#${col.color9}";
-                green = "#${col.color10}";
-                yellow = "#${col.color11}";
-                blue = "#${col.color12}";
-                magenta = "#${col.color13}";
-                cyan = "#${col.color14}";
-                white = "#${col.color15}";
-              };
-            };
+            general.import = lib.mkIf config.programs.tyrian.enable [ path ];
           };
         };
       };

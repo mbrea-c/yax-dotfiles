@@ -2,7 +2,7 @@
 
 mod wallpaper;
 
-use crate::actions::{self, ActionPlan, UpdateActive};
+use crate::actions::{self, ActionPlan, Dispatch, UpdateActive};
 use crate::state::{FollowPolicy, preference, upgrade_saved};
 use crate::{Mode, Palette};
 use std::io;
@@ -16,7 +16,7 @@ pub enum Trigger {
 
 impl Trigger {
     pub fn dispatch(self) -> io::Result<()> {
-        actions::dispatch(|state| match self {
+        actions::dispatch(Dispatch::Selection, |state| match self {
             Self::Wallpaper(wallpaper) => wallpaper.resolve(state),
             Self::Scheme(palette) => Ok(ActionPlan::Apply(UpdateActive {
                 palette,
@@ -28,7 +28,7 @@ impl Trigger {
 
 /// Enabling follow mode immediately samples the displayed wallpaper. None restores configuration.
 pub fn set_follow_wallpaper(choice: Option<bool>, mode: Option<Mode>) -> io::Result<()> {
-    actions::dispatch(|state| {
+    actions::dispatch(Dispatch::Selection, |state| {
         let policy = FollowPolicy::from(choice);
         let palette = wallpaper::selected_palette(state, policy.follows_wallpaper()?, mode)?;
         Ok(ActionPlan::Apply(UpdateActive { palette, policy }))
@@ -37,7 +37,7 @@ pub fn set_follow_wallpaper(choice: Option<bool>, mode: Option<Mode>) -> io::Res
 
 /// Restore the current selection and replay its client actions on session startup.
 pub fn sync() -> io::Result<()> {
-    actions::dispatch(|state| {
+    actions::dispatch(Dispatch::Sync, |state| {
         let policy = preference(state)?;
         if policy.follows_wallpaper()? && wallpaper::current_wallpaper(state)?.is_some() {
             match wallpaper::selected_palette(state, true, None) {

@@ -41,6 +41,7 @@
         <kiln/firefox>
 
         <kiln/swayimg>
+        <kiln/zathura>
 
         <kiln/scripts>
 
@@ -74,6 +75,7 @@
 
           home.username = "manuel";
           home.homeDirectory = "/home/manuel";
+          programs.tyrian.enable = true;
 
           home.packages =
             (with pkgs; [
@@ -100,7 +102,6 @@
               vulkan-tools
               brightnessctl
               ripgrep
-              zathura
               graphviz
               libheif
               typst

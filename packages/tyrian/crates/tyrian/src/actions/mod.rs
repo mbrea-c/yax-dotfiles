@@ -1,17 +1,30 @@
-//! Effects of a selection. The active file is committed under the lock. Clients run after it.
+//! Commit selections and target files under the lock, then notify clients.
 
 mod active;
 #[cfg(unix)]
 mod hooks;
 #[cfg(unix)]
 mod neovim;
+mod targets;
 
-use crate::{paths::state_home, state::selection_lock};
+use crate::{
+    config::Config,
+    paths::state_home,
+    state::{current_palette, selection_lock},
+};
 pub use active::UpdateActive;
-use std::{io, path::Path};
+use std::{
+    io,
+    path::Path,
+    process::{Command, Stdio},
+};
 
 pub enum Action {
     UpdateActive(UpdateActive),
+    ReloadTarget {
+        name: String,
+        argv: Vec<String>,
+    },
     #[cfg(unix)]
     ReloadNeovim,
     #[cfg(unix)]
@@ -26,6 +39,21 @@ impl Action {
     fn run(self, state: &Path) -> io::Result<()> {
         match self {
             Self::UpdateActive(update) => update.write(state),
+            Self::ReloadTarget { name, argv } => {
+                let status = Command::new(&argv[0])
+                    .args(&argv[1..])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .status()
+                    .map_err(|e| io::Error::other(format!("target {name:?}: {}: {e}", argv[0])))?;
+                if !status.success() {
+                    return Err(io::Error::other(format!(
+                        "target {name:?}: {}: {status}",
+                        argv[0]
+                    )));
+                }
+                Ok(())
+            }
             #[cfg(unix)]
             Self::ReloadNeovim => neovim::reload(state),
             #[cfg(unix)]
@@ -39,44 +67,74 @@ impl Action {
 }
 
 pub(crate) enum ActionPlan {
-    /// Commit the selection, then refresh all clients.
     Apply(UpdateActive),
-    /// Replay the current palette without changing the selection.
     Refresh,
-    /// A stale or disabled trigger has no effects.
     Ignore,
 }
 
-pub(crate) fn dispatch(resolve: impl FnOnce(&Path) -> io::Result<ActionPlan>) -> io::Result<()> {
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Dispatch {
+    Selection,
+    Sync,
+    /// Home Manager activation can run before any desktop clients exist.
+    TargetsOnly,
+}
+
+pub fn sync_targets() -> io::Result<()> {
+    dispatch(Dispatch::TargetsOnly, |_| Ok(ActionPlan::Refresh))
+}
+
+pub(crate) fn dispatch(
+    mode: Dispatch,
+    resolve: impl FnOnce(&Path) -> io::Result<ActionPlan>,
+) -> io::Result<()> {
     let state = state_home()?;
+    let mut refresh = Vec::new();
+    let mut errors = Vec::new();
     {
         let _lock = selection_lock(&state)?;
-        match resolve(&state)? {
-            ActionPlan::Apply(update) => Action::UpdateActive(update).run(&state)?,
-            ActionPlan::Refresh => {}
+        let plan = resolve(&state)?;
+        let palette = match &plan {
+            ActionPlan::Apply(update) => &update.palette,
+            ActionPlan::Refresh => &current_palette()?,
             ActionPlan::Ignore => return Ok(()),
+        };
+        let rendered = targets::prepare(Config::load()?.targets, palette)?;
+        if let ActionPlan::Apply(update) = plan {
+            Action::UpdateActive(update).run(&state)?;
+        }
+        for target in rendered {
+            match target.install(mode == Dispatch::Sync) {
+                Ok(action) => refresh.extend(action),
+                Err(error) => errors.push(error.to_string()),
+            }
         }
     }
-    // Hooks may call Tyrian and must see the latest committed selection.
+    // A reload may call Tyrian. It always reads the latest committed files.
     #[cfg(unix)]
-    {
-        let mut errors = Vec::new();
-        for action in [
+    if mode != Dispatch::TargetsOnly {
+        refresh.extend([
             Action::ReloadNeovim,
             Action::ReloadKitty,
             Action::RenderCaelestia,
             Action::RunCustomHooks,
-        ] {
-            if let Err(error) = action.run(&state) {
-                errors.push(error.to_string());
-            }
+        ]);
+    }
+    for action in refresh {
+        if let Err(error) = action.run(&state) {
+            errors.push(error.to_string());
         }
-        if !errors.is_empty() {
-            return Err(io::Error::other(format!(
-                "palette saved, refresh failed: {}",
-                errors.join(", ")
-            )));
-        }
+    }
+    if !errors.is_empty() {
+        let context = if mode == Dispatch::Selection {
+            "palette saved, refresh failed"
+        } else {
+            "sync failed"
+        };
+        return Err(io::Error::other(format!(
+            "{context}: {}",
+            errors.join(", ")
+        )));
     }
     Ok(())
 }

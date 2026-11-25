@@ -86,7 +86,10 @@ fn run(command: Cli) -> Result<(), Box<dyn Error>> {
         Cli::Event {
             event: Event::Wallpaper { image, thumbnail },
         } => Ok(Trigger::Wallpaper(Wallpaper { image, thumbnail }).dispatch()?),
-        Cli::Sync => Ok(sync()?),
+        Cli::Sync { targets_only: true } => Ok(tyrian::actions::sync_targets()?),
+        Cli::Sync {
+            targets_only: false,
+        } => Ok(sync()?),
         Cli::Current { .. } => print_json(&current_palette()?),
         Cli::Kitty => Ok(current_palette()?.write_kitty(io::stdout().lock())?),
     }
