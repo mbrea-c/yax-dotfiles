@@ -57,19 +57,24 @@ end
 return function(colors)
   local gutter = colors.surfaces.gutter
   local panel = colors.surfaces.panel
+  local header = gutter:mixed_rgb(panel, 0.5)
   local track = colors.background:mixed_rgb(colors.foreground, 0.18)
   local function prompt_label(color)
-    return color:contrast(gutter) >= 4.5 and color or colors.foreground
+    return color:contrast(header) >= 4.5 and color or colors.foreground
   end
-  local accent = prompt_label(colors.accent)
   local groups = {
     WeavePanelSurface = { fg = colors.foreground, bg = gutter },
     WeavePanelDivider = { fg = colors.surfaces.edge },
+    WeavePromptHeaderSurface = { bg = header },
     WeavePromptSurface = { fg = colors.foreground, bg = panel },
-    WeavePromptFocusedSurface = { fg = colors.foreground, bg = panel:mixed_rgb(colors.foreground, 0.10) },
-    WeavePromptWaiting = { fg = prompt_label(colors.foreground:mixed_rgb(gutter, 0.25)) },
-    WeavePromptWaitingFocused = { fg = accent, bold = true },
-    WeavePromptActivity = { fg = accent },
+    -- The header label signals focus, so the draft only needs a slight lift.
+    WeavePromptFocusedSurface = { fg = colors.foreground, bg = panel:mixed_rgb(colors.foreground, 0.035) },
+    WeavePromptWaiting = { fg = prompt_label(colors.foreground:mixed_rgb(header, 0.25)) },
+    WeavePromptWaitingFocused = { fg = prompt_label(colors.accent), bold = true },
+    -- Weave derives shimmer shades from these activity colors on ColorScheme.
+    WeavePromptBusy = { fg = prompt_label(colors.magenta) },
+    WeavePromptThinking = { fg = prompt_label(colors.yellow) },
+    WeavePromptActivity = { fg = prompt_label(colors.red) },
     WeavePromptApproval = { fg = prompt_label(colors.yellow), bold = true },
     WeavePromptTitle = { fg = colors.foreground },
     WeaveUserMessage = { fg = colors.foreground },
