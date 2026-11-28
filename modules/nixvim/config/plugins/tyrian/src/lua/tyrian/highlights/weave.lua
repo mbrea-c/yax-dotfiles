@@ -55,11 +55,22 @@ local function water_highlights(groups, colors)
 end
 
 return function(colors)
+  local gutter = colors.surfaces.gutter
+  local panel = colors.surfaces.panel
   local track = colors.background:mixed_rgb(colors.foreground, 0.18)
+  local function prompt_label(color)
+    return color:contrast(gutter) >= 4.5 and color or colors.foreground
+  end
+  local accent = prompt_label(colors.accent)
   local groups = {
-    WeavePanelSurface = { fg = colors.foreground, bg = colors.surfaces.gutter },
+    WeavePanelSurface = { fg = colors.foreground, bg = gutter },
     WeavePanelDivider = { fg = colors.surfaces.edge },
-    WeavePromptSurface = { fg = colors.foreground, bg = colors.surfaces.panel },
+    WeavePromptSurface = { fg = colors.foreground, bg = panel },
+    WeavePromptFocusedSurface = { fg = colors.foreground, bg = panel:mixed_rgb(colors.foreground, 0.10) },
+    WeavePromptWaiting = { fg = prompt_label(colors.foreground:mixed_rgb(gutter, 0.25)) },
+    WeavePromptWaitingFocused = { fg = accent, bold = true },
+    WeavePromptActivity = { fg = accent },
+    WeavePromptApproval = { fg = prompt_label(colors.yellow), bold = true },
     WeavePromptTitle = { fg = colors.foreground },
     WeaveUserMessage = { fg = colors.foreground },
     WeaveUserMarker = { fg = colors.accent, bold = true },
@@ -81,7 +92,8 @@ return function(colors)
     WeaveUsageBarHigh = { fg = colors.red, bg = track },
 
     WeavePermissionPersist = { fg = colors.yellow, bold = true },
-    WeavePromptBorderAsk = { link = "FibrousBorder" },
+    -- Weave keeps the old border group names for the permission labels.
+    WeavePromptBorderAsk = { link = "WeavePromptTitle" },
     WeavePromptBorderReadOnly = { fg = colors.cyan },
     WeavePromptBorderEdit = { fg = colors.magenta },
     WeavePromptBorderAuto = { fg = colors.yellow },
