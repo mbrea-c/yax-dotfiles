@@ -17,7 +17,8 @@ local state_by_label = {}
 
 local function water_highlights(groups, colors)
   local ok, theme = pcall(require, "weave.view.theme")
-  if not ok then
+  -- Newer Weave versions style water through the prompt activity highlight.
+  if not ok or not (theme.WATER_LABEL_HL and theme.WATER_HL and theme.WATER_STATE_FG) then
     return
   end
   local states = {
