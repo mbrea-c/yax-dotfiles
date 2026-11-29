@@ -307,11 +307,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795992727,
-        "narHash": "sha256-0ppXFcHtd+LiYAcTcMnS57m/bQInmUzXKl27zn2t/zw=",
+        "lastModified": 1795993698,
+        "narHash": "sha256-fg/rROohZj9KyrpxfnuOnuROoo9SclFah4pUwFCRKmY=",
         "owner": "mbrea-c",
         "repo": "nix-oxide",
-        "rev": "6bab045af26e0738a7dc7a89c887234b50fa099e",
+        "rev": "a9ee2fa307502fbc40bf3568bfc3937547e0fde0",
         "type": "github"
       },
       "original": {
