@@ -59,22 +59,8 @@ return function(colors)
   local panel = colors.surfaces.panel
   local header = gutter:mixed_rgb(panel, 0.5)
   local track = colors.background:mixed_rgb(colors.foreground, 0.18)
-  local black, white = Color.from_hex("#000000"), Color.from_hex("#ffffff")
-  local lighten = white:contrast(header) > black:contrast(header)
   local function prompt_label(color)
-    if color:contrast(header) >= 4.5 then return color end
-    local target = black
-    if lighten then
-      target = color:lightened(1)
-      if target:contrast(header) < 4.5 then color, target = target, white end
-    end
-    -- Find the smallest adjustment along this hue that passes text contrast.
-    local low, high = 0, 1
-    for _ = 1, 8 do
-      local mid = (low + high) / 2
-      if color:mixed_rgb(target, mid):contrast(header) >= 4.5 then high = mid else low = mid end
-    end
-    return color:mixed_rgb(target, high)
+    return color:readable_on(header)
   end
   local groups = {
     WeavePanelSurface = { fg = colors.foreground, bg = gutter },

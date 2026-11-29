@@ -5,6 +5,7 @@ return function(colors)
     -- Error highlights in text
     DiagnosticError = { fg = severity.error },
     DiagnosticWarn = { fg = severity.warning },
+    DiagnosticOk = { fg = colors.green:readable_on(colors.surfaces.panel) },
     DiagnosticInfo = { fg = severity.info },
     DiagnosticHint = { fg = severity.hint },
     DiagnosticUnnecessary = { link = "DiagnosticHint" },

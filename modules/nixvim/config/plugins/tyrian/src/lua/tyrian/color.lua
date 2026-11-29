@@ -122,6 +122,24 @@ function Color:contrast(other)
   return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
 end
 
+local black, white = Color.from_hex("#000000"), Color.from_hex("#ffffff")
+
+-- Keep the palette hue and make the smallest adjustment needed for legible text.
+function Color:readable_on(surface)
+  if self:contrast(surface) >= 4.5 then return self end
+  local start, target = self, black
+  if white:contrast(surface) > black:contrast(surface) then
+    target = self:lightened(1)
+    if target:contrast(surface) < 4.5 then start, target = target, white end
+  end
+  local low, high = 0, 1
+  for _ = 1, 8 do
+    local mid = (low + high) / 2
+    if start:mixed_rgb(target, mid):contrast(surface) >= 4.5 then high = mid else low = mid end
+  end
+  return start:mixed_rgb(target, high)
+end
+
 function Color:out()
   local r, g, b = self:rgb()
   return ("#%02x%02x%02x"):format(byte(r), byte(g), byte(b))

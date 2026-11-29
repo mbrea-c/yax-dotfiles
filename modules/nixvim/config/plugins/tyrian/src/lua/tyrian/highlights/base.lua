@@ -16,6 +16,10 @@ return function(colors)
   local edge = colors.surfaces.edge
   return {
     Normal = { fg = colors.foreground, bg = colors.background },
+    Title = { fg = colors.foreground, bold = true },
+    Special = { fg = colors.cyan:readable_on(colors.surfaces.panel) },
+    WinBar = { fg = colors.foreground, bg = colors.surfaces.panel, bold = true },
+    WinBarNC = { link = "StatusLineNC" },
     StatusLineNC = { fg = colors.color7, bg = colors.surfaces.gutter },
     StatusLine = { fg = colors.foreground, bg = colors.surfaces.panel },
     SignColumn = { bg = gutter, fg = colors.background },
