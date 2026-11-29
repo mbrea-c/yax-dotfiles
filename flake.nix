@@ -48,6 +48,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    nix-oxide = {
+      url = "github:mbrea-c/nix-oxide";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     weave = {
       url = "github:mbrea-c/weave.nvim";
       inputs.nixpkgs.follows = "nixpkgs";

@@ -300,6 +300,26 @@
         "type": "github"
       }
     },
+    "nix-oxide": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795978948,
+        "narHash": "sha256-5TSlMZidv1OK8w7BEztcBZtVm2ui9eo66frBcVunsfA=",
+        "owner": "mbrea-c",
+        "repo": "nix-oxide",
+        "rev": "10cab2bd811208777c3cea1c6ab5732179af91b3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mbrea-c",
+        "repo": "nix-oxide",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1773840656,
@@ -530,6 +550,7 @@
         "home-manager": "home-manager",
         "import-tree": "import-tree",
         "neominimap": "neominimap",
+        "nix-oxide": "nix-oxide",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-lib": [
           "nixpkgs"
@@ -590,11 +611,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795976693,
-        "narHash": "sha256-YpBjX3TAyZ1P6P07Nld7wNIpQVLuQ7uao82oypTpK6U=",
+        "lastModified": 1795979148,
+        "narHash": "sha256-DH1IkxGwYa3H5Gxi3JXxNqMpiXutEhMMXHJP0lrcu80=",
         "owner": "mbrea-c",
         "repo": "weave.nvim",
-        "rev": "2314af2155faec646563cdddf7241af2848537b5",
+        "rev": "09855b7f7b7f1c2dc062d989c5e8d1a0760097b2",
         "type": "github"
       },
       "original": {

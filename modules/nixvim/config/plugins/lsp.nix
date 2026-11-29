@@ -1,7 +1,9 @@
+{ inputs, ... }:
 {
   kiln.nixvim.provides.plugin-lsp.nixvim =
     { pkgs, ... }:
     {
+      filetype.extension.ox = "nix-oxide";
       nixvim-conf.lsp-format-filter = [
         "kotlin_language_server"
         "jdtls"
@@ -12,6 +14,22 @@
       lsp = {
 
         servers = {
+          nix_oxide = {
+            enable = true;
+            package = inputs.nix-oxide.packages.${pkgs.stdenv.hostPlatform.system}.default;
+            config = {
+              cmd = [
+                "nix-oxide"
+                "lsp"
+              ];
+              filetypes = [ "nix-oxide" ];
+              root_markers = [
+                "flake.ox"
+                "flake.nix"
+                ".git"
+              ];
+            };
+          };
           nil_ls.enable = true;
           # nixd.enable = true;
           rust_analyzer = {
