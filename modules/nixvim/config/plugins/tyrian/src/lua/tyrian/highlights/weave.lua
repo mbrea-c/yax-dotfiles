@@ -64,6 +64,7 @@ return function(colors)
   end
   local groups = {
     WeavePanelSurface = { fg = colors.foreground, bg = gutter },
+    WeaveSidebarSurface = { bg = panel },
     WeavePanelDivider = { fg = colors.surfaces.edge },
     WeavePromptHeaderSurface = { bg = header },
     WeavePromptSurface = { fg = colors.foreground, bg = panel },
