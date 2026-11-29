@@ -1,7 +1,7 @@
 { inputs, ... }:
 {
   kiln.nixvim.provides.plugin-lsp.nixvim =
-    { pkgs, ... }:
+    { config, lib, pkgs, ... }:
     {
       filetype.extension.ox = "nix-oxide";
       nixvim-conf.lsp-format-filter = [
@@ -19,7 +19,7 @@
             package = inputs.nix-oxide.packages.${pkgs.stdenv.hostPlatform.system}.default;
             config = {
               cmd = [
-                "nix-oxide"
+                (lib.getExe config.lsp.servers.nix_oxide.package)
                 "lsp"
               ];
               filetypes = [ "nix-oxide" ];
