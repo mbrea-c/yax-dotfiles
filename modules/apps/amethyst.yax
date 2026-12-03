@@ -1,0 +1,32 @@
+let
+  native = import ./_amethyst-native.nix;
+in {
+  kiln.amethyst.homeManager: { pkgs, ... } => let
+    amethystModManager = let
+      pname = "amethyst-mod-manager";
+      version = "2.3.0";
+      appimage = pkgs.fetchurl({
+        url: native.url(version),
+        hash: "sha256-8ztyvLXEonHY0RTTt+shOVCkvVg7J1u1qm1eB1VL+1Y=",
+      });
+      # quick-sharun uses an embedded DwarFS image, which
+      # appimageTools.extract does not currently support. Its static
+      # uruntime can extract that image without FUSE.
+      contents = pkgs.runCommand(native.contents2(pname, version), {}, native.contents(appimage));
+    in pkgs.appimageTools.wrapAppImage({
+      pname: pname,
+      version: version,
+      src: contents,
+      nativeBuildInputs: [pkgs.makeWrapper],
+      extraInstallCommands: native.extraInstallCommands(pname, contents),
+      meta: {
+        description: "Linux-native mod manager for a variety of games",
+        homepage: "https://github.com/ChrisDKN/Amethyst-Mod-Manager",
+        changelog: native.changelog(version),
+        license: pkgs.lib.licenses.gpl3Plus,
+        mainProgram: "amethyst-mod-manager",
+        platforms: ["x86_64-linux"],
+      },
+    });
+  in { home.packages: [amethystModManager] },
+}

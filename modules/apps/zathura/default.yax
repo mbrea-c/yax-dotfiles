@@ -1,0 +1,29 @@
+let
+  native = import ./_default-native.nix;
+in { __findFile, ... } => {
+  kiln.zathura: {
+    includes: [<kiln/tyrian>],
+    homeManager: { config, lib, pkgs, ... } => let
+      color = config.lib.tyrian.color;
+      python = pkgs.python3.withPackages(ps => [ps.dbus-python]);
+    in {
+      programs.zathura: {
+        enable: true,
+        extraConfig: lib.mkIf(config.programs.tyrian.enable, "include tyrian"),
+      },
+      programs.tyrian.config.targets.zathura: {
+        path: native.path(config),
+        text: lib.generators.toKeyValue(
+          { mkKeyValue: (k, v) => native.mkKeyValue(k, v) },
+          {
+            default-bg: color("background"),
+            default-fg: color("foreground"),
+            recolor-lightcolor: color("background"),
+            recolor-darkcolor: color("foreground"),
+          }
+        ),
+        onChange: [native.onChange(python), native.onChange2],
+      },
+    },
+  },
+}

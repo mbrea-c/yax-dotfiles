@@ -1,0 +1,19 @@
+let
+  native = import ./_kotlin-lsp-native.nix;
+in {
+  perSystem: { pkgs, system, ... } => {
+    packages: {
+      kotlin-lsp: pkgs.callPackage(
+        { fetchzip, gradle, lib, makeWrapper, maven, openjdk, stdenv } => stdenv.mkDerivation(native.kotlin-lsp(
+          fetchzip,
+          gradle,
+          lib,
+          makeWrapper,
+          maven,
+          openjdk
+        )),
+        {}
+      ),
+    },
+  },
+}

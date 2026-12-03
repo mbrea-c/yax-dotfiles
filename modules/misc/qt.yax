@@ -1,0 +1,30 @@
+let
+  nix = import ../../lib/nix-interop.nix;
+  native = import ./_qt-native.nix;
+in {
+  kiln.qt.homeManager: { config, lib, pkgs, ... } => let
+    caelestia = native.caelestia(config);
+    settings = name => {
+      Appearance: {
+        style: "Fusion",
+        custom_palette: true,
+        color_scheme_path: native.color_scheme_path(config, name),
+      },
+    };
+  in {
+    qt: {
+      enable: true,
+      platformTheme.name: "qtct",
+      style.name: if caelestia then "Fusion" else "kvantum",
+      qt5ctSettings: lib.mkIf(caelestia, settings("qt5ct")),
+      qt6ctSettings: lib.mkIf(caelestia, settings("qt6ct")),
+    },
+    xdg.configFile."Kvantum/kvantum.kvconfig": lib.mkIf(
+      native.Kvantum-kvantum-kvconfig(caelestia),
+      { source: pkgs.formats.ini({}).generate("kvantum.kvconfig", { General.theme: "catppuccin-macchiato-blue" }) }
+    ),
+    systemd.user.sessionVariables.QT_QPA_PLATFORM: "wayland",
+    home.packages: nix.append([pkgs.papirus-folders],
+      lib.optionals(native.packages2(caelestia), native.packages(pkgs))),
+  },
+}

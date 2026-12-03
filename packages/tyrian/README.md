@@ -2,12 +2,15 @@
 
 Tyrian selects and generates desktop and ANSI colors. The Cargo workspace has two sibling packages. [`crates/tyrian`](crates/tyrian) contains the library and CLI, and [`crates/tyrian-ui`](crates/tyrian-ui) contains Studio. The flake exports `nixvim`, `tyrian`, and `tyrian-ui` for `x86_64-linux` and `aarch64-darwin`.
 
+From the dotfiles root, prepare the flake once for these commands.
+
 ```sh
-nix run .#tyrian -- default
-nix run .#tyrian -- wallpaper wallpaper.jpg > palette.json
-nix run .#tyrian -- publish palette.json
-nix run .#tyrian -- current
-nix run .#tyrian -- caelestia
+ref=$(./yax flake-ref)
+nix run "$ref#tyrian" -- default
+nix run "$ref#tyrian" -- wallpaper wallpaper.jpg > palette.json
+nix run "$ref#tyrian" -- publish palette.json
+nix run "$ref#tyrian" -- current
+nix run "$ref#tyrian" -- caelestia
 ```
 
 A palette stores the editor and terminal `background`, `foreground`, `accent`, and 16 `ansi` colors. The `editor` table stores the resolved `gutter`, `panel`, and `edge` colors used by Neovim and Studio. Its `desktop` table contains the resolved Material roles and Caelestia's named colors as hex values, including `surface`, `primary`, `primaryContainer`, and their text colors. Caelestia, GTK, Qt, and Studio’s desktop preview use these saved roles. A native Caelestia preset keeps its supplied values on import.
@@ -142,11 +145,12 @@ The desktop integration forwards Caelestia's wallpaper hook to Tyrian. Its nativ
 `tyrian-ui` is a separate workspace package. It generates a self-contained browser preview with the configured default and five sample palettes from the Rust generator. Switch between editor, terminal, and desktop scenes, or use **Import palette** to load a JSON file. Click a swatch to copy its hex value. For a generated palette, **How this palette was made** walks through seed extraction and the base colors. Choose an ANSI family to see its reference, matching seed, mixed target, and output shades. The accent step shows the winning path or reference fallback, with candidate scores in an expandable table.
 
 ```sh
-nix run .#tyrian-ui > preview.html
-nix run .#tyrian-ui -- palette.json > preview.html
+ref=$(./yax flake-ref)
+nix run "$ref#tyrian-ui" > preview.html
+nix run "$ref#tyrian-ui" -- palette.json > preview.html
 ```
 
-The served explorer opens with your current palette. You can preview and adjust colors before applying them. For wallpaper upload, launch `nix run .#tyrian-ui -- --serve` and open the printed loopback URL. Select light or dark, then choose **Load wallpaper**. The browser downsamples the image locally and sends the 32 × 32 RGB sample to the shared Rust generator. You can also open images directly with `tyrian-ui --serve --wallpaper firewatch.jpg --light-wallpaper dune/night.jpg`. The same three limit flags apply to subsequent wallpaper arguments.
+The served explorer opens with your current palette. You can preview and adjust colors before applying them. For wallpaper upload, launch `nix run "$ref#tyrian-ui" -- --serve` and open the printed loopback URL. Select light or dark, then choose **Load wallpaper**. The browser downsamples the image locally and sends the 32 × 32 RGB sample to the shared Rust generator. You can also open images directly with `tyrian-ui --serve --wallpaper firewatch.jpg --light-wallpaper dune/night.jpg`. The same three limit flags apply to subsequent wallpaper arguments.
 
 Under **How this palette was made → Experiment with the limits**, choose **ANSI colors**, **Background**, or **Foreground**. Hue is measured in degrees. The ANSI saturation slider defaults to a percentage of each anchor’s chroma. Background and foreground default to absolute OKLCH chroma distances. Brightness uses OKLCH lightness on a 0–1 scale. Zero locks a coordinate to the precision of 8-bit RGB. Setting all three to zero reproduces that role's exact anchor. **Reset selected limits** restores only the selected role's defaults. The analysis shows how far the background and text moved toward the dominant seed and their measured contrast.
 

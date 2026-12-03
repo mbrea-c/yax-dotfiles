@@ -1,0 +1,27 @@
+let
+  native = import ./_treesitter-native.nix;
+  nix = import ../../../../lib/nix-interop.nix;
+in { inputs, ... } => {
+  kiln.nixvim.provides.plugin-treesitter.nixvim: { config, pkgs, ... } => {
+    plugins: {
+      treesitter: {
+        enable: true,
+        grammarPackages: nix.append(
+          config.plugins.treesitter.package.allGrammars,
+          [nix.builtins.getAttr(pkgs.stdenv.hostPlatform.system, inputs.yax.packages).tree-sitter-yax]
+        ),
+        settings: { highlight.enable: true },
+      },
+    },
+    # Give heading markers (##) and code-fence/code-span delimiters their own
+    # captures so they can be highlighted separately from the heading text and
+    # code body. `; extends` appends to the bundled queries (rather than
+    # replacing them); the later capture wins on these nodes.
+    extraFiles: {
+      # Block structure: heading markers and fenced code-block delimiters.
+      "after/queries/markdown/highlights.scm".text: native.text,
+      # Inline structure: backtick delimiters around `code spans`.
+      "after/queries/markdown_inline/highlights.scm".text: native.text2,
+    },
+  },
+}

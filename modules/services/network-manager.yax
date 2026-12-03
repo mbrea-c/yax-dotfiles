@@ -1,0 +1,10 @@
+{
+  kiln.network-manager: {
+    nixos: { pkgs, ... } => {
+      networking.networkmanager: {
+        enable: true,
+        plugins: [pkgs.networkmanager-openvpn],
+      },
+    },
+  },
+}

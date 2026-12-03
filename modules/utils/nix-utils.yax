@@ -1,0 +1,50 @@
+let
+  nix = import ../../lib/nix-interop.nix;
+  files = import ./_nix-utils-native.nix;
+in { lib, ... } => let
+  attrsToList = attrs => lib.mapAttrsToList(
+    (key, value) => {
+      key: key,
+      value: value,
+    },
+    attrs
+  );
+  getFiles = { directory, mustHaveSuffix ? nix.builtins.null, mustNotHaveSuffix ? nix.builtins.null } => let
+    entries = attrsToList(nix.builtins.readDir(directory));
+    hasSuffix = (suffix, entry) => lib.strings.hasSuffix(suffix, entry.key);
+    matches = entry =>
+      if nix.different(entry.value, "regular") then false else if files.present(mustHaveSuffix) then if hasSuffix(
+        mustHaveSuffix,
+        entry
+    ) then allowed(entry) else false else allowed(entry);
+    allowed = entry =>
+      if files.present(mustNotHaveSuffix) then files.negate(hasSuffix(mustNotHaveSuffix, entry)) else true;
+    asPath = entry => files.child(directory, entry.key);
+  in nix.builtins.map(asPath, nix.builtins.filter(matches, entries));
+  factories = (params, directory) => nix.builtins.map(
+    files.callFactory(params),
+    getFiles({
+      directory: directory,
+      mustHaveSuffix: ".factory.nix",
+    })
+  );
+in {
+  den.lib.misc: {
+    compose: (fns, target) => lib.lists.foldr((f, acc, x) => f(acc(x)), x => x, fns, target),
+    attrsToList: attrsToList,
+    getFiles: getFiles,
+    allFilesInDir: (suffix: String, directory) => getFiles({
+      directory: directory,
+      mustHaveSuffix: suffix,
+    }),
+    allFactoriesInDir: factories,
+    factoriesOrModulesInDir: (params, directory) => nix.append(
+      factories(params, directory),
+      getFiles({
+        directory: directory,
+        mustHaveSuffix: ".nix",
+        mustNotHaveSuffix: ".factory.nix",
+      })
+    ),
+  },
+}

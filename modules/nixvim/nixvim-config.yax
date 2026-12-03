@@ -1,0 +1,15 @@
+let
+  nix = import ../../lib/nix-interop.nix;
+  native = import ./_nixvim-config-native.nix;
+in { __findFile, kiln, ... } => {
+  kiln.nixvim-config: {
+    includes: nix.append([<kiln/nixvim-conf>], nix.builtins.attrValues(kiln.nixvim.provides)),
+    nixvim: { config, lib, ... } => {
+      extraConfigLuaPre: native.extraConfigLuaPre(config, lib),
+      extraFiles: {
+        "lua/nix-config.lua".text: # lua
+        native.text(config, lib),
+      },
+    },
+  },
+}

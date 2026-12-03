@@ -1,0 +1,66 @@
+let
+  nix = import ../../lib/nix-interop.nix;
+  native = import ./_caelestia-native.nix;
+in { inputs, ... } => {
+  kiln.caelestia.homeManager: { lib, pkgs, ... } => let
+    system = pkgs.stdenv.hostPlatform.system;
+    shellPackages = native.shellPackages(inputs, system);
+    tyrian = lib.getExe(native.tyrian(inputs, system));
+    wallpaperHook = pkgs.writeShellScript("tyrian-wallpaper-changed", native.wallpaperHook(lib, pkgs, tyrian));
+    nativeCli = native.nativeCli(inputs, system)({ qtctStyle: "Fusion" });
+    cli = nativeCli.overrideAttrs(old => {
+      pythonImportsCheck: nix.append(native.pythonImportsCheck(old), ["caelestia.tyrian_bridge"]),
+      doInstallCheck: pkgs.stdenv.buildPlatform.canExecute(pkgs.stdenv.hostPlatform),
+      postInstallCheck: nix.add(native.postInstallCheck(old), native.postInstallCheck2(pkgs, tyrian)),
+      patchPhase: nix.add(old.patchPhase, native.patchPhase(tyrian)),
+    });
+  in {
+    imports: [inputs.caelestia-shell.homeManagerModules.default],
+    home.packages: [pkgs.adw-gtk3],
+    xdg.configFile."tyrian/after-publish.d/caelestia".source: native.source(cli),
+    systemd.user.services.caelestia.Service.ExecStartPre: [native.ExecStartPre(tyrian)],
+    programs.caelestia: {
+      enable: true,
+      package: shellPackages.with-cli.override({ caelestia-cli: cli }),
+      systemd: {
+        enable: true, # if you prefer starting from your compositor
+        target: "hyprland-session.target",
+        environment: [],
+      },
+      settings: {
+        paths.wallpaperDir: "~/Pictures/wallpapers",
+        launcher: { vimKeybinds: true },
+        session: { vimKeybinds: true },
+        appearance: {
+          rounding.scale: native.scale,
+          font: { mono.family: "monospace" },
+        },
+        dashboard: { showOnHover: false },
+        border: { rounding: 10 },
+        services: {
+          weatherUnits: "Celsius",
+          sensorUnits: "Celsius",
+          smartScheme: false,
+        },
+        background: {
+          visualiser: {
+            enabled: true,
+            blur: true,
+          },
+        },
+      },
+      cli: {
+        enable: true,
+        package: cli,
+        settings: {
+          wallpaper.postHook: nix.builtins.toString(wallpaperHook),
+          theme: {
+            enableTerm: false,
+            enableGtk: true,
+            enableQt: true,
+          },
+        },
+      },
+    },
+  },
+}

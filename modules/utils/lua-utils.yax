@@ -1,0 +1,12 @@
+let
+  native = import ./_lua-utils-native.nix;
+in { ... } => {
+  den.lib.lua: {
+    fns: {
+      is_in: # lua
+      native.is_in,
+      lspFormatFiltered: ignoredServers => # lua
+      native.lspFormatFiltered(ignoredServers),
+    },
+  },
+}

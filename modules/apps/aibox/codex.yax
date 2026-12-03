@@ -1,0 +1,28 @@
+let
+  native = import ./_codex-native.nix;
+in {
+  kiln.aibox.homeManager: { config, lib, pkgs, ... } => let
+    cfg = config.programs.codex;
+    toml = pkgs.formats.toml({});
+    configDir = if config.home.preferXdgDirectories then native.configDir(config) else native.configDir2(config);
+  in {
+    # Home Manager has no native option for standalone Codex agent files yet.
+    options.programs.codex.agents: lib.mkOption({
+      type: lib.types.attrsOf(toml.type),
+      default: {},
+      description: "Native Codex agent definitions written to CODEX_HOME/agents/<name>.toml.",
+    }),
+    config: lib.mkIf(
+      cfg.enable,
+      {
+        home.file: lib.mapAttrs'(
+          (name, agent) => lib.nameValuePair(
+            native.file(configDir, name),
+            { source: toml.generate(native.source(name), agent) }
+          ),
+          cfg.agents
+        ),
+      }
+    ),
+  },
+}

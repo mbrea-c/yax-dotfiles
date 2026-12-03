@@ -1,0 +1,51 @@
+let
+  native = import ./_debug-native.nix;
+in { den, inputs, lib, ... } => let
+  mkAspectDag = { hostName, pkgs, system } => let
+    diag = inputs.den-diagram.lib;
+    host = native.host(den, hostName, system);
+    # 1. Capture — runs in den, produces trace data
+    captured = den.lib.capture.captureWithPathsWith({
+      classes: ["nixos", "homeManager", "nixvim"],
+      root: den.lib.resolveEntity("host", { host: host }),
+      ctx: { host: host },
+    });
+    # 2. Graph — builds format-agnostic IR from trace entries
+    g = diag.context({
+      entries: captured.entries,
+      ctxTrace: captured.ctxTrace,
+      name: host.name,
+    });
+    dot = diag.toDot(g);
+  in pkgs.writeText(native.mkAspectDag(hostName), dot);
+in {
+  perSystem: { pkgs, system, ... } => let
+    hosts = native.hosts(den, system);
+    # Compute each .dot derivation once
+    dagDrvs = lib.mapAttrs(
+      (hostName, _) => mkAspectDag({
+        hostName: hostName,
+        system: system,
+        pkgs: pkgs,
+      }),
+      hosts
+    );
+    mkApp = (hostName, dotDrv) => pkgs.writeShellApplication({
+      name: native.name(hostName),
+      runtimeInputs: [pkgs.graphviz, pkgs.zathura],
+      text: native.text(dotDrv),
+    });
+  in {
+    packages: lib.mapAttrs'((hostName, dotDrv) => lib.nameValuePair(native.packages(hostName), dotDrv), dagDrvs),
+    apps: lib.mapAttrs'(
+      (hostName, dotDrv) => lib.nameValuePair(
+        native.apps(hostName),
+        {
+          type: "app",
+          program: lib.getExe(mkApp(hostName, dotDrv)),
+        }
+      ),
+      dagDrvs
+    ),
+  },
+}

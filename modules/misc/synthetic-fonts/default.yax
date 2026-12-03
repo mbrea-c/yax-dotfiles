@@ -1,0 +1,88 @@
+let
+  native = import ./_default-native.nix;
+in { lib, ... } => {
+  kiln.synthetic-fonts.homeManager: { config, pkgs, ... } => let
+    faceOption = slot => lib.mkOption({
+      type: lib.types.submodule({
+        options: {
+          family: lib.mkOption({
+            type: lib.types.str,
+            description: "Source family, as reported by `fc-match`, e.g. \"Iosevka Term Slab\".",
+          }),
+          style: lib.mkOption({
+            type: lib.types.str,
+            description: "Source style within that family, e.g. \"Light Italic\".",
+          }),
+        },
+      }),
+      description: native.description(slot),
+    });
+    mkSyntheticFamily = pkgs.callPackage(./_mk-synthetic-family.nix, {});
+    enabled = lib.filterAttrs((_, f) => f.enable, config.kiln.syntheticFonts);
+    syntheticPackages = lib.mapAttrsToList(
+      (_, f) => mkSyntheticFamily({
+        familyName: (f).familyName,
+        faces: (f).faces,
+        sourcePackages: (f).sourcePackages,
+      }),
+      enabled
+    );
+  in {
+    options.kiln.syntheticFonts: lib.mkOption({
+      default: {},
+      description: native.description2,
+      type: lib.types.attrsOf(lib.types.submodule({
+        options: {
+          enable: lib.mkOption({
+            type: lib.types.bool,
+            default: true,
+          }),
+          familyName: lib.mkOption({
+            type: lib.types.str,
+            description: native.description3,
+          }),
+          sourcePackages: lib.mkOption({
+            type: lib.types.listOf(lib.types.package),
+            description: "Packages to search for the source faces.",
+          }),
+          faces: lib.mkOption({
+            type: lib.types.submodule({
+              options: {
+                regular: faceOption("regular"),
+                bold: faceOption("bold"),
+                italic: faceOption("italic"),
+                boldItalic: faceOption("bold italic"),
+              },
+            }),
+            description: "Source face for each of the four slots.",
+          }),
+        },
+      })),
+    }),
+    config: {
+      kiln.syntheticFonts.terminal: {
+        familyName: lib.mkDefault("IosevkaComposed"),
+        sourcePackages: lib.mkDefault([pkgs.iosevka-bin, pkgs.iosevka-bin.override({ variant: "Slab" })]),
+        faces: {
+          regular: lib.mkDefault({
+            family: "Iosevka Term Slab",
+            style: "Regular",
+          }),
+          italic: lib.mkDefault({
+            family: "Iosevka Term Slab",
+            style: "Light Italic",
+          }),
+          bold: lib.mkDefault({
+            family: "Iosevka Term",
+            style: "Heavy",
+          }),
+          boldItalic: lib.mkDefault({
+            family: "Iosevka Term",
+            style: "Heavy Italic",
+          }),
+        },
+      },
+      home.packages: syntheticPackages,
+    },
+  },
+}

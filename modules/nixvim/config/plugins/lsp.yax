@@ -1,0 +1,146 @@
+let
+  native = import ./_lsp-native.nix;
+in { inputs, ... } => {
+  kiln.nixvim.provides.plugin-lsp.nixvim: { config, lib, pkgs, ... } => {
+    filetype.extension.yax: "yax",
+    nixvim-conf.lsp-format-filter: [
+      "kotlin_language_server",
+      "jdtls",
+      # "ts_ls"
+      "nil_ls",
+      "lua_ls",
+    ],
+    lsp: {
+      servers: {
+        yax: {
+          enable: true,
+          package: native.package(inputs, pkgs),
+          config: {
+            cmd: [lib.getExe(config.lsp.servers.yax.package), "lsp"],
+            filetypes: ["yax"],
+            root_markers: ["package.yax", "flake.yax", "flake.nix", ".git"],
+          },
+        },
+        nil_ls.enable: true,
+        # nixd.enable = true;
+        rust_analyzer: {
+          enable: true,
+          # Only use nix-managed RA as last-resort
+          packageFallback: true,
+        },
+        # wgsl_analyzer.enable = true;
+        taplo.enable: true,
+        bashls.enable: true,
+        jsonls.enable: true,
+        qmlls.enable: true,
+        # basedpyright.enable = true;
+        ty.enable: true,
+        marksman.enable: true,
+        # Temporarily disabled until the pnpm hash fix reaches nixos-unstable:
+        # https://github.com/NixOS/nixpkgs/issues/573730
+        # https://github.com/NixOS/nixpkgs/pull/572951
+        # https://nixpk.gs/pr-tracker.html?pr=572951
+        # ts_ls.enable = true;
+        # sqls.enable = true;
+        cssls.enable: true,
+        tinymist.enable: true,
+        lemminx.enable: true,
+        lua_ls: {
+          enable: true,
+          config: {
+            settings: {
+              Lua: {
+                workspace: {
+                  # hyprland doesn't build on darwin; only add its stubs on Linux
+                  library.__raw: let
+                    hyprStubs = if pkgs.stdenv.hostPlatform.isLinux then native.hyprStubs(pkgs) else "";
+                  in native.__raw(hyprStubs),
+                  checkThirdParty: false,
+                },
+              },
+            },
+          },
+        },
+        kotlin_language_server: {
+          enable: true,
+          config: { kotlin.formatting.formatter: "none" },
+        },
+        metals.enable: true,
+        # nushell.enable = true;
+        yamlls.enable: true,
+        # Groovy LSP does not work
+        # groovyls.enable = true;
+        ron_lsp: {
+          enable: true,
+          package: pkgs.ron-lsp,
+          config: {
+            cmd: ["ron-lsp"],
+            filetypes: ["ron"],
+            root_markers: ["Cargo.toml", ".git"],
+          },
+        },
+      },
+    },
+    plugins: {
+      lsp.enable: true,
+      none-ls: {
+        enable: true,
+        sources: {
+          formatting: {
+            prettier: {
+              enable: true,
+              package: pkgs.prettier,
+              # I have my own mechanism for disabling this
+              disableTsServerFormatter: false,
+              # Let mdformat own markdown instead of prettier
+              settings: { disabled_filetypes: ["markdown", "markdown.mdx"] },
+            },
+            typstyle.enable: true,
+            sql_formatter: {
+              enable: true,
+              package: pkgs.sql-formatter,
+            },
+            # sqlfmt.enable = true;
+            # sqlfluff.enable = true;
+            nixfmt: {
+              enable: true,
+              package: pkgs.nixfmt,
+            },
+            stylua.enable: true,
+            black.enable: true,
+            ktlint: {
+              enable: true,
+              settings: { timeout: 50000 },
+            },
+            shfmt.enable: true,
+            mdformat: {
+              enable: true,
+              # GFM support (tables, strikethrough, task lists, autolinks)
+              package: pkgs.mdformat.withPlugins(ps => [
+                ps.mdformat-gfm,
+                ps.mdformat-footnote,
+                # Dollar-math support ($...$ / $$...$$) so LaTeX isn't escaped
+                ps.mdformat-myst,
+              ]),
+              settings: { extra_args: ["--wrap", "80"] },
+            },
+            google_java_format.enable: true,
+          },
+          diagnostics: {
+            # checkstyle = {
+            #   enable = true;
+            #   settings = { extra_args = [ "-c" "/google_checks.xml" ]; };
+            # };
+          },
+        },
+      },
+    },
+    keymaps: [
+      {
+        action: "<cmd>lua expand_macro_rust()<CR>",
+        key: "<leader>rme",
+      },
+    ],
+    extraConfigLuaPre: native.extraConfigLuaPre,
+  },
+}

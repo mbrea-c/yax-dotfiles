@@ -1,0 +1,28 @@
+let
+  native = import ./_static-ip-native.nix;
+in { lib, ... } => {
+  kiln.static-ip: { host, ... } => lib.attrsets.optionalAttrs(
+    native.static-ip(host),
+    {
+      nixos: {
+        networking.useNetworkd: true,
+        networking.firewall: { enable: false },
+        systemd.network: {
+          enable: true,
+          networks."myvmnetwork": {
+            enable: true,
+            matchConfig: {
+              Type: "ether",
+              Driver: "virtio_net",
+            },
+            networkConfig: {
+              Address: native.Address(host),
+              Gateway: host.staticIp.gatewayIpv4,
+            },
+            linkConfig: { RequiredForOnline: "routable" },
+          },
+        },
+      },
+    }
+  ),
+}

@@ -70,14 +70,18 @@ fi
 # Go to flake directory
 flakedir="${1-}"
 if [ "$flakedir" = "" ]; then
-    flakedir="$HOME/src/nix-dotfiles"
+    flakedir="$HOME/src/yax-dotfiles"
 fi
 cd "$flakedir"
 handle_error "Went to directory: $flakedir" "Failed to cd to flake dir: $flakedir"
 
 if [ "$update_flake" = "true" ]; then
     colored blue "Updating flake..."
-    nix flake update
+    if [ -f flake.yax ]; then
+        ./yax update
+    else
+        nix flake update
+    fi
     handle_error "Flake updated!" "Failed to update flake"
 fi
 
@@ -88,7 +92,12 @@ fi
 
 colored blue "Rebuilding..."
 
-nixos-rebuild build --flake ".#$config_name"
+flake_ref=.
+if [ -f flake.yax ]; then
+    flake_ref=$(./yax flake-ref)
+    handle_error "Prepared Yax configuration" "Failed to prepare Yax configuration"
+fi
+nixos-rebuild build --flake "$flake_ref#$config_name"
 handle_error "Rebuild successful!" "Failed to rebuild system"
 
 colored blue "nix store diff-closures output:"

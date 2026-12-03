@@ -1,0 +1,18 @@
+let
+  native = import ./_kitty-native.nix;
+in { __findFile, inputs, ... } => {
+  kiln.kitty: {
+    includes: [<kiln/synthetic-fonts>],
+    homeManager: { config, lib, pkgs, ... } => let
+      tyrian = native.tyrian(inputs, pkgs);
+      colors = pkgs.writeShellScript("tyrian-kitty-colors", native.colors(lib, tyrian));
+      reload = if pkgs.stdenv.hostPlatform.isLinux then native.reload(lib, pkgs) else native.reload2;
+    in {
+      xdg.configFile."tyrian/after-publish.d/kitty".source: pkgs.writeShellScript("tyrian-reload-kitty", reload),
+      programs.kitty: {
+        enable: true,
+        extraConfig: native.extraConfig(config, colors),
+      },
+    },
+  },
+}

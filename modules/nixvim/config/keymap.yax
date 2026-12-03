@@ -1,0 +1,136 @@
+let
+  native = import ./_keymap-native.nix;
+in {
+  kiln.nixvim.provides.keymap: {
+    nixvim: { config, lib, ... } => {
+      keymaps: [
+        {
+          key: "<C-n>",
+          action: "<cmd>NvimTreeToggle<CR>",
+        } as Dyn,
+        {
+          key: "<C-h>",
+          action: "<cmd>Inspect<CR>",
+        },
+        # LSP stuff
+        {
+          mode: ["n", "v"],
+          key: "<leader>f",
+          action.__raw: native.__raw,
+          options: { desc: "Format buffer (5s timeout)" },
+        },
+        {
+          mode: ["n"],
+          key: "gD",
+          action.__raw: "vim.lsp.buf.declaration",
+          options: { desc: "Go to declaration" },
+        },
+        {
+          mode: ["n"],
+          key: "gd",
+          action.__raw: "vim.lsp.buf.definition",
+          options: { desc: "Go to definition" },
+        },
+        {
+          mode: ["n"],
+          key: "gT",
+          action.__raw: "vim.lsp.buf.type_definition",
+          options: { desc: "Go to type definition" },
+        },
+        {
+          mode: ["n"],
+          key: "K",
+          action.__raw: native.__raw2(config, lib),
+          options: { desc: "Hover" },
+        },
+        {
+          mode: ["n"],
+          key: "gi",
+          action.__raw: "vim.lsp.buf.implementation",
+          options: { desc: "Go to implementation" },
+        },
+        {
+          mode: ["n", "i"],
+          key: "<C-k>",
+          action.__raw: "vim.lsp.buf.signature_help",
+          options: { desc: "Signature help" },
+        },
+        {
+          mode: ["n"],
+          key: "<leader>rn",
+          action.__raw: "vim.lsp.buf.rename",
+          options: { desc: "Rename" },
+        },
+        {
+          mode: ["n"],
+          key: "<leader>ca",
+          action.__raw: "vim.lsp.buf.code_action",
+          options: { desc: "Code actions" },
+        },
+        {
+          mode: ["n"],
+          key: "gr",
+          action.__raw: "function() Snacks.picker.lsp_references() end",
+          options: { desc: "References" },
+        },
+        {
+          mode: ["n"],
+          key: "<leader>el",
+          action.__raw: native.__raw3,
+          options: { desc: "Open diagnostics virtual line displays" },
+        },
+        {
+          mode: ["n"],
+          key: "<leader>ef",
+          action.__raw: "vim.diagnostic.open_float",
+          options: { desc: "Open diagnostics float" },
+        },
+        {
+          mode: ["n"],
+          key: "<leader>[",
+          action.__raw: "vim.diagnostic.goto_prev",
+          options: { desc: "Go to previous diagnostic" },
+        },
+        {
+          mode: ["n"],
+          key: "<leader>]",
+          action.__raw: "vim.diagnostic.goto_next",
+          options: { desc: "Go to next diagnostic" },
+        },
+        {
+          mode: ["n"],
+          key: "<leader>i",
+          action.__raw: native.__raw4,
+          options: { desc: "Toggle inlay hints" },
+        },
+        # Git stuff
+        {
+          mode: ["n"],
+          key: "<leader>gb",
+          action: "<cmd>Gitsigns blame<CR>",
+          options: { desc: "Open git blame sidebar" },
+        },
+        {
+          mode: ["n"],
+          key: "<leader>gdc",
+          action.__raw: native.__raw5,
+          options: { desc: "Open the provided commit hash in Diffview" },
+        },
+        # Aerial (outline)
+        {
+          mode: ["n"],
+          key: "<leader>a",
+          action: "<cmd>AerialToggle float<CR>",
+          options: { desc: "Toggle Aerial overview" },
+        },
+        # Paste in macos
+        {
+          mode: ["n", "i", "v"],
+          key: "<D-v>",
+          action: native.action,
+          options: { desc: "Paste from system clipboard" },
+        },
+      ],
+    },
+  },
+}

@@ -1,0 +1,32 @@
+let
+  nix = import ../../../../lib/nix-interop.nix;
+  native = import ./_flash-native.nix;
+in {
+  kiln.nixvim.provides.plugin-flash.nixvim: {
+    plugins: {
+      flash: {
+        enable: true,
+        settings: { modes: { search: { enabled: false } } },
+      },
+    },
+    keymaps: nix.append(
+      [
+        {
+          mode: ["c"],
+          key: "<C-f>",
+          action.__raw: native.__raw,
+          options: { desc: "Toggle flash during search" },
+        },
+      ],
+      nix.builtins.map(
+        key => {
+          mode: ["n", "x", "o"],
+          key: key,
+          action.__raw: native.__raw2,
+          options: { desc: "Flash" },
+        },
+        ["<C-/>", "<C-_>"]
+      )
+    ),
+  },
+}

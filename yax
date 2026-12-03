@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -n ${YAX:-} ]]; then
+  exec "$YAX" "$@"
+fi
+
+package=$(
+  cd -- "$(dirname -- "$0")"
+  nix build --no-link --print-out-paths --impure --expr '
+    let
+      lock = builtins.fromJSON (builtins.readFile ./flake.lock);
+      inputs = lock.nodes.${lock.root}.inputs;
+      pinned = builtins.fetchTree lock.nodes.${inputs.yax}.locked;
+      compiler = builtins.getFlake (builtins.unsafeDiscardStringContext pinned.outPath);
+    in compiler.packages.${builtins.currentSystem}.default'
+)
+exec "$package/bin/yax" "$@"

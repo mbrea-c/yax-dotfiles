@@ -1,0 +1,81 @@
+let
+  native = import ./_module-native.nix;
+in {
+  kiln.aibox.homeManager: { config, lib, ... } => let
+    cfg = config.kiln.aibox;
+    # Render the shared agent fields as Markdown with YAML-compatible JSON frontmatter.
+    agentMarkdown = (name, agent) => native.agentMarkdown(name, agent);
+  in {
+    options.kiln.aibox: {
+      instructions: lib.mkOption({
+        type: lib.types.lines,
+        default: "",
+        description: native.description,
+      }),
+      skills: lib.mkOption({
+        type: lib.types.attrsOf(lib.types.path),
+        default: {},
+        description: native.description2,
+      }),
+      agents: lib.mkOption({
+        type: lib.types.attrsOf(lib.types.submodule({
+          options: {
+            description: lib.mkOption({
+              type: lib.types.str,
+              description: "When to use this agent.",
+            }),
+            instructions: lib.mkOption({
+              type: lib.types.lines,
+              description: "Agent instructions; definitions concatenate like the global instructions.",
+            }),
+          },
+        })),
+        default: {},
+        description: native.description3,
+      }),
+    },
+    config.programs: {
+      codex: {
+        context: lib.mkDefault(cfg.instructions),
+        skills: lib.mapAttrs(_ => lib.mkDefault, cfg.skills),
+        agents: lib.mapAttrs(
+          (name, agent) => {
+            name: lib.mkDefault(name),
+            description: lib.mkDefault(agent.description),
+            developer_instructions: lib.mkDefault(agent.instructions),
+          },
+          cfg.agents
+        ),
+      },
+      kiro-cli: {
+        context: lib.mkDefault(cfg.instructions),
+        skills: lib.mapAttrs(_ => lib.mkDefault, cfg.skills),
+        agents: lib.mapAttrs(
+          (name, agent) => {
+            name: lib.mkDefault(name),
+            description: lib.mkDefault(agent.description),
+            prompt: lib.mkDefault(agent.instructions),
+            # Custom Kiro agents must explicitly opt into steering and skill discovery.
+            resources: lib.mkDefault([
+              "file://~/.kiro/steering/**/*.md",
+              "file://.kiro/steering/**/*.md",
+              "skill://~/.kiro/skills/*/SKILL.md",
+              "skill://.kiro/skills/*/SKILL.md",
+            ]),
+          },
+          cfg.agents
+        ),
+      },
+      claude-code: {
+        context: lib.mkDefault(cfg.instructions),
+        skills: lib.mapAttrs(_ => lib.mkDefault, cfg.skills),
+        agents: lib.mapAttrs((name, agent) => lib.mkDefault(agentMarkdown(name, agent)), cfg.agents),
+      },
+      opencode: {
+        context: lib.mkDefault(cfg.instructions),
+        skills: lib.mapAttrs(_ => lib.mkDefault, cfg.skills),
+        agents: lib.mapAttrs((name, agent) => lib.mkDefault(agentMarkdown(name, agent)), cfg.agents),
+      },
+    },
+  },
+}

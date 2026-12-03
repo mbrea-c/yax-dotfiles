@@ -1,0 +1,16 @@
+let
+  native = import ./_default-native.nix;
+in { ... } => {
+  kiln.fonts.homeManager: { pkgs, ... } => {
+    home.packages: native.packages(pkgs),
+    # Fontconfig font fallbacks
+    fonts.fontconfig: {
+      enable: true,
+      configFile.custom-font-patterns: {
+        enable: true,
+        priority: 90,
+        source: ./fontconfig.xml,
+      },
+    },
+  },
+}

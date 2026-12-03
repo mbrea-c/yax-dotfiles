@@ -1,0 +1,31 @@
+let
+  native = import ./_highlight-under-cursor-native.nix;
+in {
+  kiln.nixvim.provides.highlight-under-cursor: {
+    nixvim: let
+      augroup = "HighlightSymbolUnderCursor";
+    in {
+      autoCmd: [
+        {
+          # TODO: should this be per-buffer?
+          group: augroup,
+          event: ["CursorHold", "CursorHoldI"],
+          callback: {
+            __raw: # lua
+            native.__raw,
+          },
+        },
+        {
+          # TODO: should this be per-buffer?
+          group: augroup,
+          event: ["CursorMoved"],
+          callback: {
+            __raw: # lua
+            native.__raw2,
+          },
+        },
+      ],
+      autoGroups: native.autoGroups(augroup),
+    },
+  },
+}

@@ -1,5 +1,5 @@
 # vim: filetype=bash
-DOTFILES_PATH="${HOME}/src/nix-dotfiles"
+DOTFILES_PATH="${HOME}/src/yax-dotfiles"
 
 shell_name="$1"
 dir="$2"

@@ -1,0 +1,20 @@
+let
+  nix = import ../../../lib/nix-interop.nix;
+  native = import ./_format-on-save-native.nix;
+in {
+  kiln.nixvim.provides.format-on-save: {
+    nixvim: let
+      augroupEnabler = "FormatOnSaveForFiletypesEnabler";
+      augroupFormatter = "FormatOnSaveForFiletypesFormatter";
+      setFormatOnSaveForFiletype = { filetype } => {
+        group: augroupEnabler,
+        event: "Filetype",
+        callback.__raw: native.__raw(augroupFormatter, filetype),
+        pattern: [filetype],
+      };
+    in {
+      autoCmd: nix.builtins.map(f => setFormatOnSaveForFiletype({ filetype: f }), ["nix", "rust", "toml"]),
+      autoGroups: native.autoGroups(augroupEnabler, augroupFormatter),
+    },
+  },
+}

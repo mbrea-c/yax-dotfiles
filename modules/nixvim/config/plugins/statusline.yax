@@ -1,0 +1,16 @@
+let
+  native = import ./_statusline-native.nix;
+in {
+  kiln.nixvim.provides.plugin-statusline.nixvim: {
+    plugins.mini.modules.statusline: {
+      use_icons: true,
+      set_vim_settings: false,
+      content: {
+        active.__raw: # lua
+        native.__raw,
+        inactive.__raw: # lua
+        native.__raw2,
+      },
+    },
+  },
+}

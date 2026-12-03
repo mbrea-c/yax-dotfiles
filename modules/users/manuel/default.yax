@@ -1,0 +1,107 @@
+let
+  nix = import ../../../lib/nix-interop.nix;
+  native = import ./_default-native.nix;
+in { __findFile, inputs, ... } => {
+  # user aspect
+  den.aspects.manuel: { user, ... } => {
+    includes: [
+      <den/primary-user>,
+      <kiln/hyprland>,
+      <kiln/git>,
+      <kiln/direnv>,
+      <kiln/flatpak>,
+      <kiln/zsh>,
+      <kiln/nushell>,
+      <kiln/aibox>,
+      <kiln/opencode>,
+      <kiln/codex>,
+      <kiln/nixvim>,
+      <kiln/neovide>,
+      <kiln/fonts>,
+      <kiln/xdg>,
+      <kiln/tyrian>,
+      <kiln/gtk>,
+      <kiln/qt>,
+      <kiln/virtual-machines>,
+      <kiln/gaming>,
+      <kiln/ghostty>,
+      <kiln/alacritty>,
+      <kiln/kitty>,
+      <kiln/discord>,
+      <kiln/firefox>,
+      <kiln/swayimg>,
+      <kiln/zathura>,
+      <kiln/scripts>,
+      <kiln/rtl-sdr>,
+    ],
+    nixos: { lib, pkgs, ... } => native.nixos(user, pkgs),
+    homeManager: { pkgs, ... } => {
+      home.username: "manuel",
+      home.homeDirectory: "/home/manuel",
+      programs.tyrian.enable: true,
+      home.packages: nix.append(
+        [
+          pkgs.strawberry,
+          pkgs.chromium,
+          pkgs.thunderbird,
+          pkgs.mpv,
+          pkgs.obs-studio,
+          pkgs.tree,
+          pkgs.zed-editor,
+          pkgs.pavucontrol,
+          pkgs.amdgpu_top,
+          pkgs.mission-center,
+          pkgs.gnome-system-monitor,
+          pkgs.seahorse,
+          pkgs.gcc,
+          pkgs.rustup,
+          pkgs.xrandr,
+          pkgs.python314,
+          pkgs.fastfetch,
+          pkgs.lf,
+          pkgs.yazi,
+          pkgs.trash-cli,
+          pkgs.vulkan-tools,
+          pkgs.brightnessctl,
+          pkgs.ripgrep,
+          pkgs.graphviz,
+          pkgs.libheif,
+          pkgs.typst,
+          pkgs.d-spy,
+          # TODO(upstream): Re-enable when the fix reaches nixos-unstable.
+          # https://github.com/NixOS/nixpkgs/issues/568692
+          # https://github.com/NixOS/nixpkgs/pull/569006
+          # zotero
+          pkgs.neovide,
+          pkgs.teamtype,
+          pkgs.transmission_4-gtk,
+          pkgs.just,
+          # xfce.thunar
+          # xfce.thunar-archive-plugin
+          pkgs.nemo,
+          pkgs.file-roller,
+          pkgs.zip,
+          pkgs.unzip,
+          pkgs.bottom,
+          pkgs.shotman,
+          # ---- Art stuff ----
+          pkgs.blender,
+          pkgs.gimp,
+          pkgs.libresprite,
+          # krita # currently failing to build on unstable
+          pkgs.inkscape,
+        ],
+        [
+          # inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.tracy
+          native.packages(inputs, pkgs),
+          native.packages2(inputs, pkgs),
+        ]
+      ),
+      home.sessionPath: ["$HOME/.cargo/bin", "$HOME/scripts"],
+      home.sessionVariables: {
+        NIX_CONFIG_PATH: "$HOME/src/yax-dotfiles",
+        NIXOS_OZONE_WL: "1",
+      },
+    },
+  },
+}

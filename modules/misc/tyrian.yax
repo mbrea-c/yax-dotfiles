@@ -1,0 +1,36 @@
+let
+  nix = import ../../lib/nix-interop.nix;
+  native = import ./_tyrian-native.nix;
+in { inputs, ... } => let
+  homeModule = { config, lib, pkgs, ... } => let
+    cfg = config.programs.tyrian;
+    packages = native.packages(inputs, pkgs);
+  in {
+    options.programs.tyrian: {
+      enable: lib.mkEnableOption("Tyrian palette management"),
+      config: lib.mkOption({
+        type: lib.types.attrsOf(pkgs.formats.json({}).type),
+        default: {},
+        example: { defaultScheme: "catppuccin-frappe" },
+        description: "Tyrian settings written to tyrian/config.json.",
+      }),
+    },
+    config: lib.mkMerge([
+      { lib.tyrian.color: role => native.color(role) },
+      lib.mkIf(
+        cfg.enable,
+        {
+          home.packages: [packages.tyrian, packages.tyrian-ui],
+          xdg.configFile."tyrian/config.json".text: nix.builtins.toJSON(cfg.config),
+          home.activation.tyrianTargets: lib.mkIf(
+            nix.different(native.tyrianTargets2(cfg), {}),
+            lib.hm.dag.entryAfter(["linkGeneration"], native.tyrianTargets(config, lib, packages))
+          ),
+        }
+      ),
+    ]),
+  };
+in {
+  flake.homeManagerModules.tyrian: homeModule,
+  kiln.tyrian.homeManager.imports: [homeModule],
+}

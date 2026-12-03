@@ -1,0 +1,54 @@
+let
+  native = import ./__tracy-native.nix;
+in {
+  perSystem: { pkgs, system, ... } => {
+    packages: {
+      tracy: pkgs.callPackage(
+        {
+          lib,
+          stdenv,
+          fetchFromGitHub,
+          cmake,
+          ninja,
+          pkg-config,
+          wayland-scanner,
+          capstone,
+          darwin,
+          dbus,
+          freetype,
+          glfw,
+          tbb,
+          withGtkFileSelector ? false,
+          gtk3,
+          withWayland ? stdenv.hostPlatform.isLinux,
+          libglvnd,
+          libxkbcommon,
+          wayland,
+          wayland-protocols
+        } => native.tracy(
+          lib,
+          stdenv,
+          fetchFromGitHub,
+          cmake,
+          ninja,
+          pkg-config,
+          wayland-scanner,
+          capstone,
+          darwin,
+          dbus,
+          freetype,
+          glfw,
+          tbb,
+          withGtkFileSelector,
+          gtk3,
+          withWayland,
+          libglvnd,
+          libxkbcommon,
+          wayland,
+          wayland-protocols
+        ),
+        {}
+      ),
+    },
+  },
+}

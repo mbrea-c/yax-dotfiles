@@ -1,0 +1,56 @@
+let
+  native = import ./_toggleterm-native.nix;
+in {
+  kiln.nixvim.provides.plugin-toggleterm.nixvim: { config, ... } => {
+    plugins: {
+      toggleterm: {
+        enable: true,
+        settings: { shade_terminals: false },
+      },
+    },
+    extraConfigLua: # lua
+    native.extraConfigLua,
+    keymaps: [
+      {
+        key: "<C-t>",
+        action: "<cmd>ToggleTerm<CR>",
+        mode: ["n", "t"],
+      } as Dyn,
+      {
+        key: "<leader>tt",
+        action: "<cmd>ToggleTerm<CR>",
+        mode: ["n"],
+      },
+      {
+        key: "<leader>tn",
+        action.__raw: native.__raw,
+        mode: ["n"],
+      },
+      {
+        key: "<leader>ts",
+        action: "<cmd>TermSelect<CR>",
+        mode: ["n"],
+      },
+      {
+        key: "<leader>tc",
+        action.__raw: # lua
+        native.__raw2(config),
+        mode: ["n"],
+        options.desc: "Claude Code (nvim MCP)",
+      },
+      {
+        key: "<leader>to",
+        action.__raw: # lua
+        native.__raw3(config),
+        mode: ["n"],
+        options.desc: "opencode (nvim MCP)",
+      },
+    ],
+    custom.which-key.spec: [
+      {
+        __unkeyed-1: "<leader>t",
+        desc: "Terminal management",
+      },
+    ],
+  },
+}

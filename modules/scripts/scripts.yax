@@ -1,0 +1,25 @@
+let
+  nix = import ../../lib/nix-interop.nix;
+  native = import ./_scripts-native.nix;
+in { lib, ... } => {
+  kiln.scripts.homeManager: { pkgs, ... } => {
+    home.packages: [
+      pkgs.writeShellScriptBin("zeddit", nix.builtins.readFile(./sources/zeddit.sh)),
+      pkgs.writeShellScriptBin("show-colors", nix.builtins.readFile(./sources/show-colors.sh)),
+      pkgs.writeShellScriptBin("nxsh", nix.builtins.readFile(./sources/nxsh.sh)),
+      pkgs.writeShellApplication({
+        name: "nixupd",
+        runtimeInputs: [pkgs.nvd],
+        text: nix.builtins.readFile(./sources/nixupd.sh),
+      }),
+      pkgs.writers.writePython3Bin(
+        "unipicker",
+        {
+          libraries: [],
+          makeWrapperArgs: ["--prefix", "PATH", ":", native.makeWrapperArgs(lib, pkgs)],
+        },
+        nix.builtins.readFile(./sources/unicode_picker.py)
+      ),
+    ],
+  },
+}

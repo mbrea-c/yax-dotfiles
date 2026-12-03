@@ -1,0 +1,15 @@
+let
+  nix = import ../lib/nix-interop.nix;
+  native = import ./_vm-native.nix;
+in { inputs, ... } => let
+  host = inputs.self.nixosConfigurations.nixframe.config;
+  packages = { lib, pkgs, system, ... } => lib.optionalAttrs(
+    nix.equal(system, "x86_64-linux"),
+    {
+      packages.vm: pkgs.writeShellApplication({
+        name: "vm",
+        text: native.text(host),
+      }),
+    }
+  );
+in { perSystem: packages }

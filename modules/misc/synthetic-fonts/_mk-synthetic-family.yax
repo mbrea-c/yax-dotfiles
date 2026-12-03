@@ -1,0 +1,27 @@
+let
+  nix = import ../../../lib/nix-interop.nix;
+  native = import ./__mk-synthetic-family-native.nix;
+in { lib, python3, runCommand, writeText } => { faces, familyName, sourcePackages } => let
+  pyEnv = python3.withPackages(ps => [ps.fonttools]);
+  spec = writeText(
+    "synthetic-family-spec.json",
+    nix.builtins.toJSON({
+      familyName: familyName,
+      roots: nix.builtins.map(pkg => native.roots(pkg), sourcePackages),
+      faces: lib.mapAttrs(
+        (_, face) => {
+          family: (face).family,
+          style: (face).style,
+        },
+        faces
+      ),
+    })
+  );
+in runCommand(
+  native.value2(lib, familyName),
+  {
+    nativeBuildInputs: [pyEnv],
+    passthru: { familyName: familyName },
+  },
+  native.value(spec)
+)
