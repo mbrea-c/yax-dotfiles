@@ -35,9 +35,7 @@ pub module Fleet({ config, inputs, ... }) {
     import modules [inputs.home-manager.nixosModules.home-manager];
 
     system.stateVersion: "24.05",
-
     "home-manager".extraSpecialArgs.inputs: inputs,
-
     "home-manager".extraSpecialArgs.nixosConfig: config,
   }
 
