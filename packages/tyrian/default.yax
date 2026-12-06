@@ -1,13 +1,11 @@
-let
-  nix = import ../../lib/nix-interop.nix;
-in { lib, rustPlatform, imagemagick, package ? "tyrian" } => rustPlatform.buildRustPackage({
+{ lib, rustPlatform, imagemagick, package ? "tyrian" } => rustPlatform.buildRustPackage({
   pname: package,
   cargoBuildFlags: ["--package", package],
   cargoTestFlags: ["--package", package],
   version: "0.1.0",
   src: lib.cleanSourceWith({
     src: lib.cleanSource(./.),
-    filter: (path, _) => nix.different(nix.builtins.baseNameOf(path), "target"),
+    filter: (path, _) => path:baseNameOf() != "target",
   }),
   cargoLock.lockFile: ./Cargo.lock,
   env.TYRIAN_MAGICK: lib.getExe'(imagemagick, "magick"),

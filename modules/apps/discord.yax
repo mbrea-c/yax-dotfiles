@@ -1,13 +1,11 @@
-let
-  native = import ./_discord-native.nix;
-in {
-  kiln.discord.homeManager: { pkgs, ... } => {
+pub module pkg::features::Discord({ pkgs, ... }) {
+  config: {
     xdg.desktopEntries: {
       discord: {
         name: "Discord",
         type: "Application",
         terminal: false,
-        exec: native.exec(pkgs),
+        exec: ''${pkgs.chromium}/bin/chromium --app="https://discord.com"'',
       },
     },
   },

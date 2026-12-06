@@ -1,14 +1,36 @@
-let
-  native = import ./_nixvim-conf-native.nix;
-in { lib, ... } => {
-  kiln.nixvim-conf: {
-    nixvim: {
-      options: {
-        nixvim-conf: {
-          border: native.border(lib),
-          lsp-format-filter: native.lsp-format-filter(lib),
-        },
-      },
+pub module pkg::editor::NixvimConf({ lib, ... }) {
+  options: {
+    nixvim-conf: {
+      border: lib.mkOption({
+        type: lib.types.either(lib.types.str, lib.types.listOf(lib.types.str)),
+        default: "rounded",
+        # Other options:
+        # █▔▔▔▔▔▔▔▔▔▔▔▔█
+        # ▏  Testing   ▕
+        # █▁▁▁▁▁▁▁▁▁▁▁▁█
+        # 🬕🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬨
+        # ▌  Testing   ▐
+        # 🬲🬭🬭🬭🬭🬭🬭🬭🬭🬭🬭🬭🬭🬷
+        #      vvv
+        # default = [
+        #   "🬕"
+        #   "🬂"
+        #   "🬨"
+        #   "▐"
+        #   "🬷"
+        #   "🬭"
+        #   "🬲"
+        #   "▌"
+        # ];
+        description: "Border used for nvim_open_win throughout my config (for consistency)",
+      }),
+      lsp-format-filter: lib.mkOption({
+        type: lib.types.listOf(lib.types.str),
+        default: [],
+        description:
+"LSP servers to ignore when formatting. Usually used when LSPs provide subpar formatting capabilities and you prefer to use a custom formatting tool."
+          ,
+      }),
     },
   },
 }

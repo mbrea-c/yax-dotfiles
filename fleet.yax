@@ -1,0 +1,50 @@
+import type { Host, User } from pkg::model;
+
+pub module Fleet({ config, inputs, ... }) {
+  import modules [
+    pkg::hosts::nixframe::Inventory,
+    pkg::hosts::minikit::Inventory,
+    pkg::hosts::gitslayer::Inventory,
+    pkg::hosts::panopticon::Inventory,
+  ];
+
+  param(host: Host)
+    from config.inventory;
+
+  param(user: User)
+    requires { host }
+    from host.users
+    entrypoint user.entrypoint;
+
+  family Systems
+    requires { host }
+    at systems[host.hostName]
+    entrypoint host.entrypoint
+    using args => inputs.nixpkgs.lib.nixosSystem({
+      system: "x86_64-linux",
+      specialArgs: { inputs: inputs },
+      modules: args.modules,
+    });
+
+  family Homes within Systems
+    requires { user }
+    when user.manageHome
+    at "home-manager".users[user.login];
+
+  contribute Systems({ inputs, config, ... }) {
+    import modules [inputs.home-manager.nixosModules.home-manager];
+
+    system.stateVersion: "24.05",
+
+    "home-manager".extraSpecialArgs.inputs: inputs,
+
+    "home-manager".extraSpecialArgs.nixosConfig: config,
+  }
+
+  contribute Homes { home.stateVersion: "24.05" }
+
+  options: {
+    inventory: Opt::new(Value<List<Host>> {}),
+    systems: Opt::new(Value<Attrs<Dyn>> {}),
+  },
+}

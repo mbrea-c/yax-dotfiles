@@ -1,1 +1,1 @@
-{ kiln.nixvim.provides.plugin-direnv: { nixvim: { plugins: { direnv: { enable: true } } } } }
+pub module pkg::editor::Direnv { plugins: { direnv: { enable: true } } }

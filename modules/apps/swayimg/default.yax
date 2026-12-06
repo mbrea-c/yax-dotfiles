@@ -1,10 +1,6 @@
-let
-  nix = import ../../../lib/nix-interop.nix;
-in {
-  kiln.swayimg.homeManager: {
-    programs.swayimg: {
-      enable: true,
-      initLua: nix.builtins.readFile(./init.lua),
-    },
+pub module pkg::features::Swayimg {
+  programs.swayimg: {
+    enable: true,
+    initLua: ./init.lua:readFile(),
   },
 }

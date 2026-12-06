@@ -1,8 +1,6 @@
-let
-  native = import ./_default-native.nix;
-in { den, ... } => {
-  kiln.gammastep.homeManager: { pkgs, ... } => let
-    make-srv = { desc, exec, ... } => den.lib.systemd.make-session-service({
+pub module pkg::features::Gammastep({ pkgs, ... }) {
+  config: let
+    make-srv = { desc, exec, ... } => (import ../../utils/systemd.yax).make-session-service({
       target: "hyprland-session.target",
       desc: desc,
       exec: exec,
@@ -12,7 +10,7 @@ in { den, ... } => {
     systemd.user.services: {
       gammastep-srv: make-srv({
         desc: "Night light for wayland sessions",
-        exec: native.exec(pkgs),
+        exec: "${pkgs.gammastep}/bin/gammastep",
       }),
     },
     xdg.configFile: {

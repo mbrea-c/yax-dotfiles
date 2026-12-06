@@ -1,3 +1,5 @@
+import type { Host, User } from pkg::model;
+
 # ⠀ ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡠⢊⠉⠀⠀⠐⠁⠀⠀⠀⠀⠀⠈⠄⠀⠀⢉⠓⢄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 # ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⡞⠀⠀⠀⠀⠀⠛⡀⠀⠀⠀⠀⠀⣂⠰⠀⠀⠀⡀⠈⠢⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 # ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢴⠱⠀⠀⠀⠀⠀⢰⠅⣷⣶⣻⣩⣏⣟⣥⡨⡄⠀⢀⠁⠀⠐⠙⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
@@ -18,12 +20,26 @@
 # ⠃⠀⠐⠀⡀⠀⠀⡹⡄⠀⠻⢦⣤⡀⠈⠒⢜⡁⠀⠀⡀⠌⠀⢀⡀⠂⠈⢀⠠⢄⣑⡄⠁⠒⠢⡄⠴⠀⢸⢰⣈⣛⣋⣇⡘⡜⠄⡰⠀⠔⠉⠁⠀⠀⠈⠀⠈⠉⠈⠉⠉⠈⠙⠉⠀⠰⢼⠀⠀⡘⠄⠀⡀⢄⠀⢀⠠⠀⢀⠀⠦⠀⠀⠀⣻
 # ⡁⠁⠀⢤⡅⠀⠀⠐⢱⡄⠀⠀⠙⠋⠠⠑⠀⠑⠄⠘⠀⠀⠴⠁⢠⡒⠖⠉⠉⠉⠉⠉⠉⠉⠉⠷⡄⠃⠡⢷⣵⣄⠠⢴⣬⣱⣰⡱⠈⠉⠉⠉⠛⠛⠛⠛⠉⠉⠉⠉⠐⠦⡀⠀⠀⠀⣼⣀⠀⣇⠀⠀⠈⠐⠀⠀⠂⠉⠀⠀⠀⠀⠀⠈⠩
 # ⡄⠀⠀⠀⠀⡀⠀⠀⠀⠘⠰⠤⠐⠠⣀⠀⠀⠀⢚⡄⠄⠀⢀⡠⠊⠀⠀⠈⠉⠁⠀⠀⠀⠀⠢⡀⡈⠛⠒⢷⠾⠾⠶⠶⠀⠀⠈⢁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠐⠂⠒⠀⠀⠊⠻⣿⣶⣿⠈⡷⠸⡁⠀⠀⡌⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠰
-{ __findFile, ... } => {
-  den.hosts.x86_64-linux.gitslayer: {
-    staticIp: {
-      staticIpv4: "192.168.1.42",
-      gatewayIpv4: "192.168.1.254",
+pub module pkg::hosts::Gitslayer {
+  import modules [pkg::features::ProxmoxVmHost, pkg::features::Forgejo];
+}
+
+pub module pkg::hosts::gitslayer::Inventory {
+  inventory: [
+    Host {
+      hostName: "gitslayer",
+      entrypoint: pkg::hosts::Gitslayer,
+      staticIp: {
+        staticIpv4: "192.168.1.42",
+        gatewayIpv4: "192.168.1.254",
+      },
+      users: [
+        User {
+          login: "manuel",
+          manageHome: false,
+          entrypoint: pkg::users::Server,
+        },
+      ],
     },
-  },
-  den.aspects.gitslayer: { includes: [<kiln/proxmox-vm-host>, <kiln/forgejo>] },
+  ],
 }

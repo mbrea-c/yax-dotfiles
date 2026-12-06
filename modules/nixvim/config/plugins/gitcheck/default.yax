@@ -1,41 +1,44 @@
-let
-  native = import ./_default-native.nix;
-in {
-  kiln.nixvim.provides.plugin-gitcheck.nixvim: { lib, pkgs, ... } => let
-    gitcheck-plugin = pkgs.vimUtils.buildVimPlugin({
-      name: "gitcheck-nvim",
-      src: ./src,
-      doCheck: false,
-    });
-  in {
-    imports: [
-      lib.nixvim.plugins.mkNeovimPlugin({
-        name: "gitcheck",
-        url: "https://github.com/mbrea-c/gitcheck.nvim",
-        maintainers: ["mbrea-c"],
-        package: lib.mkOption({
-          type: lib.types.package,
-          default: gitcheck-plugin,
+pub module pkg::editor::Gitcheck {
+  import modules [
+    ({ lib, pkgs, ... } => {
+      imports: [
+        let
+          gitcheck-plugin = pkgs.vimUtils.buildVimPlugin({
+            name: "gitcheck-nvim",
+            src: ./src,
+            doCheck: false,
+          });
+        in lib.nixvim.plugins.mkNeovimPlugin({
+          name: "gitcheck",
+          url: "https://github.com/mbrea-c/gitcheck.nvim",
+          maintainers: ["mbrea-c"],
+          package: lib.mkOption({
+            type: lib.types.package,
+            default: gitcheck-plugin,
+          }),
+          settingsOptions: {},
         }),
-        settingsOptions: {},
-      }),
-    ],
-    config: {
-      plugins.gitcheck: { enable: true },
-      keymaps: [
-        {
-          mode: ["n"],
-          key: ";gct",
-          action.__raw: native.__raw,
-          options.desc: "Gitcheck: toggle",
-        },
-        {
-          mode: ["n"],
-          key: ";gcb",
-          action.__raw: native.__raw2,
-          options.desc: "Gitcheck: pick base revs",
-        },
       ],
-    },
+    }),
+  ];
+
+  config: {
+    plugins.gitcheck: { enable: true },
+    keymaps: [
+      {
+        mode: ["n"],
+        key: ";gct",
+        action.__raw: /* lua */
+        ''function() require("gitcheck").toggle() end'',
+        options.desc: "Gitcheck: toggle",
+      },
+      {
+        mode: ["n"],
+        key: ";gcb",
+        action.__raw: /* lua */
+        ''function() require("gitcheck").pick_revs() end'',
+        options.desc: "Gitcheck: pick base revs",
+      },
+    ],
   },
 }

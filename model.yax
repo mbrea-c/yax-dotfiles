@@ -1,0 +1,12 @@
+pub struct User {
+  login: String,
+  manageHome: Bool,
+  entrypoint: Module,
+}
+
+pub struct Host {
+  hostName: String,
+  entrypoint: Module,
+  staticIp: Attrs<String>,
+  users: List<User>,
+}

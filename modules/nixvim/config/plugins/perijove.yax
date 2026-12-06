@@ -1,38 +1,36 @@
-let
-  nix = import ../../../../lib/nix-interop.nix;
-  native = import ./_perijove-native.nix;
-in { inputs, ... } => {
-  kiln.nixvim.provides.plugin-perijove.nixvim: { config, lib, pkgs, ... } => {
-    imports: [
-      lib.nixvim.plugins.mkNeovimPlugin({
-        name: "perijove",
-        url: "https://github.com/mbrea-c/perijove.nvim",
-        maintainers: ["mbrea-c"],
-        package: lib.mkOption({
-          type: lib.types.package,
-          default: native.default(inputs, pkgs)(old => {
-            # Match the standalone and weave dependency variants, preserving
-            # any non-Fibrous dependencies provided by the package.
-            dependencies: nix.builtins.map(
-              plugin => if nix.equal(native.dependencies2(plugin), "fibrous") then native.dependencies3(inputs, pkgs)({
-                withRustMarkdown: true,
-              }) else plugin,
-              native.dependencies(old)
-            ),
+pub module pkg::editor::Perijove({ lib, pkgs, ... }) {
+  import modules [
+    ({ lib, pkgs, inputs, ... } => {
+      imports: [
+        lib.nixvim.plugins.mkNeovimPlugin({
+          name: "perijove",
+          url: "https://github.com/mbrea-c/perijove.nvim",
+          maintainers: ["mbrea-c"],
+          package: lib.mkOption({
+            type: lib.types.package,
+            default: inputs.perijove.packages.${pkgs.stdenv.hostPlatform.system}.perijove.overrideAttrs(old => {
+              # Match the standalone and weave dependency variants, preserving
+              # any non-Fibrous dependencies provided by the package.
+              dependencies: lib.map(
+                plugin => if lib.attrByPath(["pname"], "", plugin) == "fibrous" then inputs.fibrous.packages.${
+                  pkgs.stdenv.hostPlatform.system
+                }.default.override({ withRustMarkdown: true }) else plugin,
+                lib.attrByPath(["dependencies"], [], old)
+              ),
+            }),
           }),
         }),
-      }),
-    ],
-    config: {
-      plugins.perijove: {
-        enable: true,
-        settings: {
-          # Notebook LSP (LSP 3.17 notebookDocument sync; perijove drives
-          # the protocol itself). Without a cmd it stays off and perijove
-          # hints about it on the first notebook open.
-          lsp.cmd: [lib.getExe'(pkgs.basedpyright, "basedpyright-langserver"), "--stdio"],
-        },
-      },
+      ],
+    }),
+  ];
+
+  plugins.perijove: {
+    enable: true,
+    settings: {
+      # Notebook LSP (LSP 3.17 notebookDocument sync; perijove drives
+      # the protocol itself). Without a cmd it stays off and perijove
+      # hints about it on the first notebook open.
+      lsp.cmd: [lib.getExe'(pkgs.basedpyright, "basedpyright-langserver"), "--stdio"],
     },
   },
 }

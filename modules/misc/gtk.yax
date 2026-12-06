@@ -1,22 +1,11 @@
-let
-  nix = import ../../lib/nix-interop.nix;
-in {
-  kiln.gtk.homeManager: { pkgs, ... } => let
-    _catpuccin-gtk-theme = {
-      name: "catppuccin-macchiato-blue-standard",
-      package: pkgs.catppuccin-gtk.override({
-        accents: ["blue"],
-        size: "standard",
-        variant: "macchiato",
-      }),
-    };
-  in {
+pub module pkg::features::Gtk({ pkgs, ... }) {
+  config: {
     gtk: {
       enable: true,
       # Caelestia will manage gtk themes for now
-      gtk2.theme: nix.builtins.null,
-      gtk3.theme: nix.builtins.null,
-      gtk4.theme: nix.builtins.null,
+      gtk2.theme: null,
+      gtk3.theme: null,
+      gtk4.theme: null,
       # Set back to catpuccin if I change my mind
       # gtk4.theme = catpuccin-gtk-theme;
       iconTheme: {

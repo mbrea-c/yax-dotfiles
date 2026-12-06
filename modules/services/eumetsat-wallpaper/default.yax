@@ -1,8 +1,5 @@
-let
-  nix = import ../../../lib/nix-interop.nix;
-  native = import ./_default-native.nix;
-in { ... } => {
-  kiln.eumetsat-wallpaper.homeManager: { config, lib, pkgs, ... } => let
+pub module pkg::features::EumetsatWallpaper({ config, lib, pkgs, ... }) {
+  config: let
     updateWallpaper = pkgs.writeShellApplication({
       name: "eumetsat-wallpaper-update",
       runtimeInputs: [
@@ -13,12 +10,15 @@ in { ... } => {
         pkgs.hyprland,
         pkgs.jq,
       ],
-      text: nix.builtins.readFile(./update.sh),
+      text: ./update.sh:readFile(),
     });
     wallpaperVideo = pkgs.writeShellApplication({
       name: "eumetsat-wallpaper-video",
       runtimeInputs: [pkgs.coreutils, pkgs.ffmpeg, pkgs.findutils, pkgs.util-linux],
-      text: nix.builtins.replaceStrings(["@font@"], [native.text(pkgs)], nix.builtins.readFile(./video.sh)),
+      text: ./video.sh:readFile():replaceStrings(
+        ["@font@"],
+        ["${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf"]
+      ),
     });
   in {
     home.packages: [updateWallpaper, wallpaperVideo],

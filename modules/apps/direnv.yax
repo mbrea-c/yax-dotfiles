@@ -1,9 +1,7 @@
-{
-  kiln.direnv.homeManager: {
-    programs.direnv: {
-      enable: true,
-      enableZshIntegration: true,
-      nix-direnv.enable: true,
-    },
+pub module pkg::features::Direnv {
+  programs.direnv: {
+    enable: true,
+    enableZshIntegration: true,
+    nix-direnv.enable: true,
   },
 }

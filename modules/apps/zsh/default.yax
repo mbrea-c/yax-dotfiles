@@ -1,11 +1,10 @@
-let
-  nix = import ../../../lib/nix-interop.nix;
-  native = import ./_default-native.nix;
-in {
-  kiln.zsh.homeManager: { config, ... } => {
+pub module pkg::features::Zsh({ options, ... }) {
+  config: let
+    homePaths = (import pkg/lib/home-paths.yax)(options);
+  in {
     programs.zsh: {
       enable: true,
-      dotDir: native.dotDir(config),
+      dotDir: "${homePaths.configHome}/zsh",
       enableCompletion: true,
       autosuggestion.enable: true,
       syntaxHighlighting.enable: true,
@@ -23,7 +22,7 @@ in {
         searchDownKey: "^[[B",
         searchUpKey: "^[[A",
       },
-      initContent: nix.builtins.readFile(./zshrc),
+      initContent: ./zshrc:readFile(),
     },
   },
 }

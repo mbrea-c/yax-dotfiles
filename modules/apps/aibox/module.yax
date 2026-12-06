@@ -1,21 +1,22 @@
-let
-  native = import ./_module-native.nix;
-in {
-  kiln.aibox.homeManager: { config, lib, ... } => let
-    cfg = config.kiln.aibox;
-    # Render the shared agent fields as Markdown with YAML-compatible JSON frontmatter.
-    agentMarkdown = (name, agent) => native.agentMarkdown(name, agent);
-  in {
-    options.kiln.aibox: {
+pub module pkg::features::AiboxModule({ config, lib, ... }) {
+  options: {
+    aibox: {
       instructions: lib.mkOption({
         type: lib.types.lines,
         default: "",
-        description: native.description,
+        description: lib.concatLines([
+          "Global instructions shared by enabled providers.",
+          "Definitions concatenate with newlines; use mkBefore or mkAfter to order",
+          "additions, and mkForce to replace them. Read files with builtins.readFile.",
+        ]),
       }),
       skills: lib.mkOption({
         type: lib.types.attrsOf(lib.types.path),
         default: {},
-        description: native.description2,
+        description: lib.concatLines([
+          "Named skill directories containing SKILL.md and any supporting files.",
+          "Each directory is passed intact to the enabled providers.",
+        ]),
       }),
       agents: lib.mkOption({
         type: lib.types.attrsOf(lib.types.submodule({
@@ -31,10 +32,26 @@ in {
           },
         })),
         default: {},
-        description: native.description3,
+        description: lib.concatLines([
+          "Named agents shared by enabled providers. Models, tools, permissions,",
+          "and launch profiles remain in each provider's native configuration.",
+        ]),
       }),
     },
-    config.programs: {
+  },
+
+  config: let
+    cfg = config.aibox;
+    agentMarkdown = (name, agent) => ''
+      ---
+      name: ${name:toJSON()}
+      description: ${agent.description:toJSON()}
+      ---
+
+      ${agent.instructions}
+    '';
+  in {
+    programs: {
       codex: {
         context: lib.mkDefault(cfg.instructions),
         skills: lib.mapAttrs(_ => lib.mkDefault, cfg.skills),

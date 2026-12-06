@@ -1,45 +1,39 @@
-let
-  native = import ./_aerial-native.nix;
-in {
-  kiln.nixvim.provides.plugin-aerial: {
-    nixvim: { config, lib, ... } => {
-      plugins: {
-        aerial: {
-          enable: true,
-          settings: {
-            nav: { preview: true },
-            autojump: false,
-            highlight_on_jump: 600,
-            layout: {
-              max_width: [70, native.max_width],
-              min_width: 70,
-            },
-            float: {
-              border.__raw: lib.nixvim.lua.toLuaObject(config.nixvim-conf.border),
-              relative: "editor",
-              max_height: native.max_height,
-              min_height: native.min_height,
-            },
-            filter_kind: [
-              "Class",
-              "Constructor",
-              "Enum",
-              "Function",
-              "Interface",
-              "Module",
-              "Method",
-              "Struct",
-              "Property",
-              "Constant",
-              "Field",
-            ],
-            icons: {
-              rust: {
-                "Struct": "",
-                "Class": "",
-                "Function": "󰊕",
-              },
-            },
+pub module pkg::editor::Aerial({ config, lib, ... }) {
+  plugins: {
+    aerial: {
+      enable: true,
+      settings: {
+        nav: { preview: true },
+        autojump: false,
+        highlight_on_jump: 600,
+        layout: {
+          max_width: [70 as Dyn, 0.4],
+          min_width: 70,
+        },
+        float: {
+          border.__raw: lib.nixvim.lua.toLuaObject(config.nixvim-conf.border),
+          relative: "editor",
+          max_height: 0.75,
+          min_height: 0.75,
+        },
+        filter_kind: [
+          "Class",
+          "Constructor",
+          "Enum",
+          "Function",
+          "Interface",
+          "Module",
+          "Method",
+          "Struct",
+          "Property",
+          "Constant",
+          "Field",
+        ],
+        icons: {
+          rust: {
+            "Struct": "",
+            "Class": "",
+            "Function": "󰊕",
           },
         },
       },

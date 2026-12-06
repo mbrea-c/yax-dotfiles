@@ -1,13 +1,16 @@
-let
-  native = import ./_neogit-native.nix;
-in {
-  kiln.nixvim.provides.plugin-neogit.nixvim: {
+pub module pkg::editor::Neogit {
+  config: {
     plugins: { neogit: { enable: true } },
     keymaps: [
       {
         mode: ["n"],
         key: "<leader>gg",
-        action.__raw: native.__raw,
+        action.__raw: /* lua */
+        ''
+          function()
+            require('neogit').open({ cwd = vim.fn.expand("%:p:h") })
+          end
+        '',
         options: { desc: "Open Neogit (default)" },
       },
     ],

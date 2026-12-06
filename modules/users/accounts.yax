@@ -1,0 +1,38 @@
+pub module pkg::users::Login {
+  contribute Systems({ inputs, ... }) params(user) {
+    users.users[user.login]: {
+      isNormalUser: true,
+      shell: inputs.nixpkgs.legacyPackages.x86_64-linux.zsh,
+    },
+  }
+}
+
+pub module pkg::users::Desktop {
+  import modules [pkg::users::Login];
+
+  contribute Systems params(user) {
+    users.users[user.login]: {
+      extraGroups: ["wheel", "networkmanager", "video", "input", "audio", "libirtd", "plugdev"],
+    },
+  }
+
+  contribute Homes {
+    import modules [pkg::users::Manuel];
+  }
+}
+
+pub module pkg::users::Server {
+  import modules [pkg::users::Login];
+
+  contribute Systems params(user) {
+    users.users[user.login]: {
+      initialPassword: "guest",
+      extraGroups: ["wheel", "networkmanager", "video", "input", "audio", "libirtd"],
+      # Enable ‘sudo’ for the user.
+      packages: [],
+      openssh.authorizedKeys.keys: [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL1KzvxpqpGDRfkdPAqkdAkkGjKK5sNE7IF0Okm9qO91 m.brea.carreras@gmail.com",
+      ],
+    },
+  }
+}

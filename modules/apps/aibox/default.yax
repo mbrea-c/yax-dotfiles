@@ -1,3 +1,5 @@
-let
-  nix = import ../../../lib/nix-interop.nix;
-in { kiln.aibox.homeManager: { kiln.aibox: { instructions: nix.builtins.readFile(./instructions/WEAVE.md) } } }
+pub module pkg::features::Aibox {
+  import modules [pkg::features::AiboxCodex, pkg::features::AiboxKiro, pkg::features::AiboxModule];
+
+  aibox: { instructions: ./instructions/WEAVE.md:readFile() },
+}

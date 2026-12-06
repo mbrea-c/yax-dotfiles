@@ -1,7 +1,8 @@
-{ __findFile, ... } => {
-  kiln.gaming: {
-    includes: [<kiln/amethyst>],
-    nixos: { pkgs, ... } => {
+pub module pkg::features::Gaming({ pkgs, ... }) {
+  import modules [pkg::features::Amethyst];
+
+  contribute Systems {
+    config: {
       hardware.graphics: {
         enable: true,
         enable32Bit: true,
@@ -15,8 +16,7 @@
         enableRenice: true,
       },
     },
-    homeManager: { pkgs, ... } => {
-      home.packages: [pkgs.heroic.override({ extraPkgs: pkgs => [pkgs.gamescope, pkgs.mangohud] })],
-    },
-  },
+  }
+
+  home.packages: [pkgs.heroic.override({ extraPkgs: pkgs => [pkgs.gamescope, pkgs.mangohud] })],
 }

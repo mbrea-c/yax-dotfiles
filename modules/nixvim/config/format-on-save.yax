@@ -1,20 +1,30 @@
-let
-  nix = import ../../../lib/nix-interop.nix;
-  native = import ./_format-on-save-native.nix;
-in {
-  kiln.nixvim.provides.format-on-save: {
-    nixvim: let
-      augroupEnabler = "FormatOnSaveForFiletypesEnabler";
-      augroupFormatter = "FormatOnSaveForFiletypesFormatter";
-      setFormatOnSaveForFiletype = { filetype } => {
-        group: augroupEnabler,
-        event: "Filetype",
-        callback.__raw: native.__raw(augroupFormatter, filetype),
-        pattern: [filetype],
-      };
-    in {
-      autoCmd: nix.builtins.map(f => setFormatOnSaveForFiletype({ filetype: f }), ["nix", "rust", "toml"]),
-      autoGroups: native.autoGroups(augroupEnabler, augroupFormatter),
+pub module pkg::editor::FormatOnSave {
+  config: let
+    augroupEnabler = "FormatOnSaveForFiletypesEnabler";
+    augroupFormatter = "FormatOnSaveForFiletypesFormatter";
+    setFormatOnSaveForFiletype = { filetype } => {
+      group: augroupEnabler,
+      event: "Filetype",
+      callback.__raw: /* lua */
+      ''
+        function(ev) 
+          local augroup = vim.api.nvim_create_augroup("${augroupFormatter}${filetype}" .. ev.buf, { clear = true })
+          vim.api.nvim_create_autocmd("BufWritePre", {
+            group = augroup,
+            buffer = ev.buf,
+            callback = function()
+              require("manulib").filtered_format()
+            end,
+          })
+        end
+      '',
+      pattern: [filetype],
+    };
+  in {
+    autoCmd: ["nix", "rust", "toml"]:map(f => setFormatOnSaveForFiletype({ filetype: f })),
+    autoGroups: {
+      FormatOnSaveForFiletypesEnabler.clear: true,
+      FormatOnSaveForFiletypesFormatter.clear: true,
     },
   },
 }

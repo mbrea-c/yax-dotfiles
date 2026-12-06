@@ -1,5 +1,5 @@
-{
-  kiln.nixvim.provides.plugin-fidget.nixvim.plugins.fidget: {
+pub module pkg::editor::Fidget {
+  plugins.fidget: {
     enable: true,
     settings: {
       progress: { display: { done_ttl: 10 } },

@@ -1,6 +1,5 @@
-{
-  kiln.rtl-sdr: {
-    nixos: { hardware.rtl-sdr.enable: true },
-    homeManager: { pkgs, ... } => { home.packages: [pkgs.sdrpp] },
-  },
+pub module pkg::features::RtlSdr({ pkgs, ... }) {
+  contribute Systems { hardware.rtl-sdr.enable: true }
+
+  home.packages: [pkgs.sdrpp],
 }

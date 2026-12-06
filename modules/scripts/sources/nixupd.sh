@@ -77,7 +77,7 @@ handle_error "Went to directory: $flakedir" "Failed to cd to flake dir: $flakedi
 
 if [ "$update_flake" = "true" ]; then
     colored blue "Updating flake..."
-    if [ -f flake.yax ]; then
+    if [ -f package.yax ] || [ -f flake.yax ]; then
         ./yax update
     else
         nix flake update
@@ -93,7 +93,7 @@ fi
 colored blue "Rebuilding..."
 
 flake_ref=.
-if [ -f flake.yax ]; then
+if [ -f package.yax ] || [ -f flake.yax ]; then
     flake_ref=$(./yax flake-ref)
     handle_error "Prepared Yax configuration" "Failed to prepare Yax configuration"
 fi

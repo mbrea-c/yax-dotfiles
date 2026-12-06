@@ -1,13 +1,6 @@
-let
-  nix = import ../../../lib/nix-interop.nix;
-  native = import ./_kiro-native.nix;
-in {
-  kiln.aibox.homeManager: { config, lib, pkgs, ... } => let
-    cfg = config.programs.kiro-cli;
-    json = pkgs.formats.json({});
-  in {
-    # Extend Home Manager's installation-only Kiro module with native configuration.
-    options.programs.kiro-cli: {
+pub module pkg::features::AiboxKiro({ config, lib, pkgs, ... }) {
+  options: {
+    programs.kiro-cli: {
       context: lib.mkOption({
         type: lib.types.lines,
         default: "",
@@ -19,26 +12,35 @@ in {
         description: "Named skill directories linked into ~/.kiro/skills/.",
       }),
       agents: lib.mkOption({
-        type: lib.types.attrsOf(json.type),
+        type: lib.types.attrsOf((pkgs.formats.json({})).type),
         default: {},
         description: "Native Kiro agent definitions written to ~/.kiro/agents/<name>.json.",
       }),
     },
-    config: lib.mkIf(
-      cfg.enable,
-      {
-        home.file: lib.mkMerge([
-          { ".kiro/steering/AGENTS.md": lib.mkIf(nix.different(cfg.context, ""), { text: cfg.context }) },
-          lib.mapAttrs'((name, source) => lib.nameValuePair(native.file(name), { source: source }), cfg.skills),
-          lib.mapAttrs'(
-            (name, agent) => lib.nameValuePair(
-              native.file2(name),
-              { source: json.generate(native.source(name), agent) }
-            ),
-            cfg.agents
-          ),
-        ]),
-      }
-    ),
   },
+
+  config: let
+    cfg = config.programs.kiro-cli;
+    json = pkgs.formats.json({});
+  in lib.mkIf(
+    cfg.enable,
+    {
+      home.file: lib.mkMerge([
+        { ".kiro/steering/AGENTS.md": lib.mkIf(cfg.context != "", { text: cfg.context }) },
+        lib.mapAttrs'((name, source) =>
+          lib.nameValuePair(".kiro/skills/${name}", { source: source }), cfg.skills) as Attrs<{
+            source: Path
+          }>,
+        lib.mapAttrs'(
+          (name, agent) => lib.nameValuePair(
+            ".kiro/agents/${name}.json",
+            { source: json.generate("kiro-agent-${name}.json", agent) }
+          ),
+          cfg.agents
+        ) as Attrs<{
+          source: Package
+        }>,
+      ]),
+    }
+  ),
 }

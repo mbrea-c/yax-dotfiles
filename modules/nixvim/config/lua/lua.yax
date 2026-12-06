@@ -1,22 +1,16 @@
-let
-  nix = import ../../../../lib/nix-interop.nix;
-in # This module just imports all of the active plugin modules
-{ den, ... } => {
-  kiln.nixvim.provides.lua: {
-    nixvim: { lib, ... } => let
-      directory = ./files;
-      files = den.lib.misc.allFilesInDir(".lua", directory);
-    in {
-      extraFiles: nix.builtins.listToAttrs(nix.builtins.map(
-        file => {
-          name: nix.add("lua/", nix.builtins.baseNameOf(file)),
-          value: { source: file },
-        },
-        files
-      )),
-      extraConfigLuaPre: nix.builtins.readFile(./pre.lua),
-      extraConfigLua: nix.builtins.readFile(./mid.lua),
-      extraConfigLuaPost: nix.builtins.readFile(./post.lua),
-    },
+pub module pkg::editor::Lua({ lib, ... }) {
+  config: let
+    directory = ./files;
+    files = (import ../../../utils/nix-utils.yax)(lib).allFilesInDir(".lua", directory);
+  in {
+    extraFiles: files:map(file => {
+      name: "lua/" + file:baseNameOf(),
+      value: { source: file },
+    }):toAttrs() as Attrs<{
+      source: Path
+    }>,
+    extraConfigLuaPre: ./pre.lua:readFile(),
+    extraConfigLua: ./mid.lua:readFile(),
+    extraConfigLuaPost: ./post.lua:readFile(),
   },
 }

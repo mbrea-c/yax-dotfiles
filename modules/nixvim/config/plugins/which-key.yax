@@ -1,20 +1,17 @@
-let
-  native = import ./_which-key-native.nix;
-in {
-  kiln.nixvim.provides.plugin-which-key.nixvim: { config, lib, ... } => {
-    options: {
-      custom.which-key.spec: lib.mkOption({
-        type: native.type(lib),
-        default: [],
-        description: "Configuration for which-key.settings.spec",
-      }),
-    },
-    config: {
-      plugins: {
-        which-key: {
-          enable: true,
-          settings: { spec: config.custom.which-key.spec },
-        },
+pub module pkg::editor::WhichKey({ config, lib, ... }) {
+  options: {
+    custom.which-key.spec: lib.mkOption({
+      type: lib.types.listOf(lib.types.attrsOf(lib.types.anything)),
+      default: [],
+      description: "Configuration for which-key.settings.spec",
+    }),
+  },
+
+  config: {
+    plugins: {
+      which-key: {
+        enable: true,
+        settings: { spec: config.custom.which-key.spec },
       },
     },
   },

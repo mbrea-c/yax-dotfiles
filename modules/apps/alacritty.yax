@@ -1,43 +1,57 @@
-let
-  nix = import ../../lib/nix-interop.nix;
-  native = import ./_alacritty-native.nix;
-in { __findFile, ... } => {
-  kiln.alacritty: {
-    includes: [<kiln/tyrian>],
-    homeManager: { config, lib, ... } => let
-      color = config.lib.tyrian.color;
-      path = native.path(config);
-      colors = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
-      ansi = offset => lib.concatStringsSep("\n", lib.imap0((i, name) => native.ansi(color, offset, i, name), colors));
-      esc = nix.builtins.fromJSON(native.esc);
-    in {
-      programs.tyrian.config.targets.alacritty: {
-        path: path,
-        text: native.text(color, ansi),
-      },
-      programs.alacritty: {
-        enable: true,
-        settings: {
-          # Ctrl+punctuation has no legacy byte encoding, and the handshake
-          # tmux uses to request extended keys (xterm modifyOtherKeys) is the
-          # one protocol alacritty doesn't speak (it only knows kitty's).
-          # Emit the kitty CSI-u code ourselves; tmux and nvim both parse it
-          # unconditionally on input. 46 = codepoint of '.', 5 = Ctrl.
-          keyboard.bindings: [
-            {
-              key: ".",
-              mods: "Control",
-              chars: native.chars(esc),
-            },
-          ],
-          font: {
-            size: 11,
-            bold.style: "Extrabold",
-            bold_italic.style: "Extrabold Italic",
-            italic.style: "Italic",
+pub module pkg::features::Alacritty({ config, options, lib, ... }) {
+  import modules [pkg::features::Tyrian];
+
+  config: let
+    homePaths = (import pkg/lib/home-paths.yax)(options);
+    color = config.lib.tyrian.color;
+    path = "${homePaths.configHome}/alacritty/tyrian.toml";
+    colors = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+    ansi = offset => lib.concatStringsSep(
+      "\n",
+      lib.imap0((i, name) => ''${name} = "${color("ansi.${(offset + i):toString()}")}"'', colors)
+    );
+    esc = ''"\u001b"'':fromJSON();
+  in {
+    programs.tyrian.config.targets.alacritty: {
+      path: path,
+      text: ''
+        [colors.primary]
+        background = "${color("background")}"
+        foreground = "${color("foreground")}"
+
+        [colors.cursor]
+        text = "${color("background")}"
+        cursor = "${color("foreground")}"
+
+        [colors.normal]
+        ${ansi(0)}
+
+        [colors.bright]
+        ${ansi(8)}
+      '',
+    },
+    programs.alacritty: {
+      enable: true,
+      settings: {
+        # Ctrl+punctuation has no legacy byte encoding, and the handshake
+        # tmux uses to request extended keys (xterm modifyOtherKeys) is the
+        # one protocol alacritty doesn't speak (it only knows kitty's).
+        # Emit the kitty CSI-u code ourselves; tmux and nvim both parse it
+        # unconditionally on input. 46 = codepoint of '.', 5 = Ctrl.
+        keyboard.bindings: [
+          {
+            key: ".",
+            mods: "Control",
+            chars: "${esc}[46;5u",
           },
-          general.import: lib.mkIf(config.programs.tyrian.enable, [path]),
+        ],
+        font: {
+          size: 11,
+          bold.style: "Extrabold",
+          bold_italic.style: "Extrabold Italic",
+          italic.style: "Italic",
         },
+        general.import: lib.mkIf(config.programs.tyrian.enable, [path]),
       },
     },
   },

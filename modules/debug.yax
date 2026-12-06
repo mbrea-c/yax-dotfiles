@@ -1,45 +1,39 @@
-let
-  native = import ./_debug-native.nix;
-in { den, inputs, lib, ... } => let
-  mkAspectDag = { hostName, pkgs, system } => let
-    diag = inputs.den-diagram.lib;
-    host = native.host(den, hostName, system);
-    # 1. Capture — runs in den, produces trace data
-    captured = den.lib.capture.captureWithPathsWith({
-      classes: ["nixos", "homeManager", "nixvim"],
-      root: den.lib.resolveEntity("host", { host: host }),
-      ctx: { host: host },
-    });
-    # 2. Graph — builds format-agnostic IR from trace entries
-    g = diag.context({
-      entries: captured.entries,
-      ctxTrace: captured.ctxTrace,
-      name: host.name,
-    });
-    dot = diag.toDot(g);
-  in pkgs.writeText(native.mkAspectDag(hostName), dot);
-in {
+{ inputs, lib, ... } => {
   perSystem: { pkgs, system, ... } => let
-    hosts = native.hosts(den, system);
-    # Compute each .dot derivation once
+    systems = inputs.self.nixosConfigurations;
+    hosts = lib.filterAttrs((_, host) => host.pkgs.stdenv.hostPlatform.system == system, systems);
     dagDrvs = lib.mapAttrs(
-      (hostName, _) => mkAspectDag({
-        hostName: hostName,
-        system: system,
-        pkgs: pkgs,
-      }),
+      (name, host) => let
+        lines = lib.fix(recur => parent => nodes => lib.concatMap(
+          node => let
+            parts = lib.splitString(":yax:", node.key);
+            label = lib.last(parts);
+            native = lib.length(parts) != 1;
+            child = if native then label else parent;
+            edge = lib.optional(native, "  ${parent:toJSON()} -> ${label:toJSON()};");
+          in edge ++ recur(child, node.imports),
+          nodes
+        ));
+        dot = lib.concatStringsSep("\n", ["digraph modules {"] ++ lib.unique(lines(name, host.graph)) ++ ["}"]);
+      in pkgs.writeText("aspect-dag-${name}.dot", dot),
       hosts
     );
     mkApp = (hostName, dotDrv) => pkgs.writeShellApplication({
-      name: native.name(hostName),
+      name: "aspect-dag-${hostName}",
       runtimeInputs: [pkgs.graphviz, pkgs.zathura],
-      text: native.text(dotDrv),
+      text: /* bash */
+      ''
+        tmp=$(mktemp --suffix=.pdf)
+        trap 'rm -f "$tmp"' EXIT
+        dot -Tpdf ${dotDrv} -o "$tmp"
+        exec zathura "$tmp"
+      '',
     });
   in {
-    packages: lib.mapAttrs'((hostName, dotDrv) => lib.nameValuePair(native.packages(hostName), dotDrv), dagDrvs),
+    packages: lib.mapAttrs'((hostName, dotDrv) => lib.nameValuePair("aspect-dag-${hostName}", dotDrv), dagDrvs),
     apps: lib.mapAttrs'(
       (hostName, dotDrv) => lib.nameValuePair(
-        native.apps(hostName),
+        "aspect-dag-${hostName}-preview",
         {
           type: "app",
           program: lib.getExe(mkApp(hostName, dotDrv)),

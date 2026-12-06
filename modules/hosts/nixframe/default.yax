@@ -1,4 +1,22 @@
-{ __findFile, ... } => {
-  den.hosts.x86_64-linux.nixframe: { users: { manuel: { classes: ["homeManager"] } } },
-  den.aspects.nixframe: { includes: [<nixframe-hardware>, <kiln/personal-linux-host>, <kiln/ollama>] },
+import type { Host, User } from pkg::model;
+
+pub module pkg::hosts::Nixframe {
+  import modules [pkg::features::NixframeHardware, pkg::features::PersonalLinuxHost, pkg::features::Ollama];
+}
+
+pub module pkg::hosts::nixframe::Inventory {
+  inventory: [
+    Host {
+      hostName: "nixframe",
+      entrypoint: pkg::hosts::Nixframe,
+      staticIp: {},
+      users: [
+        User {
+          login: "manuel",
+          manageHome: true,
+          entrypoint: pkg::users::Desktop,
+        },
+      ],
+    },
+  ],
 }

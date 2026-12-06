@@ -1,19 +1,18 @@
-{
-  kiln.virtual-machines: {
-    nixos: {
+pub module pkg::features::VirtualMachines {
+  contribute Systems {
+    config: {
       programs.virt-manager.enable: true,
       virtualisation: {
         libvirtd: { enable: true },
         spiceUSBRedirection.enable: true,
       },
     },
-    homeManager: {
-      dconf.settings: {
-        "org/virt-manager/virt-manager/connections": {
-          autoconnect: ["qemu:///system"],
-          uris: ["qemu:///system"],
-        },
-      },
+  }
+
+  dconf.settings: {
+    "org/virt-manager/virt-manager/connections": {
+      autoconnect: ["qemu:///system"],
+      uris: ["qemu:///system"],
     },
   },
 }

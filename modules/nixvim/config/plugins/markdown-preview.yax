@@ -1,1 +1,1 @@
-{ kiln.nixvim.provides.plugin-markdown-preview.nixvim.plugins: { markdown-preview: { enable: true } } }
+pub module pkg::editor::MarkdownPreview { plugins: { markdown-preview: { enable: true } } }

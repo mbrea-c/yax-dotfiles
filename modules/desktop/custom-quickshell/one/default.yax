@@ -1,7 +1,5 @@
-let
-  native = import ./_default-native.nix;
-in { den, ... } => {
-  kiln.quickshell-one.homeManager: { pkgs, ... } => {
+pub module pkg::features::QuickshellOne({ pkgs, ... }) {
+  config: {
     xdg.configFile: {
       "quickshell": {
         source: ./quickshell,
@@ -9,10 +7,10 @@ in { den, ... } => {
       },
     },
     systemd.user.services: {
-      quickshell: den.lib.systemd.make-session-service({
+      quickshell: (import ../../../utils/systemd.yax).make-session-service({
         target: "sway-session.target",
         desc: "Quickshell",
-        exec: native.exec(pkgs),
+        exec: "${pkgs.quickshell}/bin/quickshell",
       }),
     },
     home.packages: [pkgs.quickshell],

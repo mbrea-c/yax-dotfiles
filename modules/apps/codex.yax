@@ -1,5 +1,5 @@
-{ ... } => {
-  kiln.codex.homeManager: { pkgs, ... } => {
+pub module pkg::features::Codex({ pkgs, ... }) {
+  config: {
     programs.codex.enable: true,
     home.packages: [pkgs.codex-acp],
   },

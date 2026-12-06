@@ -1,7 +1,7 @@
-let
-  native = import ./_firefox-native.nix;
-in { inputs, ... } => {
-  kiln.firefox.homeManager: { config, pkgs, ... } => {
+pub module pkg::features::Firefox({ options, inputs, pkgs, ... }) {
+  config: let
+    homePaths = (import pkg/lib/home-paths.yax)(options);
+  in {
     nixpkgs: {
       overlays: [inputs.nur.overlays.default],
       config: {
@@ -12,7 +12,7 @@ in { inputs, ... } => {
     programs.firefox: {
       enable: true,
       package: pkgs.firefox,
-      configPath: native.configPath(config),
+      configPath: "${homePaths.configHome}/mozilla/firefox",
       policies: {
         DisablePocket: true,
         Preferences: let
@@ -42,7 +42,15 @@ in { inputs, ... } => {
         settings: {},
         extensions: {
           force: true,
-          packages: native.packages(pkgs),
+          packages: [
+            pkgs.nur.repos.rycee.firefox-addons.ublock-origin,
+            pkgs.nur.repos.rycee.firefox-addons.bitwarden,
+            pkgs.nur.repos.rycee.firefox-addons.return-youtube-dislikes,
+            pkgs.nur.repos.rycee.firefox-addons.zotero-connector,
+            pkgs.nur.repos.rycee.firefox-addons.tree-style-tab,
+            pkgs.nur.repos.rycee.firefox-addons.improved-tube,
+            pkgs.nur.repos.rycee.firefox-addons.tridactyl,
+          ],
         },
         search: {
           force: true,
@@ -81,7 +89,7 @@ in { inputs, ... } => {
                   ],
                 },
               ],
-              icon: native.icon(pkgs),
+              icon: "${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake.svg",
               definedAliases: ["@np"],
             },
             nix-options: {
@@ -101,7 +109,7 @@ in { inputs, ... } => {
                   ],
                 },
               ],
-              icon: native.icon(pkgs),
+              icon: "${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake.svg",
               definedAliases: ["@no"],
             },
             home-manager-options: {
@@ -117,7 +125,7 @@ in { inputs, ... } => {
                   ],
                 },
               ],
-              icon: native.icon(pkgs),
+              icon: "${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake.svg",
               definedAliases: ["@hmo"],
             },
             nixvim-options: {
@@ -133,7 +141,7 @@ in { inputs, ... } => {
                   ],
                 },
               ],
-              icon: native.icon(pkgs),
+              icon: "${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake.svg",
               definedAliases: ["@nvo"],
             },
             nixos-wiki: {

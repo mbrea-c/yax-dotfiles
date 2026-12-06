@@ -1,8 +1,19 @@
-let
-  native = import ./_default-native.nix;
-in { ... } => {
-  kiln.fonts.homeManager: { pkgs, ... } => {
-    home.packages: native.packages(pkgs),
+pub module pkg::features::Fonts({ pkgs, ... }) {
+  config: {
+    home.packages: [
+      pkgs.font-awesome,
+      pkgs.ubuntu-classic,
+      pkgs.cascadia-code,
+      pkgs.iosevka-bin,
+      pkgs.iosevka-bin.override({ variant: "Slab" }),
+      pkgs.julia-mono,
+      pkgs.monoid,
+      pkgs.nerd-fonts.iosevka,
+      pkgs.nerd-fonts.monoid,
+      pkgs.nerd-fonts.noto,
+      pkgs.nerd-fonts.fira-code,
+      pkgs.rubik,
+    ],
     # Fontconfig font fallbacks
     fonts.fontconfig: {
       enable: true,

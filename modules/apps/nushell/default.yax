@@ -1,16 +1,12 @@
-let
-  nix = import ../../../lib/nix-interop.nix;
-in {
-  kiln.nushell.homeManager: {
-    programs.nushell: {
-      enable: true,
-      loadSessionVariables: true,
-      extraConfig: nix.builtins.readFile(./config.nu),
-      shellAliases: {
-        gst: "git status",
-        vim: "nvim",
-        glog: "git log --oneline",
-      },
+pub module pkg::features::Nushell {
+  programs.nushell: {
+    enable: true,
+    loadSessionVariables: true,
+    extraConfig: ./config.nu:readFile(),
+    shellAliases: {
+      gst: "git status",
+      vim: "nvim",
+      glog: "git log --oneline",
     },
   },
 }

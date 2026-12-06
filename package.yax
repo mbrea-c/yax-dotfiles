@@ -1,62 +1,75 @@
+pub mod model;
+
+pub mod fleet;
+
 {
-  description: "Nixos config flake",
+  package.discover: [./modules],
+  package.optionTypes: ./lib/option-types.nix,
+  package.name: "yax-dotfiles",
   # ----------------------------------------------------------------------------
   inputs: {
+    nixpkgs.kind: "flake",
     nixpkgs.url: "github:nixos/nixpkgs/nixos-unstable",
     nixpkgs-lib.follows: "nixpkgs",
+    flake-parts.kind: "flake",
     flake-parts.url: "github:hercules-ci/flake-parts",
-    import-tree.url: "github:vic/import-tree",
-    den.url: "github:vic/den",
-    den-diagram: {
-      url: "github:denful/den-diagram",
-      inputs.nixpkgs.follows: "nixpkgs",
-    },
     nixvim: {
+      kind: "flake",
       url: "github:nix-community/nixvim",
       # Removed due to the following:
       # https://nix-community.github.io/nixvim/user-guide/faq.html#how-do-i-solve-name-cannot-be-found-in-pkgs
       # inputs.nixpkgs.follows = "nixpkgs";
     },
     home-manager: {
+      kind: "flake",
       url: "github:nix-community/home-manager",
       inputs.nixpkgs.follows: "nixpkgs",
     },
     blender-autorender: {
+      kind: "flake",
       url: "github:mbrea-c/blender-autorender",
       # This package is pretty fragile so we shouldn't follow nixpkgs on it
     },
     disko: {
+      kind: "flake",
       url: "github:nix-community/disko/latest",
       inputs.nixpkgs.follows: "nixpkgs",
     },
     nur: {
+      kind: "flake",
       url: "github:nix-community/NUR",
       inputs.nixpkgs.follows: "nixpkgs",
     },
     caelestia-shell: {
+      kind: "flake",
       # url = "github:caelestia-dots/shell/v1.6.2";
       url: "github:caelestia-dots/shell",
       inputs.nixpkgs.follows: "nixpkgs",
     },
     yax: {
+      kind: "flake",
       url: "github:mbrea-c/yax",
       inputs.nixpkgs.follows: "nixpkgs",
     },
     weave: {
+      kind: "flake",
       url: "github:mbrea-c/weave.nvim",
       inputs.nixpkgs.follows: "nixpkgs",
     },
     perijove: {
+      kind: "flake",
       url: "github:mbrea-c/perijove.nvim",
       inputs.nixpkgs.follows: "nixpkgs",
       inputs.fibrous.follows: "fibrous",
     },
     clankbox: {
+      kind: "flake",
       url: "github:mbrea-c/clankbox.nvim",
       inputs.nixpkgs.follows: "nixpkgs",
     },
     # Tracks the octant branch; drop the ref once it merges to main.
     neominimap: {
+      kind: "flake",
       url: "github:mbrea-c/neominimap.nvim?ref=feat/octants",
       inputs.nixpkgs.follows: "nixpkgs",
     },
@@ -66,5 +79,34 @@
     fibrous.follows: "weave/fibrous",
   },
   # ----------------------------------------------------------------------------
-  outputs: inputs => (import ./lib/flake-outputs.yax)(inputs),
+  outputs: inputs => let
+    fleet = inputs.nixpkgs.lib.evalModules({
+      modules: [pkg::fleet::Fleet],
+      specialArgs: { inputs: inputs },
+    });
+  in inputs.flake-parts.lib.mkFlake(
+    { inputs: inputs },
+    {
+      systems: ["x86_64-linux", "aarch64-darwin"],
+      imports: [./modules/pkgs/kotlin-lsp.nix, ./modules/pkgs/tyrian.nix, ./modules/vm.nix, ./modules/debug.nix],
+      flake.nixosConfigurations: fleet.config.systems,
+      flake.homeManagerModules.tyrian: pkg::features::Tyrian,
+      flake.packages.x86_64-linux.nixvim: evalModulesWith(
+        import ./lib/nixvim.nix,
+        {
+          system: "x86_64-linux",
+          inputs: inputs,
+          modules: [pkg::editor::NixvimConfig],
+        }
+      ) as Package,
+      flake.packages.aarch64-darwin.nixvim: evalModulesWith(
+        import ./lib/nixvim.nix,
+        {
+          system: "aarch64-darwin",
+          inputs: inputs,
+          modules: [pkg::editor::NixvimConfig],
+        }
+      ) as Package,
+    }
+  ),
 }

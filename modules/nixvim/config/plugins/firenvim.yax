@@ -1,1 +1,1 @@
-{ kiln.nixvim.provides.plugin-firenvim.nixvim.plugins.firenvim: { enable: true } }
+pub module pkg::editor::Firenvim { plugins.firenvim: { enable: true } }

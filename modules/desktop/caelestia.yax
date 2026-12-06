@@ -1,24 +1,41 @@
-let
-  nix = import ../../lib/nix-interop.nix;
-  native = import ./_caelestia-native.nix;
-in { inputs, ... } => {
-  kiln.caelestia.homeManager: { lib, pkgs, ... } => let
+pub module pkg::features::Caelestia({ inputs, lib, pkgs, ... }) {
+  import modules [inputs.caelestia-shell.homeManagerModules.default];
+
+  config: let
     system = pkgs.stdenv.hostPlatform.system;
-    shellPackages = native.shellPackages(inputs, system);
-    tyrian = lib.getExe(native.tyrian(inputs, system));
-    wallpaperHook = pkgs.writeShellScript("tyrian-wallpaper-changed", native.wallpaperHook(lib, pkgs, tyrian));
-    nativeCli = native.nativeCli(inputs, system)({ qtctStyle: "Fusion" });
+    shellPackages = inputs.caelestia-shell.packages.${system};
+    tyrian = lib.getExe(inputs.self.packages.${system}.tyrian);
+    wallpaperHook = pkgs.writeShellScript(
+      "tyrian-wallpaper-changed",
+      ''
+        # Caelestia discards its hook's stderr. Keep wallpaper failures visible in the journal.
+        if ! error="$("${tyrian}" event wallpaper "$WALLPAPER_PATH" "$THUMBNAIL_PATH" 2>&1)"; then
+          printf '%s\n' "$error" | ${lib.getExe'(pkgs.systemd, "systemd-cat")} -t tyrian-wallpaper -p err
+          exit 1
+        fi
+      ''
+    );
+    nativeCli = inputs.caelestia-shell.inputs.caelestia-cli.packages.${system}.default.override(
+      { qtctStyle: "Fusion" });
     cli = nativeCli.overrideAttrs(old => {
-      pythonImportsCheck: nix.append(native.pythonImportsCheck(old), ["caelestia.tyrian_bridge"]),
+      pythonImportsCheck: lib.attrByPath(["pythonImportsCheck"], [], old) ++ ["caelestia.tyrian_bridge"],
       doInstallCheck: pkgs.stdenv.buildPlatform.canExecute(pkgs.stdenv.hostPlatform),
-      postInstallCheck: nix.add(native.postInstallCheck(old), native.postInstallCheck2(pkgs, tyrian)),
-      patchPhase: nix.add(old.patchPhase, native.patchPhase(tyrian)),
+      postInstallCheck: lib.attrByPath(["postInstallCheck"], "", old) + ''
+        ${pkgs.python3.interpreter} ${./caelestia/test_bridge.py} "$out/bin" ${tyrian}
+      '',
+      patchPhase: old.patchPhase + ''
+        substitute ${./caelestia/tyrian_bridge.py} src/caelestia/tyrian_bridge.py \
+          --replace-fail '@tyrian@' '${tyrian}'
+        substituteInPlace pyproject.toml \
+          --replace-fail 'caelestia = "caelestia:main"' \
+          'caelestia = "caelestia.tyrian_bridge:main"
+        caelestia-tyrian-render = "caelestia.tyrian_bridge:render"'
+      '',
     });
   in {
-    imports: [inputs.caelestia-shell.homeManagerModules.default],
     home.packages: [pkgs.adw-gtk3],
-    xdg.configFile."tyrian/after-publish.d/caelestia".source: native.source(cli),
-    systemd.user.services.caelestia.Service.ExecStartPre: [native.ExecStartPre(tyrian)],
+    xdg.configFile."tyrian/after-publish.d/caelestia".source: "${cli}/bin/caelestia-tyrian-render",
+    systemd.user.services.caelestia.Service.ExecStartPre: ["-${tyrian} sync"],
     programs.caelestia: {
       enable: true,
       package: shellPackages.with-cli.override({ caelestia-cli: cli }),
@@ -32,7 +49,7 @@ in { inputs, ... } => {
         launcher: { vimKeybinds: true },
         session: { vimKeybinds: true },
         appearance: {
-          rounding.scale: native.scale,
+          rounding.scale: 0.5,
           font: { mono.family: "monospace" },
         },
         dashboard: { showOnHover: false },
@@ -53,7 +70,7 @@ in { inputs, ... } => {
         enable: true,
         package: cli,
         settings: {
-          wallpaper.postHook: nix.builtins.toString(wallpaperHook),
+          wallpaper.postHook: wallpaperHook:toString(),
           theme: {
             enableTerm: false,
             enableGtk: true,

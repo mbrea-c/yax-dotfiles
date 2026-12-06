@@ -1,1 +1,1 @@
-{ kiln.nixvim.provides.plugin-teamtype.nixvim: { plugins: { teamtype: { enable: true } } } }
+pub module pkg::editor::Teamtype { plugins: { teamtype: { enable: true } } }

@@ -9,7 +9,7 @@ package=$(
   cd -- "$(dirname -- "$0")"
   nix build --no-link --print-out-paths --impure --expr '
     let
-      lock = builtins.fromJSON (builtins.readFile ./flake.lock);
+      lock = (builtins.fromJSON (builtins.readFile ./yax.lock)).nix;
       inputs = lock.nodes.${lock.root}.inputs;
       pinned = builtins.fetchTree lock.nodes.${inputs.yax}.locked;
       compiler = builtins.getFlake (builtins.unsafeDiscardStringContext pinned.outPath);

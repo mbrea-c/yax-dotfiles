@@ -1,10 +1,6 @@
-{
-  kiln.network-manager: {
-    nixos: { pkgs, ... } => {
-      networking.networkmanager: {
-        enable: true,
-        plugins: [pkgs.networkmanager-openvpn],
-      },
-    },
+pub module pkg::features::NetworkManager({ pkgs, ... }) {
+  networking.networkmanager: {
+    enable: true,
+    plugins: [pkgs.networkmanager-openvpn],
   },
 }

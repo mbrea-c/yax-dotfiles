@@ -1,11 +1,9 @@
-{
-  kiln.neovide.homeManager: {
-    programs.neovide: {
-      enable: true,
-      settings: {
-        box-drawing: { mode: "native" },
-        shadow: false,
-      },
+pub module pkg::features::Neovide {
+  programs.neovide: {
+    enable: true,
+    settings: {
+      box-drawing: { mode: "native" },
+      shadow: false,
     },
   },
 }

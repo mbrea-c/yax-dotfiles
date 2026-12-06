@@ -1,24 +1,22 @@
-let
-  nix = import ../../lib/nix-interop.nix;
-  native = import ./_scripts-native.nix;
-in { lib, ... } => {
-  kiln.scripts.homeManager: { pkgs, ... } => {
+pub module pkg::features::Scripts({ lib, pkgs, ... }) {
+  config: {
     home.packages: [
-      pkgs.writeShellScriptBin("zeddit", nix.builtins.readFile(./sources/zeddit.sh)),
-      pkgs.writeShellScriptBin("show-colors", nix.builtins.readFile(./sources/show-colors.sh)),
-      pkgs.writeShellScriptBin("nxsh", nix.builtins.readFile(./sources/nxsh.sh)),
+      pkgs.writeShellScriptBin("zeddit", ./sources/zeddit.sh:readFile()),
+      pkgs.writeShellScriptBin("show-colors", ./sources/show-colors.sh:readFile()),
+      pkgs.writeShellScriptBin("nxsh", ./sources/nxsh.sh:readFile()),
       pkgs.writeShellApplication({
         name: "nixupd",
         runtimeInputs: [pkgs.nvd],
-        text: nix.builtins.readFile(./sources/nixupd.sh),
+        text: ./sources/nixupd.sh:readFile(),
       }),
       pkgs.writers.writePython3Bin(
         "unipicker",
         {
           libraries: [],
-          makeWrapperArgs: ["--prefix", "PATH", ":", native.makeWrapperArgs(lib, pkgs)],
+          makeWrapperArgs:
+            ["--prefix", "PATH", ":", "${lib.makeBinPath([pkgs.fuzzel, pkgs.wl-clipboard, pkgs.wtype])}"],
         },
-        nix.builtins.readFile(./sources/unicode_picker.py)
+        ./sources/unicode_picker.py:readFile()
       ),
     ],
   },

@@ -1,15 +1,11 @@
-let
-  native = import ./_treesitter-native.nix;
-  nix = import ../../../../lib/nix-interop.nix;
-in { inputs, ... } => {
-  kiln.nixvim.provides.plugin-treesitter.nixvim: { config, pkgs, ... } => {
+pub module pkg::editor::Treesitter({ config, inputs, pkgs, ... }) {
+  config: {
     plugins: {
       treesitter: {
         enable: true,
-        grammarPackages: nix.append(
-          config.plugins.treesitter.package.allGrammars,
-          [nix.builtins.getAttr(pkgs.stdenv.hostPlatform.system, inputs.yax.packages).tree-sitter-yax]
-        ),
+        grammarPackages: (config.plugins.treesitter.package as {
+          allGrammars: List<Package>
+        }).allGrammars ++ [inputs.yax.packages.${pkgs.stdenv.hostPlatform.system}.tree-sitter-yax],
         settings: { highlight.enable: true },
       },
     },
@@ -19,9 +15,25 @@ in { inputs, ... } => {
     # replacing them); the later capture wins on these nodes.
     extraFiles: {
       # Block structure: heading markers and fenced code-block delimiters.
-      "after/queries/markdown/highlights.scm".text: native.text,
+      "after/queries/markdown/highlights.scm".text: ''
+        ; extends
+
+        (atx_h1_marker) @markup.heading.marker
+        (atx_h2_marker) @markup.heading.marker
+        (atx_h3_marker) @markup.heading.marker
+        (atx_h4_marker) @markup.heading.marker
+        (atx_h5_marker) @markup.heading.marker
+        (atx_h6_marker) @markup.heading.marker
+
+        (fenced_code_block
+          (fenced_code_block_delimiter) @markup.raw.delimiter)
+      '',
       # Inline structure: backtick delimiters around `code spans`.
-      "after/queries/markdown_inline/highlights.scm".text: native.text2,
+      "after/queries/markdown_inline/highlights.scm".text: ''
+        ; extends
+
+        (code_span_delimiter) @markup.raw.delimiter
+      '',
     },
   },
 }

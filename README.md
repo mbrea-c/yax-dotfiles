@@ -1,6 +1,6 @@
 # Yax dotfiles
 
-Edit the `.yax` sources and keep `flake.lock` in this checkout. Prepare a
+The native package starts at `package.yax`. Edit the `.yax` sources and keep `yax.lock` in this checkout. Prepare a
 reference when you want to evaluate or build the configuration:
 
 ```sh
@@ -10,21 +10,24 @@ nix build "$ref#nixvim"
 ```
 
 The reference points to an immutable Nix store snapshot. It contains the
-compiled modules that `import-tree` discovers, hand-written Nix, and the
+compiled Yax modules, the hand-written Nix helpers, and the
 assets they use. Run `./yax flake-ref` again after an edit. Yax includes
-tracked files and non-ignored new files, and caches the prepared flake under
-`${XDG_CACHE_HOME:-~/.cache}/yax/flakes`.
+tracked files and non-ignored new files, and places the prepared flake in the Nix store.
 
 Use `./yax update nixpkgs` to update one input in this checkout’s lockfile,
 or `./yax update` to update all inputs. Plain Nix commands take the prepared
 reference as their flake argument. The `nixupd` script does this automatically.
 
-`./yax` bootstraps the compiler revision in `flake.lock` using Nix. To try
+`./yax` bootstraps the compiler revision in `yax.lock` using Nix. To try
 a development binary, run `YAX=/path/to/target/debug/yax ./yax flake-ref`.
 
-Yax files can import hand-written Nix directly. The `_*-native.nix` files
-contain Nix expressions used by the modules, and their leading underscore
-excludes them from module discovery.
+### Hosts, users, and features
+
+`fleet.yax` declares one host row per inventory entry and one user row per login on that host. Each user selects a module that contributes their NixOS account. The two personal machines also enable the Homes family for Manuel. The servers create the login with Home Manager disabled for that row.
+
+Import a shared feature from a user's entrypoint. For example, `pkg::features::RtlSdr` installs SDR++ for that user and contributes the RTL-SDR hardware option to the enclosing system. Reusing the feature for another user requires no changes to the feature itself.
+
+The standalone Nixvim package and the home module use the same editor configuration. The three Nix files serve specific interfaces. `lib/option-types.nix` describes foreign option types, `lib/nixvim.nix` adapts the upstream package constructor, and `modules/utils/_nix-utils-native.nix` imports factories discovered at runtime. Run `./yax check` to check the composed package.
 
 ### Deployment to homelab
 

@@ -1,7 +1,5 @@
-let
-  native = import ./__render-markdown-native.nix;
-in {
-  kiln.nixvim.provides.plugin-render-markdown.nixvim: { pkgs, ... } => {
+pub module pkg::editor::RenderMarkdown({ pkgs, ... }) {
+  config: {
     plugins: {
       render-markdown: {
         enable: true,
@@ -17,7 +15,13 @@ in {
             border: [false],
             border_virtual: true,
             width: ["full", "full", "block"],
-            icons.__raw: native.__raw,
+            icons.__raw: /* lua */
+            ''
+              function(context)
+                local indices = table.concat(context.sections, ".")
+                return "󰫎 " .. indices .. ". "
+              end
+            '',
             min_width: 30,
             position: "inline",
             sign: false,

@@ -1,14 +1,14 @@
 # aibox
 
-Include `<kiln/aibox>` in your Den aspect, then configure its Home Manager options.
+Import `pkg::features::Aibox` from a home entrypoint, then configure its Home Manager options.
 Only providers enabled through `programs.{codex,kiro-cli,claude-code,opencode}.enable`
 write files; aibox does not enable or install them.
 
-`module.nix` defines the shared options and provider mappings; `default.nix`
-holds personal aibox configuration. Both are automatically imported Den modules.
+`module.yax` defines the shared options and provider mappings; `default.yax`
+holds personal aibox configuration.
 
 ```nix
-kiln.aibox = {
+aibox = {
   instructions = builtins.readFile ./ai/instructions.md;
   skills.nix = ./ai/skills/nix;
   agents.reviewer = {
@@ -24,10 +24,10 @@ The same applies to an agent's instructions.
 
 ```nix
 # In another Home Manager module:
-kiln.aibox.instructions = lib.mkAfter ''
+aibox.instructions = lib.mkAfter ''
   Prefer small, readable changes.
 '';
-kiln.aibox.agents.reviewer.instructions = lib.mkAfter ''
+aibox.agents.reviewer.instructions = lib.mkAfter ''
   Check that error paths preserve useful context.
 '';
 ```
