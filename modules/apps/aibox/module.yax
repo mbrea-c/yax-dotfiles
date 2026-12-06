@@ -1,4 +1,4 @@
-pub module pkg::features::AiboxModule({ config, lib, ... }) {
+pub module AiboxModule({ config, lib, ... }) {
   options: {
     aibox: {
       instructions: lib.mkOption({

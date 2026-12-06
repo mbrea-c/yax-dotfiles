@@ -1,6 +1,6 @@
 import type { Host } from pkg::model;
 
-pub module pkg::features::Grafana({ config, ... }) params(host: Host) {
+pub module Grafana({ config, ... }) params(host: Host) {
   config: {
     services.nginx: {
       enable: true,

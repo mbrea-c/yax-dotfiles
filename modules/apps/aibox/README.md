@@ -1,6 +1,6 @@
 # aibox
 
-Import `pkg::features::Aibox` from a home entrypoint, then configure its Home Manager options.
+Import `pkg::modules::apps::aibox::default::Aibox` from a home entrypoint, then configure its Home Manager options.
 Only providers enabled through `programs.{codex,kiro-cli,claude-code,opencode}.enable`
 write files; aibox does not enable or install them.
 

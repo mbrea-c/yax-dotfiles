@@ -1,4 +1,4 @@
-pub module pkg::editor::NixvimConf({ lib, ... }) {
+pub module NixvimConf({ lib, ... }) {
   options: {
     nixvim-conf: {
       border: lib.mkOption({

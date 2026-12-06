@@ -1,4 +1,4 @@
-pub module pkg::features::MinikitHardware({ config, inputs, lib, ... }) {
+pub module MinikitHardware({ config, inputs, lib, ... }) {
   import modules [inputs.nixpkgs.outPath + "/nixos/modules/installer/scan/not-detected.nix"];
 
   config: {

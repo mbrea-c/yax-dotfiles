@@ -1,4 +1,4 @@
-pub module pkg::editor::Gitcheck {
+pub module Gitcheck {
   import modules [
     ({ lib, pkgs, ... } => {
       imports: [

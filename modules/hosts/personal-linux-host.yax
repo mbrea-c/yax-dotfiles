@@ -1,5 +1,9 @@
-pub module pkg::features::PersonalLinuxHost({ pkgs, ... }) {
-  import modules [pkg::features::Basehost, pkg::features::Nix, pkg::features::NetworkManager];
+pub module PersonalLinuxHost({ pkgs, ... }) {
+  import modules [
+    pkg::modules::hosts::basehost::Basehost,
+    pkg::modules::misc::nix::Nix,
+    pkg::modules::services::network-manager::NetworkManager,
+  ];
 
   config: {
     # Use the systemd-boot EFI boot loader.

@@ -1,5 +1,5 @@
-pub module pkg::features::Hyprland({ pkgs, ... }) {
-  import modules [pkg::features::Caelestia, pkg::features::Gammastep];
+pub module Hyprland({ pkgs, ... }) {
+  import modules [pkg::modules::desktop::caelestia::Caelestia, pkg::modules::services::gammastep::default::Gammastep];
 
   contribute Systems {
     programs.hyprland: {

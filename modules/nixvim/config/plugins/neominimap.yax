@@ -1,4 +1,4 @@
-pub module pkg::editor::Neominimap {
+pub module Neominimap {
   import modules [
     ({ lib, pkgs, inputs, ... } => {
       imports: [

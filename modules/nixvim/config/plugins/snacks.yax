@@ -1,4 +1,4 @@
-pub module pkg::editor::Snacks {
+pub module Snacks {
   config: {
     plugins: {
       snacks: {

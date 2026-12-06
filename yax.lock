@@ -581,11 +581,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1796560667,
-          "narHash": "sha256-FjZG97Zi8yu4vHJtRqUWFzgBc8/6Ov1n54UjOUIMtKU=",
+          "lastModified": 1796594523,
+          "narHash": "sha256-F7AQG0OnhIXPLwWqZZ2GNT7nYi7XJJqgXbUoSTkaBv4=",
           "ref": "refs/heads/main",
-          "rev": "441e0a10b3563cb361a3f56ffdd55c70cadc7d5f",
-          "revCount": 27,
+          "rev": "248a297f3ed8c638d2a778383e9a432e54924c26",
+          "revCount": 32,
           "type": "git",
           "url": "file:///home/manuel/src/nix-oxide"
         },

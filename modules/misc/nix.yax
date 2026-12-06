@@ -1,4 +1,4 @@
-pub module pkg::features::Nix {
+pub module Nix {
   config: {
     nix.settings.experimental-features: ["nix-command", "flakes", "pipe-operators"],
     # Issues with dynamically linked libraries

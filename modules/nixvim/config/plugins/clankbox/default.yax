@@ -1,4 +1,4 @@
-pub module pkg::editor::Clankbox({ inputs, lib, pkgs, ... }) {
+pub module Clankbox({ inputs, lib, pkgs, ... }) {
   import modules [
     ({ lib, pkgs, inputs, ... } => {
       imports: [

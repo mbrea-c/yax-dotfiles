@@ -1,4 +1,4 @@
-pub module pkg::features::Prometheus({ config, ... }) {
+pub module Prometheus({ config, ... }) {
   config: let
     exporterPort = 9925;
     prometheusPort = 9090;

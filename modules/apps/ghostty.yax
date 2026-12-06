@@ -1,5 +1,5 @@
-pub module pkg::features::Ghostty({ config, options, lib, pkgs, ... }) {
-  import modules [pkg::features::Tyrian, pkg::features::SyntheticFonts];
+pub module Ghostty({ config, options, lib, pkgs, ... }) {
+  import modules [pkg::modules::misc::tyrian::Tyrian, pkg::modules::misc::synthetic-fonts::default::SyntheticFonts];
 
   config: let
     homePaths = (import pkg/lib/home-paths.yax)(options);

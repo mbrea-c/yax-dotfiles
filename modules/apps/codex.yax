@@ -1,4 +1,4 @@
-pub module pkg::features::Codex({ pkgs, ... }) {
+pub module Codex({ pkgs, ... }) {
   config: {
     programs.codex.enable: true,
     home.packages: [pkgs.codex-acp],

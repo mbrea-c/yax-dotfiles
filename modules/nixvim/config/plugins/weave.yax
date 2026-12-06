@@ -1,4 +1,4 @@
-pub module pkg::editor::Weave({ lib, ... }) {
+pub module Weave({ lib, ... }) {
   import modules [
     ({ lib, pkgs, inputs, ... } => {
       imports: [

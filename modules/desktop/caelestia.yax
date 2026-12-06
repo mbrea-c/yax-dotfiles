@@ -1,4 +1,4 @@
-pub module pkg::features::Caelestia({ inputs, lib, pkgs, ... }) {
+pub module Caelestia({ inputs, lib, pkgs, ... }) {
   import modules [inputs.caelestia-shell.homeManagerModules.default];
 
   config: let

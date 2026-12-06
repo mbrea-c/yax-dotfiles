@@ -1,4 +1,4 @@
-pub module pkg::features::Qt({ config, options, lib, pkgs, ... }) {
+pub module Qt({ config, options, lib, pkgs, ... }) {
   config: let
     homePaths = (import pkg/lib/home-paths.yax)(options);
     caelestia = lib.attrByPath(["programs", "caelestia", "enable"], false, config);

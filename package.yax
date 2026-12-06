@@ -2,8 +2,9 @@ pub mod model;
 
 pub mod fleet;
 
+pub recursive mod modules;
+
 {
-  package.discover: [./modules],
   package.optionTypes: ./lib/option-types.nix,
   package.name: "yax-dotfiles",
   # ----------------------------------------------------------------------------
@@ -90,13 +91,13 @@ pub mod fleet;
       systems: ["x86_64-linux", "aarch64-darwin"],
       imports: [./modules/pkgs/kotlin-lsp.nix, ./modules/pkgs/tyrian.nix, ./modules/vm.nix, ./modules/debug.nix],
       flake.nixosConfigurations: fleet.config.systems,
-      flake.homeManagerModules.tyrian: pkg::features::Tyrian,
+      flake.homeManagerModules.tyrian: pkg::modules::misc::tyrian::Tyrian,
       flake.packages.x86_64-linux.nixvim: evalModulesWith(
         import ./lib/nixvim.nix,
         {
           system: "x86_64-linux",
           inputs: inputs,
-          modules: [pkg::editor::NixvimConfig],
+          modules: [pkg::modules::nixvim::nixvim-config::NixvimConfig],
         }
       ) as Package,
       flake.packages.aarch64-darwin.nixvim: evalModulesWith(
@@ -104,7 +105,7 @@ pub mod fleet;
         {
           system: "aarch64-darwin",
           inputs: inputs,
-          modules: [pkg::editor::NixvimConfig],
+          modules: [pkg::modules::nixvim::nixvim-config::NixvimConfig],
         }
       ) as Package,
     }

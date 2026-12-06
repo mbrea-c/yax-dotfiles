@@ -1,1 +1,1 @@
-pub module pkg::editor::Direnv { plugins: { direnv: { enable: true } } }
+pub module Direnv { plugins: { direnv: { enable: true } } }

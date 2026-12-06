@@ -1,4 +1,4 @@
-pub module pkg::features::Fonts({ pkgs, ... }) {
+pub module Fonts({ pkgs, ... }) {
   config: {
     home.packages: [
       pkgs.font-awesome,

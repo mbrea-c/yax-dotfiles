@@ -1,4 +1,4 @@
-pub module pkg::features::Git {
+pub module Git {
   programs.git: {
     enable: true,
     settings: {

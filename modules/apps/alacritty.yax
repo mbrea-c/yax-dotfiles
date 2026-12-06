@@ -1,5 +1,5 @@
-pub module pkg::features::Alacritty({ config, options, lib, ... }) {
-  import modules [pkg::features::Tyrian];
+pub module Alacritty({ config, options, lib, ... }) {
+  import modules [pkg::modules::misc::tyrian::Tyrian];
 
   config: let
     homePaths = (import pkg/lib/home-paths.yax)(options);

@@ -1,4 +1,4 @@
-pub module pkg::features::Direnv {
+pub module Direnv {
   programs.direnv: {
     enable: true,
     enableZshIntegration: true,

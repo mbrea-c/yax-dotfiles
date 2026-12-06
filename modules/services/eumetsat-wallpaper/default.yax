@@ -1,4 +1,4 @@
-pub module pkg::features::EumetsatWallpaper({ config, lib, pkgs, ... }) {
+pub module EumetsatWallpaper({ config, lib, pkgs, ... }) {
   config: let
     updateWallpaper = pkgs.writeShellApplication({
       name: "eumetsat-wallpaper-update",

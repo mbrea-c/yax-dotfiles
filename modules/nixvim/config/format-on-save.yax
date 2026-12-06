@@ -1,4 +1,4 @@
-pub module pkg::editor::FormatOnSave {
+pub module FormatOnSave {
   config: let
     augroupEnabler = "FormatOnSaveForFiletypesEnabler";
     augroupFormatter = "FormatOnSaveForFiletypesFormatter";

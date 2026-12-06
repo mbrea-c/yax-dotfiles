@@ -1,4 +1,4 @@
-pub module pkg::editor::Dap({ lib, pkgs, ... }) {
+pub module Dap({ lib, pkgs, ... }) {
   config: let
     lldb-config = {
       name: "Launch (LLDB)",

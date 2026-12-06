@@ -1,0 +1,25 @@
+import type { Host, User } from pkg::model;
+
+pub module Minikit {
+  import modules [
+    pkg::modules::hosts::minikit::hardware::MinikitHardware,
+    pkg::modules::hosts::personal-linux-host::PersonalLinuxHost,
+  ];
+}
+
+pub module Inventory {
+  inventory: [
+    Host {
+      hostName: "minikit",
+      entrypoint: Minikit,
+      staticIp: {},
+      users: [
+        User {
+          login: "manuel",
+          manageHome: true,
+          entrypoint: pkg::modules::users::accounts::Desktop,
+        },
+      ],
+    },
+  ],
+}

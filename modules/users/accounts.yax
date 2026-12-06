@@ -1,4 +1,4 @@
-pub module pkg::users::Login {
+pub module Login {
   contribute Systems({ inputs, ... }) params(user) {
     users.users[user.login]: {
       isNormalUser: true,
@@ -7,8 +7,8 @@ pub module pkg::users::Login {
   }
 }
 
-pub module pkg::users::Desktop {
-  import modules [pkg::users::Login];
+pub module Desktop {
+  import modules [Login];
 
   contribute Systems params(user) {
     users.users[user.login]: {
@@ -17,12 +17,12 @@ pub module pkg::users::Desktop {
   }
 
   contribute Homes {
-    import modules [pkg::users::Manuel];
+    import modules [pkg::modules::users::manuel::default::Manuel];
   }
 }
 
-pub module pkg::users::Server {
-  import modules [pkg::users::Login];
+pub module Server {
+  import modules [Login];
 
   contribute Systems params(user) {
     users.users[user.login]: {

@@ -1,4 +1,4 @@
-pub module pkg::editor::TabstopPerFiletype({ lib, ... }) {
+pub module TabstopPerFiletype({ lib, ... }) {
   config: let
     augroup = "TabstopForFiletypes";
     setTabstopForFiletypes = { filetypes } => lib.attrsets.mapAttrsToList(

@@ -1,4 +1,4 @@
-pub module pkg::editor::Lua({ lib, ... }) {
+pub module Lua({ lib, ... }) {
   config: let
     directory = ./files;
     files = (import ../../../utils/nix-utils.yax)(lib).allFilesInDir(".lua", directory);

@@ -1,4 +1,4 @@
-pub module pkg::editor::Fibrous({ inputs, pkgs, ... }) {
+pub module Fibrous({ inputs, pkgs, ... }) {
   config: {
     extraPlugins: [
       inputs.fibrous.packages.${pkgs.stdenv.hostPlatform.system}.default.override({ withRustMarkdown: true }),

@@ -1,6 +1,11 @@
 # Common configuration for standard proxmox VM hosts in our cluster
-pub module pkg::features::ProxmoxVmHost({ pkgs, ... }) {
-  import modules [pkg::features::Basehost, pkg::features::Nix, pkg::features::QemuGuest, pkg::features::StaticIp];
+pub module ProxmoxVmHost({ pkgs, ... }) {
+  import modules [
+    pkg::modules::hosts::basehost::Basehost,
+    pkg::modules::misc::nix::Nix,
+    pkg::modules::misc::qemu-guest::QemuGuest,
+    pkg::modules::misc::static-ip::StaticIp,
+  ];
 
   config: {
     boot: {

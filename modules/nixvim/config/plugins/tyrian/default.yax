@@ -1,4 +1,4 @@
-pub module pkg::editor::Tyrian({ inputs, lib, pkgs, ... }) {
+pub module Tyrian({ inputs, lib, pkgs, ... }) {
   import modules [
     ({ lib, pkgs, inputs, ... } => {
       imports: [

@@ -1,4 +1,4 @@
-pub module pkg::features::Ollama({ pkgs, ... }) {
+pub module Ollama({ pkgs, ... }) {
   services.ollama: {
     enable: true,
     package: pkgs.ollama-vulkan,

@@ -1,4 +1,4 @@
-pub module pkg::editor::Keymap({ config, lib, ... }) {
+pub module Keymap({ config, lib, ... }) {
   config: {
     keymaps: [
       {

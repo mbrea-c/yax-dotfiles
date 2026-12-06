@@ -1,4 +1,4 @@
-pub module pkg::features::Gtk({ pkgs, ... }) {
+pub module Gtk({ pkgs, ... }) {
   config: {
     gtk: {
       enable: true,

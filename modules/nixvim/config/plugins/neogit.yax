@@ -1,4 +1,4 @@
-pub module pkg::editor::Neogit {
+pub module Neogit {
   config: {
     plugins: { neogit: { enable: true } },
     keymaps: [

@@ -1,4 +1,4 @@
-pub module pkg::editor::Toggleterm({ config, ... }) {
+pub module Toggleterm({ config, ... }) {
   config: {
     plugins: {
       toggleterm: {

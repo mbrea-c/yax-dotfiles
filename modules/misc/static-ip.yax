@@ -1,6 +1,6 @@
 import type { Host } from pkg::model;
 
-pub module pkg::features::StaticIp params(host: Host) {
+pub module StaticIp params(host: Host) {
   config: {
     networking.useNetworkd: true,
     networking.firewall: { enable: false },

@@ -1,4 +1,4 @@
-pub module pkg::features::Amethyst({ pkgs, ... }) {
+pub module Amethyst({ pkgs, ... }) {
   config: let
     amethystModManager = let
       pname = "amethyst-mod-manager";

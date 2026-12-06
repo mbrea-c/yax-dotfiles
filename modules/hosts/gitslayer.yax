@@ -20,15 +20,18 @@ import type { Host, User } from pkg::model;
 # ⠃⠀⠐⠀⡀⠀⠀⡹⡄⠀⠻⢦⣤⡀⠈⠒⢜⡁⠀⠀⡀⠌⠀⢀⡀⠂⠈⢀⠠⢄⣑⡄⠁⠒⠢⡄⠴⠀⢸⢰⣈⣛⣋⣇⡘⡜⠄⡰⠀⠔⠉⠁⠀⠀⠈⠀⠈⠉⠈⠉⠉⠈⠙⠉⠀⠰⢼⠀⠀⡘⠄⠀⡀⢄⠀⢀⠠⠀⢀⠀⠦⠀⠀⠀⣻
 # ⡁⠁⠀⢤⡅⠀⠀⠐⢱⡄⠀⠀⠙⠋⠠⠑⠀⠑⠄⠘⠀⠀⠴⠁⢠⡒⠖⠉⠉⠉⠉⠉⠉⠉⠉⠷⡄⠃⠡⢷⣵⣄⠠⢴⣬⣱⣰⡱⠈⠉⠉⠉⠛⠛⠛⠛⠉⠉⠉⠉⠐⠦⡀⠀⠀⠀⣼⣀⠀⣇⠀⠀⠈⠐⠀⠀⠂⠉⠀⠀⠀⠀⠀⠈⠩
 # ⡄⠀⠀⠀⠀⡀⠀⠀⠀⠘⠰⠤⠐⠠⣀⠀⠀⠀⢚⡄⠄⠀⢀⡠⠊⠀⠀⠈⠉⠁⠀⠀⠀⠀⠢⡀⡈⠛⠒⢷⠾⠾⠶⠶⠀⠀⠈⢁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠐⠂⠒⠀⠀⠊⠻⣿⣶⣿⠈⡷⠸⡁⠀⠀⡌⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠰
-pub module pkg::hosts::Gitslayer {
-  import modules [pkg::features::ProxmoxVmHost, pkg::features::Forgejo];
+pub module Gitslayer {
+  import modules [
+    pkg::modules::hosts::proxmox-vm-host::ProxmoxVmHost,
+    pkg::modules::services::forgejo::default::Forgejo,
+  ];
 }
 
-pub module pkg::hosts::gitslayer::Inventory {
+pub module Inventory {
   inventory: [
     Host {
       hostName: "gitslayer",
-      entrypoint: pkg::hosts::Gitslayer,
+      entrypoint: Gitslayer,
       staticIp: {
         staticIpv4: "192.168.1.42",
         gatewayIpv4: "192.168.1.254",
@@ -37,7 +40,7 @@ pub module pkg::hosts::gitslayer::Inventory {
         User {
           login: "manuel",
           manageHome: false,
-          entrypoint: pkg::users::Server,
+          entrypoint: pkg::modules::users::accounts::Server,
         },
       ],
     },

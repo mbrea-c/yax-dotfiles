@@ -1,1 +1,1 @@
-pub module pkg::editor::LzN { plugins: { lz-n: { enable: true } } }
+pub module LzN { plugins: { lz-n: { enable: true } } }

@@ -77,7 +77,7 @@ The mode defaults to `dark`. You can also supply a display `name` and individual
 
 The bundled [Gruvbox Dark Medium](crates/tyrian/gruvbox.json) preserves this repo’s terminal colors. [Catppuccin Frappé](crates/tyrian/catppuccin-frappe.json) uses the Catppuccin Kitty theme’s terminal colors and mauve as its accent. Both generate their desktop roles from seeds. A config entry can replace a built-in by using the same key.
 
-The `pkg::features::Tyrian` module makes the module available in this repo. A separate Home Manager flake can import `inputs.yax-dotfiles.homeManagerModules.tyrian`. Enable it and choose a default in your home configuration:
+The `pkg::modules::misc::tyrian::Tyrian` module makes the module available in this repo. A separate Home Manager flake can import `inputs.yax-dotfiles.homeManagerModules.tyrian`. Enable it and choose a default in your home configuration:
 
 ```nix
 programs.tyrian = {

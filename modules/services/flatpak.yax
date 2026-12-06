@@ -1,4 +1,4 @@
-pub module pkg::features::Flatpak {
+pub module Flatpak {
   contribute Systems {
     config: {
       appstream.enable: true,

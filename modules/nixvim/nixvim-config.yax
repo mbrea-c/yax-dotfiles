@@ -1,45 +1,5 @@
-pub module pkg::editor::NixvimConfig({ config, lib, ... }) {
-  import modules [
-    pkg::editor::NixvimConf,
-    pkg::editor::FormatOnSave,
-    pkg::editor::HighlightUnderCursor,
-    pkg::editor::Keymap,
-    pkg::editor::Lua,
-    pkg::editor::Opts,
-    pkg::editor::Aerial,
-    pkg::editor::Blink,
-    pkg::editor::Clankbox,
-    pkg::editor::Dap,
-    pkg::editor::Diffview,
-    pkg::editor::Direnv,
-    pkg::editor::Fibrous,
-    pkg::editor::Fidget,
-    pkg::editor::Firenvim,
-    pkg::editor::Flash,
-    pkg::editor::Gitcheck,
-    pkg::editor::Gitsigns,
-    pkg::editor::Indentmini,
-    pkg::editor::Lsp,
-    pkg::editor::LzN,
-    pkg::editor::MarkdownPreview,
-    pkg::editor::Mini,
-    pkg::editor::Minuet,
-    pkg::editor::Neogit,
-    pkg::editor::Neominimap,
-    pkg::editor::NvimTree,
-    pkg::editor::Perijove,
-    pkg::editor::Snacks,
-    pkg::editor::Statusline,
-    pkg::editor::Tabby,
-    pkg::editor::Teamtype,
-    pkg::editor::TinyInlineDiagnostic,
-    pkg::editor::Toggleterm,
-    pkg::editor::Treesitter,
-    pkg::editor::Tyrian,
-    pkg::editor::Weave,
-    pkg::editor::WhichKey,
-    pkg::editor::TabstopPerFiletype,
-  ];
+pub module NixvimConfig({ config, lib, ... }) {
+  import modules from pkg::modules::nixvim::config;
 
   config: {
     extraConfigLuaPre: /* lua */

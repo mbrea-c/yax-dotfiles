@@ -1,4 +1,4 @@
-pub module pkg::features::RtlSdr({ pkgs, ... }) {
+pub module RtlSdr({ pkgs, ... }) {
   contribute Systems { hardware.rtl-sdr.enable: true }
 
   home.packages: [pkgs.sdrpp],

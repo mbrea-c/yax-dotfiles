@@ -1,4 +1,4 @@
-pub module pkg::editor::Indentmini {
+pub module Indentmini {
   import modules [
     ({ lib, pkgs, ... } => {
       imports: [

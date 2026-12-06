@@ -1,4 +1,4 @@
-pub module pkg::features::QuickshellOne({ pkgs, ... }) {
+pub module QuickshellOne({ pkgs, ... }) {
   config: {
     xdg.configFile: {
       "quickshell": {

@@ -1,1 +1,1 @@
-pub module pkg::editor::MarkdownPreview { plugins: { markdown-preview: { enable: true } } }
+pub module MarkdownPreview { plugins: { markdown-preview: { enable: true } } }

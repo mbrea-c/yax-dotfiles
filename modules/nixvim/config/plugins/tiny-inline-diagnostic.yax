@@ -1,4 +1,4 @@
-pub module pkg::editor::TinyInlineDiagnostic {
+pub module TinyInlineDiagnostic {
   plugins: {
     tiny-inline-diagnostic: {
       enable: true,

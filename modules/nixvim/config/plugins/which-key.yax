@@ -1,4 +1,4 @@
-pub module pkg::editor::WhichKey({ config, lib, ... }) {
+pub module WhichKey({ config, lib, ... }) {
   options: {
     custom.which-key.spec: lib.mkOption({
       type: lib.types.listOf(lib.types.attrsOf(lib.types.anything)),

@@ -1,4 +1,4 @@
-pub module pkg::features::Zsh({ options, ... }) {
+pub module Zsh({ options, ... }) {
   config: let
     homePaths = (import pkg/lib/home-paths.yax)(options);
   in {

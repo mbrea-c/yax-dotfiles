@@ -1,5 +1,5 @@
-pub module pkg::features::Gaming({ pkgs, ... }) {
-  import modules [pkg::features::Amethyst];
+pub module Gaming({ pkgs, ... }) {
+  import modules [pkg::modules::apps::amethyst::Amethyst];
 
   contribute Systems {
     config: {

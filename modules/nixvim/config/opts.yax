@@ -1,4 +1,4 @@
-pub module pkg::editor::Opts {
+pub module Opts {
   config: {
     globals: {
       mapleader: ";",

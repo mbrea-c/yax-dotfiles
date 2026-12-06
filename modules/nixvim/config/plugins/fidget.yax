@@ -1,4 +1,4 @@
-pub module pkg::editor::Fidget {
+pub module Fidget {
   plugins.fidget: {
     enable: true,
     settings: {

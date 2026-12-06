@@ -1,0 +1,26 @@
+import type { Host, User } from pkg::model;
+
+pub module Nixframe {
+  import modules [
+    pkg::modules::hosts::nixframe::hardware::NixframeHardware,
+    pkg::modules::hosts::personal-linux-host::PersonalLinuxHost,
+    pkg::modules::services::ollama::Ollama,
+  ];
+}
+
+pub module Inventory {
+  inventory: [
+    Host {
+      hostName: "nixframe",
+      entrypoint: Nixframe,
+      staticIp: {},
+      users: [
+        User {
+          login: "manuel",
+          manageHome: true,
+          entrypoint: pkg::modules::users::accounts::Desktop,
+        },
+      ],
+    },
+  ],
+}

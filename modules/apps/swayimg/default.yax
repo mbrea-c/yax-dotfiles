@@ -1,4 +1,4 @@
-pub module pkg::features::Swayimg {
+pub module Swayimg {
   programs.swayimg: {
     enable: true,
     initLua: ./init.lua:readFile(),

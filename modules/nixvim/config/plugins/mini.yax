@@ -1,4 +1,4 @@
-pub module pkg::editor::Mini {
+pub module Mini {
   plugins: {
     mini: {
       enable: true,

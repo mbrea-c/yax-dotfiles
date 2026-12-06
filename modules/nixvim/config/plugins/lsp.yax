@@ -1,4 +1,4 @@
-pub module pkg::editor::Lsp({ config, inputs, lib, pkgs, ... }) {
+pub module Lsp({ config, inputs, lib, pkgs, ... }) {
   config: {
     filetype.extension.yax: "yax",
     nixvim-conf.lsp-format-filter: [

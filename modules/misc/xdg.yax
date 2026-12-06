@@ -1,4 +1,4 @@
-pub module pkg::features::Xdg {
+pub module Xdg {
   xdg: {
     portal.config.common.default: "*",
     enable: true,

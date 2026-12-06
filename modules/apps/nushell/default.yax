@@ -1,4 +1,4 @@
-pub module pkg::features::Nushell {
+pub module Nushell {
   programs.nushell: {
     enable: true,
     loadSessionVariables: true,

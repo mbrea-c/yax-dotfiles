@@ -25,7 +25,9 @@ a development binary, run `YAX=/path/to/target/debug/yax ./yax flake-ref`.
 
 `fleet.yax` declares one host row per inventory entry and one user row per login on that host. Each user selects a module that contributes their NixOS account. The two personal machines also enable the Homes family for Manuel. The servers create the login with Home Manager disabled for that row.
 
-Import a shared feature from a user's entrypoint. For example, `pkg::features::RtlSdr` installs SDR++ for that user and contributes the RTL-SDR hardware option to the enclosing system. Reusing the feature for another user requires no changes to the feature itself.
+`pub recursive mod modules;` gives each public declaration a namespace based on its file. For example, `modules/misc/rtl-sdr.yax` declares `RtlSdr`. A user entrypoint can import `pkg::modules::misc::rtl-sdr::RtlSdr` to install SDR++ for that user and enable RTL-SDR hardware on the host.
+
+Nixvim imports the public configuration modules under `modules/nixvim/config/` with one namespace import. A leading underscore excludes a file from discovery, as in `_codecompanion.yax`.
 
 The standalone Nixvim package and the home module use the same editor configuration. The three Nix files serve specific interfaces. `lib/option-types.nix` describes foreign option types, `lib/nixvim.nix` adapts the upstream package constructor, and `modules/utils/_nix-utils-native.nix` imports factories discovered at runtime. Run `./yax check` to check the composed package.
 

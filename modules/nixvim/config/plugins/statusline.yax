@@ -1,4 +1,4 @@
-pub module pkg::editor::Statusline {
+pub module Statusline {
   config: {
     plugins.mini.modules.statusline: {
       use_icons: true,

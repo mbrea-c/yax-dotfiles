@@ -1,4 +1,4 @@
-pub module pkg::features::Scripts({ lib, pkgs, ... }) {
+pub module Scripts({ lib, pkgs, ... }) {
   config: {
     home.packages: [
       pkgs.writeShellScriptBin("zeddit", ./sources/zeddit.sh:readFile()),

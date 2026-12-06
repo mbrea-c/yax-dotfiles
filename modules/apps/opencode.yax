@@ -1,4 +1,4 @@
-pub module pkg::features::Opencode {
+pub module Opencode {
   programs.opencode: {
     enable: true,
     settings: { permission: { "*": "ask" } },

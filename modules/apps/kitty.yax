@@ -1,5 +1,5 @@
-pub module pkg::features::Kitty({ config, inputs, lib, pkgs, ... }) {
-  import modules [pkg::features::SyntheticFonts];
+pub module Kitty({ config, inputs, lib, pkgs, ... }) {
+  import modules [pkg::modules::misc::synthetic-fonts::default::SyntheticFonts];
 
   config: let
     tyrian = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.tyrian;

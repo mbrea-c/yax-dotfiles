@@ -1,4 +1,4 @@
-pub module pkg::features::Neovide {
+pub module Neovide {
   programs.neovide: {
     enable: true,
     settings: {

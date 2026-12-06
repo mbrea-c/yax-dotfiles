@@ -1,4 +1,4 @@
-pub module pkg::editor::Aerial({ config, lib, ... }) {
+pub module Aerial({ config, lib, ... }) {
   plugins: {
     aerial: {
       enable: true,

@@ -1,4 +1,4 @@
-pub module pkg::features::Discord({ pkgs, ... }) {
+pub module Discord({ pkgs, ... }) {
   config: {
     xdg.desktopEntries: {
       discord: {

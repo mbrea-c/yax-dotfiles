@@ -1,4 +1,4 @@
-pub module pkg::editor::Flash {
+pub module Flash {
   config: {
     plugins: {
       flash: {

@@ -2,10 +2,10 @@ import type { Host, User } from pkg::model;
 
 pub module Fleet({ config, inputs, ... }) {
   import modules [
-    pkg::hosts::nixframe::Inventory,
-    pkg::hosts::minikit::Inventory,
-    pkg::hosts::gitslayer::Inventory,
-    pkg::hosts::panopticon::Inventory,
+    pkg::modules::hosts::nixframe::Inventory,
+    pkg::modules::hosts::minikit::Inventory,
+    pkg::modules::hosts::gitslayer::Inventory,
+    pkg::modules::hosts::panopticon::Inventory,
   ];
 
   param(host: Host)

@@ -1,5 +1,9 @@
-pub module pkg::features::Aibox {
-  import modules [pkg::features::AiboxCodex, pkg::features::AiboxKiro, pkg::features::AiboxModule];
+pub module Aibox {
+  import modules [
+    pkg::modules::apps::aibox::codex::AiboxCodex,
+    pkg::modules::apps::aibox::kiro::AiboxKiro,
+    pkg::modules::apps::aibox::module::AiboxModule,
+  ];
 
   aibox: { instructions: ./instructions/WEAVE.md:readFile() },
 }

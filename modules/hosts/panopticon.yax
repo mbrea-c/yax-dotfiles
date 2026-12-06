@@ -15,15 +15,19 @@ import type { Host, User } from pkg::model;
 #⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠠⠀⠀⠀⠀⠀⠀⠊⠀⠀⠀⠀⠄⠀⠀⠁⠘⢁⢀⠔⠁⠁⣽⢣⣇⡏⡏⣿⡟⣿⣿⢿⣿⣿⢸⡵⢹⣯⠆⠑⢜⢣⡀⠉⠢⣈⠂⠀⠀⠀⠀⠀⠀⠂⡀⠀⠀⠀⠑⢄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 #⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠂⠀⠀⠀⠀⠀⠀⠀⠔⠀⠀⡠⠈⠀⠀⠀⣰⠑⢸⣹⢹⢿⣿⡇⣿⣿⢸⡟⢸⠈⣷⠁⠙⢇⠀⠀⠀⠙⢦⡀⠈⠃⢄⠀⠀⠀⠐⠀⠀⠀⠀⠀⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 #⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠐⠀⡀⠁⠀⠀⠀⠀⠀⠀⠀⠁⠃⠇⢸⢸⢸⠸⡏⡇⢸⣿⢸⣧⢨⠀⡝⡏⠀⠈⠂⠀⠀⠀⢀⠀⠀⠀⡀⠑⡀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
-pub module pkg::hosts::Panopticon {
-  import modules [pkg::features::ProxmoxVmHost, pkg::features::Grafana, pkg::features::Prometheus];
+pub module Panopticon {
+  import modules [
+    pkg::modules::hosts::proxmox-vm-host::ProxmoxVmHost,
+    pkg::modules::services::grafana::default::Grafana,
+    pkg::modules::services::prometheus::Prometheus,
+  ];
 }
 
-pub module pkg::hosts::panopticon::Inventory {
+pub module Inventory {
   inventory: [
     Host {
       hostName: "panopticon",
-      entrypoint: pkg::hosts::Panopticon,
+      entrypoint: Panopticon,
       staticIp: {
         staticIpv4: "192.168.1.43",
         gatewayIpv4: "192.168.1.254",
@@ -32,7 +36,7 @@ pub module pkg::hosts::panopticon::Inventory {
         User {
           login: "manuel",
           manageHome: false,
-          entrypoint: pkg::users::Server,
+          entrypoint: pkg::modules::users::accounts::Server,
         },
       ],
     },

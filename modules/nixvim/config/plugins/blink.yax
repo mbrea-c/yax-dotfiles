@@ -1,4 +1,4 @@
-pub module pkg::editor::Blink({ config, ... }) {
+pub module Blink({ config, ... }) {
   config: {
     plugins: {
       blink-cmp: {

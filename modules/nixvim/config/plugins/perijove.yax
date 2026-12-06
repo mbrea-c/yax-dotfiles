@@ -1,4 +1,4 @@
-pub module pkg::editor::Perijove({ lib, pkgs, ... }) {
+pub module Perijove({ lib, pkgs, ... }) {
   import modules [
     ({ lib, pkgs, inputs, ... } => {
       imports: [

@@ -1,4 +1,4 @@
-pub module pkg::features::Tyrian({ config, options, lib, pkgs, ... }) {
+pub module Tyrian({ config, options, lib, pkgs, ... }) {
   options: {
     programs.tyrian: {
       enable: lib.mkEnableOption("Tyrian palette management"),
