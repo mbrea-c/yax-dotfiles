@@ -581,11 +581,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1796668518,
-          "narHash": "sha256-tB3kYi0YCaXu4ZpDAP//OmthICfS0BAbBOOev5Ba1SM=",
+          "lastModified": 1796685101,
+          "narHash": "sha256-bDVTUCH9ZNZSqFuk0cnFHi8HpxCBfQQiZx077UY9LDU=",
           "owner": "mbrea-c",
           "repo": "yax",
-          "rev": "703386f4dd7a79283b48a1966cbcf806164ef33b",
+          "rev": "8aad8f3b22edcfd0e0197e3779c4fdad19964fe0",
           "type": "github"
         },
         "original": {
