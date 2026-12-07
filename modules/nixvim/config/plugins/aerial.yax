@@ -7,7 +7,7 @@ pub module Aerial({ config, lib, ... }) {
         autojump: false,
         highlight_on_jump: 600,
         layout: {
-          max_width: [70 as Dyn, 0.4],
+          max_width: [70 as any, 0.4],
           min_width: 70,
         },
         float: {

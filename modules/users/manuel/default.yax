@@ -1,7 +1,7 @@
 import type { User } from pkg::model;
 
-pub module Manuel({ inputs, pkgs, ... }) params(user: User) {
-  import modules [
+pub module Manuel({ pkgs, ... }) params(user: User) {
+  include [
     pkg::modules::desktop::hyprland::default::Hyprland,
     pkg::modules::apps::git::Git,
     pkg::modules::apps::direnv::Direnv,
@@ -86,9 +86,9 @@ pub module Manuel({ inputs, pkgs, ... }) params(user: User) {
       # krita # currently failing to build on unstable
       pkgs.inkscape,
     ] ++ [
-      # inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.tracy
-      inputs.blender-autorender.packages.${pkgs.stdenv.hostPlatform.system}.default,
-      inputs.yax.packages.${pkgs.stdenv.hostPlatform.system}.default,
+      # input::self.packages.${pkgs.stdenv.hostPlatform.system}.tracy
+      blender-autorender.packages.${pkgs.stdenv.hostPlatform.system}.default,
+      yax.packages.${pkgs.stdenv.hostPlatform.system}.default,
     ],
     home.sessionPath: ["$HOME/.cargo/bin", "$HOME/scripts"],
     home.sessionVariables: {

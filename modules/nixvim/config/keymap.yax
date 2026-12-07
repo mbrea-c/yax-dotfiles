@@ -4,7 +4,7 @@ pub module Keymap({ config, lib, ... }) {
       {
         key: "<C-n>",
         action: "<cmd>NvimTreeToggle<CR>",
-      } as Dyn,
+      } as any,
       {
         key: "<C-h>",
         action: "<cmd>Inspect<CR>",

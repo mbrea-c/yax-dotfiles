@@ -1,30 +1,30 @@
-pub module Login {
-  contribute Systems({ inputs, ... }) params(user) {
-    users.users[user.login]: {
-      isNormalUser: true,
-      shell: inputs.nixpkgs.legacyPackages.x86_64-linux.zsh,
-    },
-  }
+import type { User } from pkg::model;
+
+pub module Login params(user: User) to Systems {
+  users.users[user.login]: {
+    isNormalUser: true,
+    shell: nixpkgs.legacyPackages.x86_64-linux.zsh,
+  },
 }
 
-pub module Desktop {
-  import modules [Login];
+pub module Desktop params(user: User) {
+  include [Login];
 
-  contribute Systems params(user) {
+  to Systems {
     users.users[user.login]: {
       extraGroups: ["wheel", "networkmanager", "video", "input", "audio", "libirtd", "plugdev"],
     },
   }
 
-  contribute Homes {
-    import modules [pkg::modules::users::manuel::default::Manuel];
+  to Homes {
+    include [pkg::modules::users::manuel::default::Manuel];
   }
 }
 
-pub module Server {
-  import modules [Login];
+pub module Server params(user: User) {
+  include [Login];
 
-  contribute Systems params(user) {
+  to Systems {
     users.users[user.login]: {
       initialPassword: "guest",
       extraGroups: ["wheel", "networkmanager", "video", "input", "audio", "libirtd"],

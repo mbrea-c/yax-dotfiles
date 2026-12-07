@@ -97,7 +97,7 @@ pub module Dap({ lib, pkgs, ... }) {
           sh: [
             # sh-config
           ],
-          rust: [lldb-config as Dyn, lldb-config-animedit],
+          rust: [lldb-config as any, lldb-config-animedit],
           # kotlin = [{
           #   type = "kotlin";
           #   request = "launch";
@@ -137,7 +137,7 @@ pub module Dap({ lib, pkgs, ... }) {
           desc: "Breakpoint toggle",
           silent: true,
         },
-      } as Dyn,
+      } as any,
       {
         mode: "n",
         key: "<leader>dc",

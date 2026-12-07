@@ -1,5 +1,5 @@
 pub module VirtualMachines {
-  contribute Systems {
+  to Systems {
     config: {
       programs.virt-manager.enable: true,
       virtualisation: {

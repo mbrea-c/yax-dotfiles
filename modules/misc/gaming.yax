@@ -1,7 +1,7 @@
 pub module Gaming({ pkgs, ... }) {
-  import modules [pkg::modules::apps::amethyst::Amethyst];
+  include [pkg::modules::apps::amethyst::Amethyst];
 
-  contribute Systems {
+  to Systems {
     config: {
       hardware.graphics: {
         enable: true,

@@ -3,5 +3,4 @@
 inputs.nixvim.legacyPackages.${system}.makeNixvimWithModule {
   module = modules;
   pkgs = inputs.nixpkgs.legacyPackages.${system};
-  extraSpecialArgs = { inherit inputs; };
 }

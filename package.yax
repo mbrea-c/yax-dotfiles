@@ -1,8 +1,8 @@
-pub mod model;
+pub namespace model;
 
-pub mod fleet;
+pub namespace fleet;
 
-pub recursive mod modules;
+pub recursive namespace modules;
 
 {
   package.optionTypes: ./lib/option-types.nix,
@@ -81,10 +81,7 @@ pub recursive mod modules;
   },
   # ----------------------------------------------------------------------------
   outputs: inputs => let
-    fleet = inputs.nixpkgs.lib.evalModules({
-      modules: [pkg::fleet::Fleet],
-      specialArgs: { inputs: inputs },
-    });
+    fleet = nixpkgs.lib.evalModules({ modules: [pkg::fleet::Fleet] });
   in inputs.flake-parts.lib.mkFlake(
     { inputs: inputs },
     {

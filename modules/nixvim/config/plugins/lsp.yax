@@ -1,4 +1,4 @@
-pub module Lsp({ config, inputs, lib, pkgs, ... }) {
+pub module Lsp({ config, lib, pkgs, ... }) {
   config: {
     filetype.extension.yax: "yax",
     nixvim-conf.lsp-format-filter: [
@@ -12,7 +12,7 @@ pub module Lsp({ config, inputs, lib, pkgs, ... }) {
       servers: {
         yax: {
           enable: true,
-          package: inputs.yax.packages.${pkgs.stdenv.hostPlatform.system}.default,
+          package: yax.packages.${pkgs.stdenv.hostPlatform.system}.default,
           config: {
             cmd: [lib.getExe(config.lsp.servers.yax.package), "lsp"],
             filetypes: ["yax"],

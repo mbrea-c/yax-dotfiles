@@ -1,9 +1,9 @@
-pub module Firefox({ options, inputs, pkgs, ... }) {
+pub module Firefox({ options, pkgs, ... }) {
   config: let
     homePaths = (import pkg/lib/home-paths.yax)(options);
   in {
     nixpkgs: {
-      overlays: [inputs.nur.overlays.default],
+      overlays: [nur.overlays.default],
       config: {
         allowUnfree: true,
         allowUnsupportedSystem: true,

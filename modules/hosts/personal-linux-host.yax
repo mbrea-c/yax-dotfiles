@@ -1,5 +1,5 @@
 pub module PersonalLinuxHost({ pkgs, ... }) {
-  import modules [
+  include [
     pkg::modules::hosts::basehost::Basehost,
     pkg::modules::misc::nix::Nix,
     pkg::modules::services::network-manager::NetworkManager,

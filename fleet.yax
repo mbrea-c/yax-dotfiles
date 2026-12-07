@@ -1,7 +1,9 @@
+import type { Value } from input::std::options;
+
 import type { Host, User } from pkg::model;
 
-pub module Fleet({ config, inputs, ... }) {
-  import modules [
+pub module Fleet({ config, ... }) {
+  include [
     pkg::modules::hosts::nixframe::Inventory,
     pkg::modules::hosts::minikit::Inventory,
     pkg::modules::hosts::gitslayer::Inventory,
@@ -16,33 +18,31 @@ pub module Fleet({ config, inputs, ... }) {
     from host.users
     entrypoint user.entrypoint;
 
-  family Systems
-    requires { host }
-    at systems[host.hostName]
-    entrypoint host.entrypoint
-    using args => inputs.nixpkgs.lib.nixosSystem({
+  family Systems requires { host } {
+    path: systems[host.hostName],
+    entrypoint: host.entrypoint,
+    evaluate: args => nixpkgs.lib.nixosSystem({
       system: "x86_64-linux",
-      specialArgs: { inputs: inputs },
       modules: args.modules,
-    });
+    }),
+  }
 
-  family Homes within Systems
-    requires { user }
-    when user.manageHome
-    at "home-manager".users[user.login];
+  family Homes in Systems requires { user } {
+    when: user.manageHome,
+    path: "home-manager".users[user.login],
+  }
 
-  contribute Systems({ inputs, config, ... }) {
-    import modules [inputs.home-manager.nixosModules.home-manager];
+  to Systems({ config, ... }) {
+    include [home-manager.nixosModules.home-manager];
 
     system.stateVersion: "24.05",
-    "home-manager".extraSpecialArgs.inputs: inputs,
     "home-manager".extraSpecialArgs.nixosConfig: config,
   }
 
-  contribute Homes { home.stateVersion: "24.05" }
+  to Homes { home.stateVersion: "24.05" }
 
   options: {
-    inventory: Opt::new(Value<List<Host>> {}),
-    systems: Opt::new(Value<Attrs<Dyn>> {}),
+    inventory: Value<List<Host>> {},
+    systems: Value<Attrs<any>> {},
   },
 }

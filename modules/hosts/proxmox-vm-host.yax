@@ -1,6 +1,6 @@
 # Common configuration for standard proxmox VM hosts in our cluster
 pub module ProxmoxVmHost({ pkgs, ... }) {
-  import modules [
+  include [
     pkg::modules::hosts::basehost::Basehost,
     pkg::modules::misc::nix::Nix,
     pkg::modules::misc::qemu-guest::QemuGuest,

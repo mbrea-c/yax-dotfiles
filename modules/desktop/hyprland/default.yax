@@ -1,7 +1,7 @@
 pub module Hyprland({ pkgs, ... }) {
-  import modules [pkg::modules::desktop::caelestia::Caelestia, pkg::modules::services::gammastep::default::Gammastep];
+  include [pkg::modules::desktop::caelestia::Caelestia, pkg::modules::services::gammastep::default::Gammastep];
 
-  contribute Systems {
+  to Systems {
     programs.hyprland: {
       enable: true,
       xwayland.enable: true,

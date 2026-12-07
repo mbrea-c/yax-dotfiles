@@ -1,5 +1,5 @@
-pub module MinikitHardware({ config, inputs, lib, ... }) {
-  import modules [inputs.nixpkgs.outPath + "/nixos/modules/installer/scan/not-detected.nix"];
+pub module MinikitHardware({ config, lib, ... }) {
+  include [nixpkgs.outPath + "/nixos/modules/installer/scan/not-detected.nix"];
 
   config: {
     boot.initrd.availableKernelModules: ["xhci_pci", "thunderbolt", "nvme", "usb_storage", "sd_mod"],

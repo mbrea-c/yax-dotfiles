@@ -1,11 +1,11 @@
-pub module Treesitter({ config, inputs, pkgs, ... }) {
+pub module Treesitter({ config, pkgs, ... }) {
   config: {
     plugins: {
       treesitter: {
         enable: true,
         grammarPackages: (config.plugins.treesitter.package as {
           allGrammars: List<Package>
-        }).allGrammars ++ [inputs.yax.packages.${pkgs.stdenv.hostPlatform.system}.tree-sitter-yax],
+        }).allGrammars ++ [yax.packages.${pkgs.stdenv.hostPlatform.system}.tree-sitter-yax],
         settings: { highlight.enable: true },
       },
     },

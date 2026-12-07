@@ -7,7 +7,7 @@ pub module Lua({ lib, ... }) {
       name: "lua/" + file:baseNameOf(),
       value: { source: file },
     }):toAttrs() as Attrs<{
-      source: Path
+      source: path
     }>,
     extraConfigLuaPre: ./pre.lua:readFile(),
     extraConfigLua: ./mid.lua:readFile(),

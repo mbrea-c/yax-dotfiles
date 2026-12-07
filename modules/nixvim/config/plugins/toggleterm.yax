@@ -31,7 +31,7 @@ pub module Toggleterm({ config, ... }) {
         key: "<C-t>",
         action: "<cmd>ToggleTerm<CR>",
         mode: ["n", "t"],
-      } as Dyn,
+      } as any,
       {
         key: "<leader>tt",
         action: "<cmd>ToggleTerm<CR>",

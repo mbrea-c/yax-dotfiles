@@ -1,5 +1,5 @@
 pub module Indentmini {
-  import modules [
+  include [
     ({ lib, pkgs, ... } => {
       imports: [
         lib.nixvim.plugins.mkNeovimPlugin({

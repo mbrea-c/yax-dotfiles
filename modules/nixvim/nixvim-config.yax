@@ -1,5 +1,5 @@
 pub module NixvimConfig({ config, lib, ... }) {
-  import modules from pkg::modules::nixvim::config;
+  include from pkg::modules::nixvim::config;
 
   config: {
     extraConfigLuaPre: /* lua */

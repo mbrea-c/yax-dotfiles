@@ -1,8 +1,8 @@
-pub module Kitty({ config, inputs, lib, pkgs, ... }) {
-  import modules [pkg::modules::misc::synthetic-fonts::default::SyntheticFonts];
+pub module Kitty({ config, lib, pkgs, ... }) {
+  include [pkg::modules::misc::synthetic-fonts::default::SyntheticFonts];
 
   config: let
-    tyrian = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.tyrian;
+    tyrian = input::self.packages.${pkgs.stdenv.hostPlatform.system}.tyrian;
     colors = pkgs.writeShellScript(
       "tyrian-kitty-colors", /* bash */
       ''

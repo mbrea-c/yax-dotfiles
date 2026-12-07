@@ -1,9 +1,9 @@
-pub module Tyrian({ inputs, lib, pkgs, ... }) {
-  import modules [
-    ({ lib, pkgs, inputs, ... } => {
+pub module Tyrian({ lib, pkgs, ... }) {
+  include [
+    ({ lib, pkgs, ... } => {
       imports: [
         let
-          tyrian = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.tyrian;
+          tyrian = input::self.packages.${pkgs.stdenv.hostPlatform.system}.tyrian;
         in lib.nixvim.plugins.mkNeovimPlugin({
           name: "tyrian",
           url: "https://github.com/mbrea-c/nix-dotfiles/tree/master/modules/nixvim/config/plugins/tyrian",
@@ -21,7 +21,7 @@ pub module Tyrian({ inputs, lib, pkgs, ... }) {
   ];
 
   config: let
-    tyrian = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.tyrian;
+    tyrian = input::self.packages.${pkgs.stdenv.hostPlatform.system}.tyrian;
   in {
     plugins.tyrian: {
       enable: true,

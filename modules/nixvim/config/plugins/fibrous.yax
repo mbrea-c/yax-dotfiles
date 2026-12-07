@@ -1,8 +1,6 @@
-pub module Fibrous({ inputs, pkgs, ... }) {
+pub module Fibrous({ pkgs, ... }) {
   config: {
-    extraPlugins: [
-      inputs.fibrous.packages.${pkgs.stdenv.hostPlatform.system}.default.override({ withRustMarkdown: true }),
-    ],
+    extraPlugins: [fibrous.packages.${pkgs.stdenv.hostPlatform.system}.default.override({ withRustMarkdown: true })],
     keymaps: [
       {
         mode: ["n", "x"],

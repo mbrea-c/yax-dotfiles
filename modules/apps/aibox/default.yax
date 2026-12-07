@@ -1,5 +1,5 @@
 pub module Aibox {
-  import modules [
+  include [
     pkg::modules::apps::aibox::codex::AiboxCodex,
     pkg::modules::apps::aibox::kiro::AiboxKiro,
     pkg::modules::apps::aibox::module::AiboxModule,

@@ -1,5 +1,5 @@
 pub module Flatpak {
-  contribute Systems {
+  to Systems {
     config: {
       appstream.enable: true,
       services.flatpak.enable: true,

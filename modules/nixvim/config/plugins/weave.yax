@@ -1,6 +1,6 @@
 pub module Weave({ lib, ... }) {
-  import modules [
-    ({ lib, pkgs, inputs, ... } => {
+  include [
+    ({ lib, pkgs, ... } => {
       imports: [
         lib.nixvim.plugins.mkNeovimPlugin({
           name: "weave",
@@ -8,8 +8,7 @@ pub module Weave({ lib, ... }) {
           maintainers: ["mbrea-c"],
           package: lib.mkOption({
             type: lib.types.package,
-            default: inputs.weave.packages.${pkgs.stdenv.hostPlatform.system}.weave.override(
-              { withRustMarkdown: true }),
+            default: weave.packages.${pkgs.stdenv.hostPlatform.system}.weave.override({ withRustMarkdown: true }),
           }),
           settingsOptions: {
             provider: lib.mkOption({
@@ -75,7 +74,7 @@ pub module Weave({ lib, ... }) {
         key: "<leader><leader><leader>",
         action: "<cmd>Weave<CR>",
         options: { desc: "Toggle chat" },
-      } as Dyn,
+      } as any,
       {
         mode: ["n"],
         key: "<leader><leader>s",

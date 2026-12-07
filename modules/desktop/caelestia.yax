@@ -1,10 +1,10 @@
-pub module Caelestia({ inputs, lib, pkgs, ... }) {
-  import modules [inputs.caelestia-shell.homeManagerModules.default];
+pub module Caelestia({ lib, pkgs, ... }) {
+  include [caelestia-shell.homeManagerModules.default];
 
   config: let
     system = pkgs.stdenv.hostPlatform.system;
-    shellPackages = inputs.caelestia-shell.packages.${system};
-    tyrian = lib.getExe(inputs.self.packages.${system}.tyrian);
+    shellPackages = caelestia-shell.packages.${system};
+    tyrian = lib.getExe(input::self.packages.${system}.tyrian);
     wallpaperHook = pkgs.writeShellScript(
       "tyrian-wallpaper-changed",
       ''
@@ -15,8 +15,7 @@ pub module Caelestia({ inputs, lib, pkgs, ... }) {
         fi
       ''
     );
-    nativeCli = inputs.caelestia-shell.inputs.caelestia-cli.packages.${system}.default.override(
-      { qtctStyle: "Fusion" });
+    nativeCli = caelestia-shell.inputs.caelestia-cli.packages.${system}.default.override({ qtctStyle: "Fusion" });
     cli = nativeCli.overrideAttrs(old => {
       pythonImportsCheck: lib.attrByPath(["pythonImportsCheck"], [], old) ++ ["caelestia.tyrian_bridge"],
       doInstallCheck: pkgs.stdenv.buildPlatform.canExecute(pkgs.stdenv.hostPlatform),

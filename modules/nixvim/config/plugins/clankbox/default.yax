@@ -1,9 +1,9 @@
-pub module Clankbox({ inputs, lib, pkgs, ... }) {
-  import modules [
-    ({ lib, pkgs, inputs, ... } => {
+pub module Clankbox({ lib, pkgs, ... }) {
+  include [
+    ({ lib, pkgs, ... } => {
       imports: [
         let
-          clankbox-plugin = inputs.clankbox.packages.${pkgs.stdenv.hostPlatform.system}.clankbox;
+          clankbox-plugin = clankbox.packages.${pkgs.stdenv.hostPlatform.system}.clankbox;
         in lib.nixvim.plugins.mkNeovimPlugin({
           name: "clankbox",
           url: "https://github.com/mbrea-c/clankbox.nvim",
@@ -29,7 +29,7 @@ pub module Clankbox({ inputs, lib, pkgs, ... }) {
     custom.clankbox.shimPath: lib.mkOption({
       type: lib.types.str,
       readOnly: true,
-      default: "${inputs.clankbox.packages.${pkgs.stdenv.hostPlatform.system}.clankbox}/shim.lua",
+      default: "${clankbox.packages.${pkgs.stdenv.hostPlatform.system}.clankbox}/shim.lua",
       description: lib.concatLines([
         "Store path of the clankbox stdio shim, for passing to an MCP client",
         "as `nvim -l <shimPath>`. Read by the toggleterm AI-CLI keymaps.",

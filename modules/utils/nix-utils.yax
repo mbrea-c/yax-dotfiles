@@ -26,7 +26,7 @@ in {
   compose: (fns, target) => lib.lists.foldr((f, acc, x) => f(acc(x)), x => x, fns, target),
   attrsToList: attrsToList,
   getFiles: getFiles,
-  allFilesInDir: (suffix: String, directory) => getFiles({
+  allFilesInDir: (suffix: str, directory) => getFiles({
     directory: directory,
     mustHaveSuffix: suffix,
   }),

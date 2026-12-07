@@ -1,6 +1,6 @@
 pub module Neominimap {
-  import modules [
-    ({ lib, pkgs, inputs, ... } => {
+  include [
+    ({ lib, pkgs, ... } => {
       imports: [
         lib.nixvim.plugins.mkNeovimPlugin({
           name: "neominimap",
@@ -12,7 +12,7 @@ pub module Neominimap {
           extraConfig: cfg => { globals.neominimap: cfg.settings },
           package: lib.mkOption({
             type: lib.types.package,
-            default: inputs.neominimap.packages.${pkgs.stdenv.hostPlatform.system}.neominimap,
+            default: neominimap.packages.${pkgs.stdenv.hostPlatform.system}.neominimap,
           }),
         }),
       ],

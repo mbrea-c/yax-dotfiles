@@ -21,10 +21,7 @@ import type { Host, User } from pkg::model;
 # ⡁⠁⠀⢤⡅⠀⠀⠐⢱⡄⠀⠀⠙⠋⠠⠑⠀⠑⠄⠘⠀⠀⠴⠁⢠⡒⠖⠉⠉⠉⠉⠉⠉⠉⠉⠷⡄⠃⠡⢷⣵⣄⠠⢴⣬⣱⣰⡱⠈⠉⠉⠉⠛⠛⠛⠛⠉⠉⠉⠉⠐⠦⡀⠀⠀⠀⣼⣀⠀⣇⠀⠀⠈⠐⠀⠀⠂⠉⠀⠀⠀⠀⠀⠈⠩
 # ⡄⠀⠀⠀⠀⡀⠀⠀⠀⠘⠰⠤⠐⠠⣀⠀⠀⠀⢚⡄⠄⠀⢀⡠⠊⠀⠀⠈⠉⠁⠀⠀⠀⠀⠢⡀⡈⠛⠒⢷⠾⠾⠶⠶⠀⠀⠈⢁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠐⠂⠒⠀⠀⠊⠻⣿⣶⣿⠈⡷⠸⡁⠀⠀⡌⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠰
 pub module Gitslayer {
-  import modules [
-    pkg::modules::hosts::proxmox-vm-host::ProxmoxVmHost,
-    pkg::modules::services::forgejo::default::Forgejo,
-  ];
+  include [pkg::modules::hosts::proxmox-vm-host::ProxmoxVmHost, pkg::modules::services::forgejo::default::Forgejo];
 }
 
 pub module Inventory {

@@ -1,6 +1,6 @@
 pub module Perijove({ lib, pkgs, ... }) {
-  import modules [
-    ({ lib, pkgs, inputs, ... } => {
+  include [
+    ({ lib, pkgs, ... } => {
       imports: [
         lib.nixvim.plugins.mkNeovimPlugin({
           name: "perijove",
@@ -8,11 +8,11 @@ pub module Perijove({ lib, pkgs, ... }) {
           maintainers: ["mbrea-c"],
           package: lib.mkOption({
             type: lib.types.package,
-            default: inputs.perijove.packages.${pkgs.stdenv.hostPlatform.system}.perijove.overrideAttrs(old => {
+            default: perijove.packages.${pkgs.stdenv.hostPlatform.system}.perijove.overrideAttrs(old => {
               # Match the standalone and weave dependency variants, preserving
               # any non-Fibrous dependencies provided by the package.
               dependencies: lib.map(
-                plugin => if lib.attrByPath(["pname"], "", plugin) == "fibrous" then inputs.fibrous.packages.${
+                plugin => if lib.attrByPath(["pname"], "", plugin) == "fibrous" then fibrous.packages.${
                   pkgs.stdenv.hostPlatform.system
                 }.default.override({ withRustMarkdown: true }) else plugin,
                 lib.attrByPath(["dependencies"], [], old)

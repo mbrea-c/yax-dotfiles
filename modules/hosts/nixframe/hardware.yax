@@ -1,5 +1,5 @@
-pub module NixframeHardware({ config, inputs, lib, ... }) {
-  import modules [inputs.nixpkgs.outPath + "/nixos/modules/installer/scan/not-detected.nix"];
+pub module NixframeHardware({ config, lib, ... }) {
+  include [nixpkgs.outPath + "/nixos/modules/installer/scan/not-detected.nix"];
 
   config: {
     boot.initrd.availableKernelModules: ["nvme", "xhci_pci", "thunderbolt", "usb_storage", "usbhid", "sd_mod"],

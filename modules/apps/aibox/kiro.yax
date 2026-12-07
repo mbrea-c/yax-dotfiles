@@ -29,7 +29,7 @@ pub module AiboxKiro({ config, lib, pkgs, ... }) {
         { ".kiro/steering/AGENTS.md": lib.mkIf(cfg.context != "", { text: cfg.context }) },
         lib.mapAttrs'((name, source) =>
           lib.nameValuePair(".kiro/skills/${name}", { source: source }), cfg.skills) as Attrs<{
-            source: Path
+            source: path
           }>,
         lib.mapAttrs'(
           (name, agent) => lib.nameValuePair(

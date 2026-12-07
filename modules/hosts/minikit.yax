@@ -1,7 +1,7 @@
 import type { Host, User } from pkg::model;
 
 pub module Minikit {
-  import modules [
+  include [
     pkg::modules::hosts::minikit::hardware::MinikitHardware,
     pkg::modules::hosts::personal-linux-host::PersonalLinuxHost,
   ];

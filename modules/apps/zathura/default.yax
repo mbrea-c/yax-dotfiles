@@ -1,5 +1,5 @@
 pub module Zathura({ config, options, lib, pkgs, ... }) {
-  import modules [pkg::modules::misc::tyrian::Tyrian];
+  include [pkg::modules::misc::tyrian::Tyrian];
 
   config: let
     homePaths = (import pkg/lib/home-paths.yax)(options);

@@ -1,7 +1,7 @@
 # Home Manager declares these as path options and returns strings from their apply functions.
 # Check the merged values once at the boundary with Home Manager.
 options => {
-  configHome: options.xdg.configHome.value as String,
-  stateHome: options.xdg.stateHome.value as String,
-  homeDirectory: options.home.homeDirectory.value as String,
+  configHome: options.xdg.configHome.value as str,
+  stateHome: options.xdg.stateHome.value as str,
+  homeDirectory: options.home.homeDirectory.value as str,
 }
