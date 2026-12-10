@@ -1,4 +1,4 @@
-{
+module Tracy {
   perSystem: { pkgs, system, ... } => {
     packages: {
       tracy: pkgs.callPackage(
@@ -119,3 +119,5 @@
     },
   },
 }
+
+Tracy

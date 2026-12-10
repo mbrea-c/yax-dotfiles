@@ -1,6 +1,6 @@
 import type { Host } from pkg::model;
 
-pub module Forgejo({ config, ... }) params(host: Host) {
+pub module Forgejo params(host: Host) to Systems({ config, ... }) {
   config: let
     cfg = config.services.forgejo;
     srv = cfg.settings.server;

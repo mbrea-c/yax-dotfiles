@@ -1,4 +1,4 @@
-{
+pub module KotlinLsp {
   perSystem: { pkgs, system, ... } => {
     packages: {
       kotlin-lsp: pkgs.callPackage(

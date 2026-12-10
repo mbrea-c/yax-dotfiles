@@ -1,5 +1,5 @@
-pub module RtlSdr({ pkgs, ... }) {
+pub module RtlSdr {
   to Systems { hardware.rtl-sdr.enable: true }
 
-  home.packages: [pkgs.sdrpp],
+  to Homes({ pkgs, ... }) { home.packages: [pkgs.sdrpp] }
 }

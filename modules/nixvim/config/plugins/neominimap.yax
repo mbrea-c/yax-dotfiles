@@ -1,8 +1,9 @@
-pub module Neominimap {
+pub module Neominimap to Editor {
   include [
     ({ lib, pkgs, ... } => {
       imports: [
         lib.nixvim.plugins.mkNeovimPlugin({
+          configLocation: lib.mkAfter("extraConfigLua"),
           name: "neominimap",
           url: "https://github.com/mbrea-c/neominimap.nvim",
           maintainers: ["mbrea-c"],

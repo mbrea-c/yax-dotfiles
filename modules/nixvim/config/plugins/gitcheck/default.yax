@@ -1,4 +1,4 @@
-pub module Gitcheck {
+pub module Gitcheck to Editor {
   include [
     ({ lib, pkgs, ... } => {
       imports: [
@@ -9,6 +9,7 @@ pub module Gitcheck {
             doCheck: false,
           });
         in lib.nixvim.plugins.mkNeovimPlugin({
+          configLocation: lib.mkAfter("extraConfigLua"),
           name: "gitcheck",
           url: "https://github.com/mbrea-c/gitcheck.nvim",
           maintainers: ["mbrea-c"],

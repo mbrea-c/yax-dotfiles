@@ -1,4 +1,4 @@
-pub module Lua({ lib, ... }) {
+pub module Lua to Editor({ lib, ... }) {
   config: let
     directory = ./files;
     files = (import ../../../utils/nix-utils.yax)(lib).allFilesInDir(".lua", directory);
@@ -9,8 +9,8 @@ pub module Lua({ lib, ... }) {
     }):toAttrs() as Attrs<{
       source: path
     }>,
-    extraConfigLuaPre: ./pre.lua:readFile(),
-    extraConfigLua: ./mid.lua:readFile(),
-    extraConfigLuaPost: ./post.lua:readFile(),
+    extraConfigLuaPre: lib.mkAfter(./pre.lua:readFile()),
+    extraConfigLua: lib.mkAfter(./mid.lua:readFile()),
+    extraConfigLuaPost: lib.mkAfter(./post.lua:readFile()),
   },
 }

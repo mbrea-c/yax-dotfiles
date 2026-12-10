@@ -1,4 +1,4 @@
-pub module Gaming({ pkgs, ... }) {
+pub module Gaming {
   include [pkg::modules::apps::amethyst::Amethyst];
 
   to Systems {
@@ -18,5 +18,7 @@ pub module Gaming({ pkgs, ... }) {
     },
   }
 
-  home.packages: [pkgs.heroic.override({ extraPkgs: pkgs => [pkgs.gamescope, pkgs.mangohud] })],
+  to Homes({ pkgs, ... }) {
+    home.packages: [pkgs.heroic.override({ extraPkgs: pkgs => [pkgs.gamescope, pkgs.mangohud] })],
+  }
 }

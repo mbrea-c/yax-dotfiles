@@ -1,4 +1,4 @@
-pub module Prometheus({ config, ... }) {
+pub module Prometheus to Systems({ config, ... }) {
   config: let
     exporterPort = 9925;
     prometheusPort = 9090;

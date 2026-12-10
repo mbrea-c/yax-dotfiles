@@ -1,4 +1,4 @@
-pub module Direnv {
+pub module Direnv to Homes {
   programs.direnv: {
     enable: true,
     enableZshIntegration: true,

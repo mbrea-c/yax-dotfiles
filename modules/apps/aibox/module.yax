@@ -1,4 +1,4 @@
-pub module AiboxModule({ config, lib, ... }) {
+pub module AiboxModule to Homes({ config, lib, ... }) {
   options: {
     aibox: {
       instructions: lib.mkOption({

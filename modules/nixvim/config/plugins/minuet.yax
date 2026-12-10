@@ -1,4 +1,4 @@
-pub module Minuet {
+pub module Minuet to Editor {
   plugins: {
     minuet: {
       enable: true,

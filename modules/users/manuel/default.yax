@@ -1,6 +1,6 @@
 import type { User } from pkg::model;
 
-pub module Manuel({ pkgs, ... }) params(user: User) {
+pub module Manuel params(user: User) {
   include [
     pkg::modules::desktop::hyprland::default::Hyprland,
     pkg::modules::apps::git::Git,
@@ -28,72 +28,73 @@ pub module Manuel({ pkgs, ... }) params(user: User) {
     pkg::modules::apps::swayimg::default::Swayimg,
     pkg::modules::apps::zathura::default::Zathura,
     pkg::modules::scripts::scripts::Scripts,
-    pkg::modules::misc::rtl-sdr::RtlSdr,
   ];
 
-  config: {
-    home.username: user.login,
-    home.homeDirectory: "/home/${user.login}",
-    programs.tyrian.enable: true,
-    home.packages: [
-      pkgs.strawberry,
-      pkgs.chromium,
-      pkgs.thunderbird,
-      pkgs.mpv,
-      pkgs.obs-studio,
-      pkgs.tree,
-      pkgs.zed-editor,
-      pkgs.pavucontrol,
-      pkgs.amdgpu_top,
-      pkgs.mission-center,
-      pkgs.gnome-system-monitor,
-      pkgs.seahorse,
-      pkgs.gcc,
-      pkgs.rustup,
-      pkgs.xrandr,
-      pkgs.python314,
-      pkgs.fastfetch,
-      pkgs.lf,
-      pkgs.yazi,
-      pkgs.trash-cli,
-      pkgs.vulkan-tools,
-      pkgs.brightnessctl,
-      pkgs.ripgrep,
-      pkgs.graphviz,
-      pkgs.libheif,
-      pkgs.typst,
-      pkgs.d-spy,
-      # TODO(upstream): Re-enable when the fix reaches nixos-unstable.
-      # https://github.com/NixOS/nixpkgs/issues/568692
-      # https://github.com/NixOS/nixpkgs/pull/569006
-      # zotero
-      pkgs.neovide,
-      pkgs.teamtype,
-      pkgs.transmission_4-gtk,
-      pkgs.just,
-      # xfce.thunar
-      # xfce.thunar-archive-plugin
-      pkgs.nemo,
-      pkgs.file-roller,
-      pkgs.zip,
-      pkgs.unzip,
-      pkgs.bottom,
-      pkgs.shotman,
-      # ---- Art stuff ----
-      pkgs.blender,
-      pkgs.gimp,
-      pkgs.libresprite,
-      # krita # currently failing to build on unstable
-      pkgs.inkscape,
-    ] ++ [
-      # input::self.packages.${pkgs.stdenv.hostPlatform.system}.tracy
-      blender-autorender.packages.${pkgs.stdenv.hostPlatform.system}.default,
-      yax.packages.${pkgs.stdenv.hostPlatform.system}.default,
-    ],
-    home.sessionPath: ["$HOME/.cargo/bin", "$HOME/scripts"],
-    home.sessionVariables: {
-      NIX_CONFIG_PATH: "$HOME/src/yax-dotfiles",
-      NIXOS_OZONE_WL: "1",
+  to Homes({ pkgs, ... }) {
+    config: {
+      home.username: user.login,
+      home.homeDirectory: "/home/${user.login}",
+      programs.tyrian.enable: true,
+      home.packages: [
+        pkgs.strawberry,
+        pkgs.chromium,
+        pkgs.thunderbird,
+        pkgs.mpv,
+        pkgs.obs-studio,
+        pkgs.tree,
+        pkgs.zed-editor,
+        pkgs.pavucontrol,
+        pkgs.amdgpu_top,
+        pkgs.mission-center,
+        pkgs.gnome-system-monitor,
+        pkgs.seahorse,
+        pkgs.gcc,
+        pkgs.rustup,
+        pkgs.xrandr,
+        pkgs.python314,
+        pkgs.fastfetch,
+        pkgs.lf,
+        pkgs.yazi,
+        pkgs.trash-cli,
+        pkgs.vulkan-tools,
+        pkgs.brightnessctl,
+        pkgs.ripgrep,
+        pkgs.graphviz,
+        pkgs.libheif,
+        pkgs.typst,
+        pkgs.d-spy,
+        # TODO(upstream): Re-enable when the fix reaches nixos-unstable.
+        # https://github.com/NixOS/nixpkgs/issues/568692
+        # https://github.com/NixOS/nixpkgs/pull/569006
+        # zotero
+        pkgs.neovide,
+        pkgs.teamtype,
+        pkgs.transmission_4-gtk,
+        pkgs.just,
+        # xfce.thunar
+        # xfce.thunar-archive-plugin
+        pkgs.nemo,
+        pkgs.file-roller,
+        pkgs.zip,
+        pkgs.unzip,
+        pkgs.bottom,
+        pkgs.shotman,
+        # ---- Art stuff ----
+        pkgs.blender,
+        pkgs.gimp,
+        pkgs.libresprite,
+        # krita # currently failing to build on unstable
+        pkgs.inkscape,
+      ] ++ [
+        # input::self.packages.${pkgs.stdenv.hostPlatform.system}.tracy
+        blender-autorender.packages.${pkgs.stdenv.hostPlatform.system}.default,
+        yax.packages.${pkgs.stdenv.hostPlatform.system}.default,
+      ],
+      home.sessionPath: ["$HOME/.cargo/bin", "$HOME/scripts"],
+      home.sessionVariables: {
+        NIX_CONFIG_PATH: "$HOME/src/yax-dotfiles",
+        NIXOS_OZONE_WL: "1",
+      },
     },
-  },
+  }
 }

@@ -1,4 +1,4 @@
-pub module MinikitHardware({ config, lib, ... }) {
+pub module MinikitHardware to Systems({ config, lib, ... }) {
   include [nixpkgs.outPath + "/nixos/modules/installer/scan/not-detected.nix"];
 
   config: {

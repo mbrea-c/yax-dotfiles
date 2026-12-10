@@ -1,4 +1,4 @@
-pub module Xdg {
+pub module Xdg to Homes {
   xdg: {
     portal.config.common.default: "*",
     enable: true,

@@ -1,4 +1,4 @@
-pub module Discord({ pkgs, ... }) {
+pub module Discord to Homes({ pkgs, ... }) {
   config: {
     xdg.desktopEntries: {
       discord: {

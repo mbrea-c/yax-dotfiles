@@ -1,1 +1,1 @@
-pub module Direnv { plugins: { direnv: { enable: true } } }
+pub module Direnv to Editor { plugins: { direnv: { enable: true } } }

@@ -1,4 +1,4 @@
-pub module Treesitter({ config, pkgs, ... }) {
+pub module Treesitter to Editor({ config, pkgs, ... }) {
   config: {
     plugins: {
       treesitter: {

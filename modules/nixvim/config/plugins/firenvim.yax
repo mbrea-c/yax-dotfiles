@@ -1,1 +1,1 @@
-pub module Firenvim { plugins.firenvim: { enable: true } }
+pub module Firenvim to Editor { plugins.firenvim: { enable: true } }

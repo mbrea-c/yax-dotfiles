@@ -1,27 +1,29 @@
-pub module Zathura({ config, options, lib, pkgs, ... }) {
+pub module Zathura {
   include [pkg::modules::misc::tyrian::Tyrian];
 
-  config: let
-    homePaths = (import pkg/lib/home-paths.yax)(options);
-    color = config.lib.tyrian.color;
-    python = pkgs.python3.withPackages(ps => [ps.dbus-python]);
-  in {
-    programs.zathura: {
-      enable: true,
-      extraConfig: lib.mkIf(config.programs.tyrian.enable, "include tyrian"),
+  to Homes({ config, options, lib, pkgs, ... }) {
+    config: let
+      homePaths = (import pkg/lib/home-paths.yax)(options);
+      color = config.lib.tyrian.color;
+      python = pkgs.python3.withPackages(ps => [ps.dbus-python]);
+    in {
+      programs.zathura: {
+        enable: true,
+        extraConfig: lib.mkIf(config.programs.tyrian.enable, "include tyrian"),
+      },
+      programs.tyrian.config.targets.zathura: {
+        path: "${homePaths.configHome}/zathura/tyrian",
+        text: lib.generators.toKeyValue(
+          { mkKeyValue: (k, v) => ''set ${k} "${v}"'' },
+          {
+            default-bg: color("background"),
+            default-fg: color("foreground"),
+            recolor-lightcolor: color("background"),
+            recolor-darkcolor: color("foreground"),
+          }
+        ),
+        onChange: ["${python}/bin/python3", "${./reload.py}"],
+      },
     },
-    programs.tyrian.config.targets.zathura: {
-      path: "${homePaths.configHome}/zathura/tyrian",
-      text: lib.generators.toKeyValue(
-        { mkKeyValue: (k, v) => ''set ${k} "${v}"'' },
-        {
-          default-bg: color("background"),
-          default-fg: color("foreground"),
-          recolor-lightcolor: color("background"),
-          recolor-darkcolor: color("foreground"),
-        }
-      ),
-      onChange: ["${python}/bin/python3", "${./reload.py}"],
-    },
-  },
+  }
 }

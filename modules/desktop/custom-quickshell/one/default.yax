@@ -1,4 +1,4 @@
-pub module QuickshellOne({ pkgs, ... }) {
+pub module QuickshellOne to Homes({ pkgs, ... }) {
   config: {
     xdg.configFile: {
       "quickshell": {

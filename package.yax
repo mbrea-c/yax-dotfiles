@@ -81,30 +81,24 @@ pub recursive namespace modules;
   },
   # ----------------------------------------------------------------------------
   outputs: inputs => let
+    editors = nixpkgs.lib.evalModules({ modules: [pkg::modules::nixvim::nixvim-config::NixvimConfig] }).config.editors;
     fleet = nixpkgs.lib.evalModules({ modules: [pkg::fleet::Fleet] });
   in inputs.flake-parts.lib.mkFlake(
     { inputs: inputs },
     {
-      systems: ["x86_64-linux", "aarch64-darwin"],
-      imports: [./modules/pkgs/kotlin-lsp.nix, ./modules/pkgs/tyrian.nix, ./modules/vm.nix, ./modules/debug.nix],
+      systems: builtins.attrNames(editors),
+      imports: [
+        pkg::modules::pkgs::kotlin-lsp::KotlinLsp,
+        pkg::modules::pkgs::tyrian::TyrianPackages,
+        pkg::modules::vm::Vm,
+        pkg::modules::debug::AspectDag,
+      ],
       flake.nixosConfigurations: fleet.config.systems,
-      flake.homeManagerModules.tyrian: pkg::modules::misc::tyrian::Tyrian,
-      flake.packages.x86_64-linux.nixvim: evalModulesWith(
-        import ./lib/nixvim.nix,
-        {
-          system: "x86_64-linux",
-          inputs: inputs,
-          modules: [pkg::modules::nixvim::nixvim-config::NixvimConfig],
-        }
-      ) as Package,
-      flake.packages.aarch64-darwin.nixvim: evalModulesWith(
-        import ./lib/nixvim.nix,
-        {
-          system: "aarch64-darwin",
-          inputs: inputs,
-          modules: [pkg::modules::nixvim::nixvim-config::NixvimConfig],
-        }
-      ) as Package,
+      flake.homeManagerModules.tyrian: pkg::modules::misc::tyrian::HomeManagerModule,
+      perSystem: { system, ... } => {
+        packages.nixvim: nixvim.legacyPackages.${system}.makeNixvimWithModule(
+          { module: editors.${system}.modules }) as Package,
+      },
     }
   ),
 }

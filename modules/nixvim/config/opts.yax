@@ -1,4 +1,4 @@
-pub module Opts {
+pub module Opts to Editor({ lib, ... }) {
   config: {
     globals: {
       mapleader: ";",
@@ -54,12 +54,12 @@ pub module Opts {
       timeoutlen: 500,
       guifont: "monospace:h11",
     },
-    extraConfigLuaPre: # lua
+    extraConfigLuaPre: lib.mkAfter( # lua
     ''
       vim.diagnostic.config({ 
         virtual_text = false,
         virtual_lines = false,
       })
-    '',
+    ''),
   },
 }

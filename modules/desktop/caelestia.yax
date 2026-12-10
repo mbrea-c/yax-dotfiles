@@ -1,4 +1,4 @@
-pub module Caelestia({ lib, pkgs, ... }) {
+pub module Caelestia to Homes({ lib, pkgs, ... }) {
   include [caelestia-shell.homeManagerModules.default];
 
   config: let

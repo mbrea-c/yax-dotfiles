@@ -1,4 +1,4 @@
-pub module QemuGuest {
+pub module QemuGuest to Systems {
   config: {
     services.qemuGuest.enable: true,
     boot.initrd.availableKernelModules: [

@@ -1,1 +1,1 @@
-pub module Teamtype { plugins: { teamtype: { enable: true } } }
+pub module Teamtype to Editor { plugins: { teamtype: { enable: true } } }

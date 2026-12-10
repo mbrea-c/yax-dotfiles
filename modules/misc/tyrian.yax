@@ -1,4 +1,8 @@
-pub module Tyrian({ config, options, lib, pkgs, ... }) {
+pub module Tyrian to Homes {
+  include [HomeManagerModule];
+}
+
+pub module HomeManagerModule({ config, options, lib, pkgs, ... }) {
   options: {
     programs.tyrian: {
       enable: lib.mkEnableOption("Tyrian palette management"),

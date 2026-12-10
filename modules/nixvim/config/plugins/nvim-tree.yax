@@ -1,4 +1,4 @@
-pub module NvimTree {
+pub module NvimTree to Editor {
   plugins: {
     nvim-tree: {
       enable: true,

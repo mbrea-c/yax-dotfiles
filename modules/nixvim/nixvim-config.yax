@@ -1,22 +1,58 @@
-pub module NixvimConfig({ config, lib, ... }) {
+import type { Value } from input::std::options;
+
+struct Platform {
+  name: str,
+  entrypoint: Module,
+}
+
+pub module NixvimConfig {
+  param(platform: Platform)
+    from [
+      Platform {
+        name: "x86_64-linux",
+        entrypoint: module({ lib, ... }) { nixpkgs.pkgs: lib.mkDefault(nixpkgs.legacyPackages.x86_64-linux) },
+      },
+      Platform {
+        name: "aarch64-darwin",
+        entrypoint: module({ lib, ... }) { nixpkgs.pkgs: lib.mkDefault(nixpkgs.legacyPackages.aarch64-darwin) },
+      },
+    ]
+    entrypoint EditorFeatures;
+
+  family Editor requires { platform } {
+    path: editors[platform.name],
+    entrypoint: platform.entrypoint,
+    # Check the same modules that the standalone Nixvim constructor will package.
+    evaluate: args => {
+      options: nixvim.lib.evalNixvim(args).options,
+      modules: args.modules,
+    },
+  }
+
+  options: { editors: Value<Attrs<any>> {} },
+}
+
+module EditorFeatures {
   include from pkg::modules::nixvim::config;
 
-  config: {
-    extraConfigLuaPre: /* lua */
-    ''
-      vim.lsp.handlers["textDocument/hover"] = vim.lsp.with(vim.lsp.handlers.hover, {border = ${lib.nixvim.lua.toLuaObject(config.nixvim-conf.border)}})
-      vim.lsp.handlers["textDocument/signatureHelp"] = vim.lsp.with(vim.lsp.handlers.signature_help, {border = ${lib.nixvim.lua.toLuaObject(config.nixvim-conf.border)}})
-
-      vim.g.neovide_floating_blur_amount_x = 5.0
-      vim.g.neovide_floating_blur_amount_y = 5.0
-    '',
-    extraFiles: {
-      "lua/nix-config.lua".text: # lua
+  to Editor({ config, lib, ... }) {
+    config: {
+      extraConfigLuaPre: lib.mkAfter( /* lua */
       ''
-        local M = {}
-        M.ignored_servers = ${lib.nixvim.lua.toLuaObject(config.nixvim-conf.lsp-format-filter)}
-        return M
-      '',
+        vim.lsp.handlers["textDocument/hover"] = vim.lsp.with(vim.lsp.handlers.hover, {border = ${lib.nixvim.lua.toLuaObject(config.nixvim-conf.border)}})
+        vim.lsp.handlers["textDocument/signatureHelp"] = vim.lsp.with(vim.lsp.handlers.signature_help, {border = ${lib.nixvim.lua.toLuaObject(config.nixvim-conf.border)}})
+
+        vim.g.neovide_floating_blur_amount_x = 5.0
+        vim.g.neovide_floating_blur_amount_y = 5.0
+      ''),
+      extraFiles: {
+        "lua/nix-config.lua".text: # lua
+        ''
+          local M = {}
+          M.ignored_servers = ${lib.nixvim.lua.toLuaObject(config.nixvim-conf.lsp-format-filter)}
+          return M
+        '',
+      },
     },
-  },
+  }
 }

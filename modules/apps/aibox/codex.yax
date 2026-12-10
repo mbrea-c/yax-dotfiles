@@ -1,4 +1,4 @@
-pub module AiboxCodex({ config, options, lib, pkgs, ... }) {
+pub module AiboxCodex to Homes({ config, options, lib, pkgs, ... }) {
   options: {
     programs.codex.agents: lib.mkOption({
       type: lib.types.attrsOf((pkgs.formats.toml({})).type),

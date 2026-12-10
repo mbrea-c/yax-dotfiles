@@ -1,8 +1,8 @@
-pub module HighlightUnderCursor {
+pub module HighlightUnderCursor to Editor({ lib, ... }) {
   config: let
     augroup = "HighlightSymbolUnderCursor";
   in {
-    autoCmd: [
+    autoCmd: lib.mkAfter([
       {
         # TODO: should this be per-buffer?
         group: augroup,
@@ -51,7 +51,7 @@ pub module HighlightUnderCursor {
           '',
         },
       },
-    ],
+    ]),
     autoGroups: { HighlightSymbolUnderCursor.clear: true },
   },
 }

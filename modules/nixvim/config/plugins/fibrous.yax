@@ -1,4 +1,4 @@
-pub module Fibrous({ pkgs, ... }) {
+pub module Fibrous to Editor({ pkgs, ... }) {
   config: {
     extraPlugins: [fibrous.packages.${pkgs.stdenv.hostPlatform.system}.default.override({ withRustMarkdown: true })],
     keymaps: [

@@ -1,4 +1,4 @@
-pub module AiboxKiro({ config, lib, pkgs, ... }) {
+pub module AiboxKiro to Homes({ config, lib, pkgs, ... }) {
   options: {
     programs.kiro-cli: {
       context: lib.mkOption({

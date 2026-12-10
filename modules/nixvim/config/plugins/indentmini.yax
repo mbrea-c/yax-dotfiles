@@ -1,8 +1,9 @@
-pub module Indentmini {
+pub module Indentmini to Editor {
   include [
     ({ lib, pkgs, ... } => {
       imports: [
         lib.nixvim.plugins.mkNeovimPlugin({
+          configLocation: lib.mkAfter("extraConfigLua"),
           name: "indentmini",
           url: "https://github.com/nvimdev/indentmini.nvim",
           maintainers: ["mbrea-c"],

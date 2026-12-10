@@ -1,4 +1,4 @@
-pub module Keymap({ config, lib, ... }) {
+pub module Keymap to Editor({ config, lib, ... }) {
   config: {
     keymaps: [
       {

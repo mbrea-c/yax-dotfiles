@@ -1,4 +1,4 @@
-pub module Opencode {
+pub module Opencode to Homes {
   programs.opencode: {
     enable: true,
     settings: { permission: { "*": "ask" } },

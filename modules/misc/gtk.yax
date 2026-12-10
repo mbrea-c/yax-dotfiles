@@ -1,4 +1,4 @@
-pub module Gtk({ pkgs, ... }) {
+pub module Gtk to Homes({ pkgs, ... }) {
   config: {
     gtk: {
       enable: true,

@@ -1,4 +1,4 @@
-pub module Gammastep({ pkgs, ... }) {
+pub module Gammastep to Homes({ pkgs, ... }) {
   config: let
     make-srv = { desc, exec, ... } => (import ../../utils/systemd.yax).make-session-service({
       target: "hyprland-session.target",

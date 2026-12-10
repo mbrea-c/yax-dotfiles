@@ -5,5 +5,5 @@ pub module Aibox {
     pkg::modules::apps::aibox::module::AiboxModule,
   ];
 
-  aibox: { instructions: ./instructions/WEAVE.md:readFile() },
+  to Homes { aibox: { instructions: ./instructions/WEAVE.md:readFile() } }
 }

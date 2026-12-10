@@ -1,4 +1,4 @@
-pub module Git {
+pub module Git to Homes {
   programs.git: {
     enable: true,
     settings: {

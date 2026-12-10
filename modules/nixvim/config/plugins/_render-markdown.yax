@@ -1,4 +1,4 @@
-pub module RenderMarkdown({ pkgs, ... }) {
+pub module RenderMarkdown to Editor({ pkgs, ... }) {
   config: {
     plugins: {
       render-markdown: {

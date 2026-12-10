@@ -1,1 +1,1 @@
-pub module LzN { plugins: { lz-n: { enable: true } } }
+pub module LzN to Editor { plugins: { lz-n: { enable: true } } }

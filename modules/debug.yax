@@ -1,4 +1,4 @@
-{ inputs, lib, ... } => {
+pub module AspectDag({ inputs, lib, ... }) {
   perSystem: { pkgs, system, ... } => let
     systems = inputs.self.nixosConfigurations;
     hosts = lib.filterAttrs((_, host) => host.pkgs.stdenv.hostPlatform.system == system, systems);

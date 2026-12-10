@@ -1,4 +1,4 @@
-pub module Codecompanion({ config, ... }) {
+pub module Codecompanion to Editor({ config, ... }) {
   config: let
     quen3b-adapter = {
       name: "ollama",

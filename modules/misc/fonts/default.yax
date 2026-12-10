@@ -1,4 +1,4 @@
-pub module Fonts({ pkgs, ... }) {
+pub module Fonts to Homes({ pkgs, ... }) {
   config: {
     home.packages: [
       pkgs.font-awesome,

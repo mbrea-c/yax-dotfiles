@@ -1,4 +1,4 @@
-pub module FormatOnSave {
+pub module FormatOnSave to Editor({ lib, ... }) {
   config: let
     augroupEnabler = "FormatOnSaveForFiletypesEnabler";
     augroupFormatter = "FormatOnSaveForFiletypesFormatter";
@@ -21,7 +21,7 @@ pub module FormatOnSave {
       pattern: [filetype],
     };
   in {
-    autoCmd: ["nix", "rust", "toml"]:map(f => setFormatOnSaveForFiletype({ filetype: f })),
+    autoCmd: lib.mkAfter(["nix", "rust", "toml"]:map(f => setFormatOnSaveForFiletype({ filetype: f }))),
     autoGroups: {
       FormatOnSaveForFiletypesEnabler.clear: true,
       FormatOnSaveForFiletypesFormatter.clear: true,

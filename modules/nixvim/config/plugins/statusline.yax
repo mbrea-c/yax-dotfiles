@@ -1,4 +1,4 @@
-pub module Statusline {
+pub module Statusline to Editor {
   config: {
     plugins.mini.modules.statusline: {
       use_icons: true,

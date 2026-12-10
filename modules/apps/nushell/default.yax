@@ -1,4 +1,4 @@
-pub module Nushell {
+pub module Nushell to Homes {
   programs.nushell: {
     enable: true,
     loadSessionVariables: true,

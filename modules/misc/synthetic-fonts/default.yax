@@ -1,4 +1,4 @@
-pub module SyntheticFonts({ config, lib, pkgs, ... }) {
+pub module SyntheticFonts to Homes({ config, lib, pkgs, ... }) {
   options: {
     fonts.syntheticFamilies: let
       faceOption = slot => lib.mkOption({

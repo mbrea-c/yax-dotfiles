@@ -1,58 +1,60 @@
-pub module Alacritty({ config, options, lib, ... }) {
+pub module Alacritty {
   include [pkg::modules::misc::tyrian::Tyrian];
 
-  config: let
-    homePaths = (import pkg/lib/home-paths.yax)(options);
-    color = config.lib.tyrian.color;
-    path = "${homePaths.configHome}/alacritty/tyrian.toml";
-    colors = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
-    ansi = offset => lib.concatStringsSep(
-      "\n",
-      lib.imap0((i, name) => ''${name} = "${color("ansi.${(offset + i):toString()}")}"'', colors)
-    );
-    esc = ''"\u001b"'':fromJSON();
-  in {
-    programs.tyrian.config.targets.alacritty: {
-      path: path,
-      text: ''
-        [colors.primary]
-        background = "${color("background")}"
-        foreground = "${color("foreground")}"
+  to Homes({ config, options, lib, ... }) {
+    config: let
+      homePaths = (import pkg/lib/home-paths.yax)(options);
+      color = config.lib.tyrian.color;
+      path = "${homePaths.configHome}/alacritty/tyrian.toml";
+      colors = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+      ansi = offset => lib.concatStringsSep(
+        "\n",
+        lib.imap0((i, name) => ''${name} = "${color("ansi.${(offset + i):toString()}")}"'', colors)
+      );
+      esc = ''"\u001b"'':fromJSON();
+    in {
+      programs.tyrian.config.targets.alacritty: {
+        path: path,
+        text: ''
+          [colors.primary]
+          background = "${color("background")}"
+          foreground = "${color("foreground")}"
 
-        [colors.cursor]
-        text = "${color("background")}"
-        cursor = "${color("foreground")}"
+          [colors.cursor]
+          text = "${color("background")}"
+          cursor = "${color("foreground")}"
 
-        [colors.normal]
-        ${ansi(0)}
+          [colors.normal]
+          ${ansi(0)}
 
-        [colors.bright]
-        ${ansi(8)}
-      '',
-    },
-    programs.alacritty: {
-      enable: true,
-      settings: {
-        # Ctrl+punctuation has no legacy byte encoding, and the handshake
-        # tmux uses to request extended keys (xterm modifyOtherKeys) is the
-        # one protocol alacritty doesn't speak (it only knows kitty's).
-        # Emit the kitty CSI-u code ourselves; tmux and nvim both parse it
-        # unconditionally on input. 46 = codepoint of '.', 5 = Ctrl.
-        keyboard.bindings: [
-          {
-            key: ".",
-            mods: "Control",
-            chars: "${esc}[46;5u",
+          [colors.bright]
+          ${ansi(8)}
+        '',
+      },
+      programs.alacritty: {
+        enable: true,
+        settings: {
+          # Ctrl+punctuation has no legacy byte encoding, and the handshake
+          # tmux uses to request extended keys (xterm modifyOtherKeys) is the
+          # one protocol alacritty doesn't speak (it only knows kitty's).
+          # Emit the kitty CSI-u code ourselves; tmux and nvim both parse it
+          # unconditionally on input. 46 = codepoint of '.', 5 = Ctrl.
+          keyboard.bindings: [
+            {
+              key: ".",
+              mods: "Control",
+              chars: "${esc}[46;5u",
+            },
+          ],
+          font: {
+            size: 11,
+            bold.style: "Extrabold",
+            bold_italic.style: "Extrabold Italic",
+            italic.style: "Italic",
           },
-        ],
-        font: {
-          size: 11,
-          bold.style: "Extrabold",
-          bold_italic.style: "Extrabold Italic",
-          italic.style: "Italic",
+          general.import: lib.mkIf(config.programs.tyrian.enable, [path]),
         },
-        general.import: lib.mkIf(config.programs.tyrian.enable, [path]),
       },
     },
-  },
+  }
 }

@@ -8,16 +8,12 @@ pub module Login params(user: User) to Systems {
 }
 
 pub module Desktop params(user: User) {
-  include [Login];
+  include [Login, pkg::modules::misc::rtl-sdr::RtlSdr, pkg::modules::users::manuel::default::Manuel];
 
   to Systems {
     users.users[user.login]: {
       extraGroups: ["wheel", "networkmanager", "video", "input", "audio", "libirtd", "plugdev"],
     },
-  }
-
-  to Homes {
-    include [pkg::modules::users::manuel::default::Manuel];
   }
 }
 

@@ -1,8 +1,9 @@
-pub module Weave({ lib, ... }) {
+pub module Weave to Editor({ lib, ... }) {
   include [
     ({ lib, pkgs, ... } => {
       imports: [
         lib.nixvim.plugins.mkNeovimPlugin({
+          configLocation: lib.mkAfter("extraConfigLua"),
           name: "weave",
           url: "https://github.com/mbrea-c/weave.nvim",
           maintainers: ["mbrea-c"],

@@ -11,7 +11,8 @@ pub module Fleet({ config, ... }) {
   ];
 
   param(host: Host)
-    from config.inventory;
+    from config.inventory
+    entrypoint host.entrypoint;
 
   param(user: User)
     requires { host }
@@ -20,7 +21,6 @@ pub module Fleet({ config, ... }) {
 
   family Systems requires { host } {
     path: systems[host.hostName],
-    entrypoint: host.entrypoint,
     evaluate: args => nixpkgs.lib.nixosSystem({
       system: "x86_64-linux",
       modules: args.modules,

@@ -1,4 +1,4 @@
-pub module Neovide {
+pub module Neovide to Homes {
   programs.neovide: {
     enable: true,
     settings: {

@@ -1,4 +1,4 @@
-pub module Lsp({ config, lib, pkgs, ... }) {
+pub module Lsp to Editor({ config, lib, pkgs, ... }) {
   config: {
     filetype.extension.yax: "yax",
     nixvim-conf.lsp-format-filter: [
@@ -146,7 +146,7 @@ pub module Lsp({ config, lib, pkgs, ... }) {
         key: "<leader>rme",
       },
     ],
-    extraConfigLuaPre: /* lua */
+    extraConfigLuaPre: lib.mkAfter( /* lua */
     ''
       function expand_macro_rust()
         local params = vim.lsp.util.make_position_params()
@@ -180,6 +180,6 @@ pub module Lsp({ config, lib, pkgs, ... }) {
           end
         end)
       end
-    '',
+    ''),
   },
 }

@@ -1,4 +1,4 @@
-pub module Amethyst({ pkgs, ... }) {
+pub module Amethyst to Homes({ pkgs, ... }) {
   config: let
     amethystModManager = let
       pname = "amethyst-mod-manager";

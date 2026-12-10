@@ -1,4 +1,4 @@
-pub module Firefox({ options, pkgs, ... }) {
+pub module Firefox to Homes({ options, pkgs, ... }) {
   config: let
     homePaths = (import pkg/lib/home-paths.yax)(options);
   in {

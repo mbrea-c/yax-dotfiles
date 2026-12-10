@@ -1,4 +1,4 @@
-pub module NetworkManager({ pkgs, ... }) {
+pub module NetworkManager to Systems({ pkgs, ... }) {
   networking.networkmanager: {
     enable: true,
     plugins: [pkgs.networkmanager-openvpn],

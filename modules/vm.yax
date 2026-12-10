@@ -1,14 +1,16 @@
-{ inputs, ... } => let
-  host = inputs.self.nixosConfigurations.nixframe.config;
-  packages = { lib, pkgs, system, ... } => lib.optionalAttrs(
-    system == "x86_64-linux",
-    {
-      packages.vm: pkgs.writeShellApplication({
-        name: "vm",
-        text: ''
-          ${host.system.build.vm}/bin/run-${host.networking.hostName}-vm "$@"
-        '',
-      }),
-    }
-  );
-in { perSystem: packages }
+pub module Vm({ inputs, ... }) {
+  config: let
+    host = inputs.self.nixosConfigurations.nixframe.config;
+    packages = { lib, pkgs, system, ... } => lib.optionalAttrs(
+      system == "x86_64-linux",
+      {
+        packages.vm: pkgs.writeShellApplication({
+          name: "vm",
+          text: ''
+            ${host.system.build.vm}/bin/run-${host.networking.hostName}-vm "$@"
+          '',
+        }),
+      }
+    );
+  in { perSystem: packages },
+}

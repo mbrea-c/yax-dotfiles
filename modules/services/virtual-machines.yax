@@ -9,10 +9,12 @@ pub module VirtualMachines {
     },
   }
 
-  dconf.settings: {
-    "org/virt-manager/virt-manager/connections": {
-      autoconnect: ["qemu:///system"],
-      uris: ["qemu:///system"],
+  to Homes {
+    dconf.settings: {
+      "org/virt-manager/virt-manager/connections": {
+        autoconnect: ["qemu:///system"],
+        uris: ["qemu:///system"],
+      },
     },
-  },
+  }
 }

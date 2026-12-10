@@ -1,4 +1,4 @@
-pub module Toggleterm({ config, ... }) {
+pub module Toggleterm to Editor({ config, lib, ... }) {
   config: {
     plugins: {
       toggleterm: {
@@ -6,7 +6,7 @@ pub module Toggleterm({ config, ... }) {
         settings: { shade_terminals: false },
       },
     },
-    extraConfigLua: # lua
+    extraConfigLua: lib.mkAfter( # lua
     ''
       -- Toggle a named, persistent AI-CLI terminal. The cmd runs once on
       -- first open; later toggles just show/hide the same session. Spawned
@@ -25,7 +25,7 @@ pub module Toggleterm({ config, ... }) {
         end
         __ai_terms[name]:toggle()
       end
-    '',
+    ''),
     keymaps: [
       {
         key: "<C-t>",

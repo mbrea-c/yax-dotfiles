@@ -1,4 +1,4 @@
-pub module TabstopPerFiletype({ lib, ... }) {
+pub module TabstopPerFiletype to Editor({ lib, ... }) {
   config: let
     augroup = "TabstopForFiletypes";
     setTabstopForFiletypes = { filetypes } => lib.attrsets.mapAttrsToList(
@@ -18,7 +18,7 @@ pub module TabstopPerFiletype({ lib, ... }) {
       filetypes
     );
   in {
-    autoCmd: setTabstopForFiletypes({
+    autoCmd: lib.mkAfter(setTabstopForFiletypes({
       filetypes: {
         java: 4,
         solidity: 4,
@@ -36,7 +36,7 @@ pub module TabstopPerFiletype({ lib, ... }) {
         cpp: 4,
         nix: 2,
       },
-    }),
+    })),
     autoGroups: { TabstopForFiletypes.clear: true },
   },
 }

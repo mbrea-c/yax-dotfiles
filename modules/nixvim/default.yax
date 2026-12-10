@@ -1,4 +1,4 @@
-pub module Nixvim({ lib, pkgs, ... }) {
+pub module Nixvim to Homes({ lib, pkgs, ... }) {
   config: let
     editor = input::self.packages.${pkgs.stdenv.hostPlatform.system}.nixvim;
     env = { EDITOR: "${editor}/bin/nvim" };

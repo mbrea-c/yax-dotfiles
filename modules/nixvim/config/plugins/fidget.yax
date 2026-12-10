@@ -1,4 +1,4 @@
-pub module Fidget {
+pub module Fidget to Editor {
   plugins.fidget: {
     enable: true,
     settings: {

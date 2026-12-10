@@ -1,1 +1,1 @@
-pub module Diffview { plugins: { diffview: { enable: true } } }
+pub module Diffview to Editor { plugins: { diffview: { enable: true } } }

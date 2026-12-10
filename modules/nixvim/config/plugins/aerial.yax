@@ -1,4 +1,4 @@
-pub module Aerial({ config, lib, ... }) {
+pub module Aerial to Editor({ config, lib, ... }) {
   plugins: {
     aerial: {
       enable: true,

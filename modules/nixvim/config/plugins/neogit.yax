@@ -1,4 +1,4 @@
-pub module Neogit {
+pub module Neogit to Editor {
   config: {
     plugins: { neogit: { enable: true } },
     keymaps: [

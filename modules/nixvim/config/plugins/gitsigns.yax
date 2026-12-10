@@ -1,4 +1,4 @@
-pub module Gitsigns {
+pub module Gitsigns to Editor {
   plugins: {
     gitsigns: {
       enable: true,

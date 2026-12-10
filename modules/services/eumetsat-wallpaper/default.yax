@@ -1,4 +1,4 @@
-pub module EumetsatWallpaper({ config, lib, pkgs, ... }) {
+pub module EumetsatWallpaper to Homes({ config, lib, pkgs, ... }) {
   config: let
     updateWallpaper = pkgs.writeShellApplication({
       name: "eumetsat-wallpaper-update",

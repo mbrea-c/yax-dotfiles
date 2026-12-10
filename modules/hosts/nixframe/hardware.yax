@@ -1,4 +1,4 @@
-pub module NixframeHardware({ config, lib, ... }) {
+pub module NixframeHardware to Systems({ config, lib, ... }) {
   include [nixpkgs.outPath + "/nixos/modules/installer/scan/not-detected.nix"];
 
   config: {

@@ -1,4 +1,4 @@
-pub module Mini {
+pub module Mini to Editor {
   plugins: {
     mini: {
       enable: true,

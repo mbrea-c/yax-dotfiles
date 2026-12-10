@@ -1,7 +1,7 @@
-pub module Tabby({ pkgs, ... }) {
+pub module Tabby to Editor({ lib, pkgs, ... }) {
   config: {
     opts: { showtabline: 2 },
     extraPlugins: [{ plugin: pkgs.vimPlugins.tabby-nvim }],
-    extraConfigLua: ./tabby.lua:readFile(),
+    extraConfigLua: lib.mkAfter(./tabby.lua:readFile()),
   },
 }

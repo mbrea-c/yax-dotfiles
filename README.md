@@ -25,11 +25,11 @@ a development binary, run `YAX=/path/to/target/debug/yax ./yax flake-ref`.
 
 `fleet.yax` declares one host row per inventory entry and one user row per login on that host. Each user selects a module that contributes their NixOS account. The two personal machines also enable the Homes family for Manuel. The servers create the login with Home Manager disabled for that row.
 
-`pub recursive namespace modules;` gives each public declaration a namespace based on its file. For example, `modules/misc/rtl-sdr.yax` declares `RtlSdr`. A user entrypoint can import `pkg::modules::misc::rtl-sdr::RtlSdr` to install SDR++ for that user and enable RTL-SDR hardware on the host.
+Host and user entrypoints select features with `include`. The feature declares where its settings go. For example, `Desktop` includes `RtlSdr` once. Its `to Systems` block enables the radio hardware, and its `to Homes` block installs SDR++ for that user. A single-destination feature can use the shorthand `pub module Direnv to Homes { … }`. Bind `config`, `pkgs`, and other destination arguments on the `to` clause.
 
-Nixvim imports the public configuration modules under `modules/nixvim/config/` with `include from`. Each Yax module reads its package dependencies by name. NixOS and Home Manager supply the destination’s `config` and `pkgs`. A leading underscore excludes a file from discovery, as in `_codecompanion.yax`.
+Nixvim features use `to Editor`. `NixvimConfig` includes the public modules under `modules/nixvim/config/` and declares the Linux and Darwin package sets. Yax checks the editor options in each platform’s context. Flake-parts publishes the resulting `packages.<system>.nixvim`, which is also the package installed in the home. A leading underscore excludes a file from discovery, as in `_codecompanion.yax`.
 
-The standalone Nixvim package and the home module use the same editor configuration. The three Nix files serve specific interfaces. `lib/option-types.nix` describes foreign option types, `lib/nixvim.nix` adapts the upstream package constructor, and `modules/utils/_nix-utils-native.nix` imports factories discovered at runtime. Run `./yax check` to check the composed package.
+`homeManagerModules.tyrian` exposes an ordinary Home Manager module to other flakes. `lib/option-types.nix` describes foreign option types, and `modules/utils/_nix-utils-native.nix` imports factories discovered at runtime. Run `./yax check` to check the composed package.
 
 ### Deployment to homelab
 

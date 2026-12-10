@@ -1,6 +1,6 @@
 import type { Host } from pkg::model;
 
-pub module Basehost params(host: Host) {
+pub module Basehost params(host: Host) to Systems {
   config: {
     networking.hostName: host.hostName,
     environment.sessionVariables: {

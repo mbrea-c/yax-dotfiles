@@ -1,10 +1,11 @@
-pub module Tyrian({ lib, pkgs, ... }) {
+pub module Tyrian to Editor({ lib, pkgs, ... }) {
   include [
     ({ lib, pkgs, ... } => {
       imports: [
         let
           tyrian = input::self.packages.${pkgs.stdenv.hostPlatform.system}.tyrian;
         in lib.nixvim.plugins.mkNeovimPlugin({
+          configLocation: lib.mkAfter("extraConfigLua"),
           name: "tyrian",
           url: "https://github.com/mbrea-c/nix-dotfiles/tree/master/modules/nixvim/config/plugins/tyrian",
           maintainers: ["mbrea-c"],

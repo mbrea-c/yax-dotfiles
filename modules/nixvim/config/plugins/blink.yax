@@ -1,4 +1,4 @@
-pub module Blink({ config, ... }) {
+pub module Blink to Editor({ config, ... }) {
   config: {
     plugins: {
       blink-cmp: {
