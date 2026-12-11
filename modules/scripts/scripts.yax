@@ -5,9 +5,9 @@ pub module Scripts to Homes({ lib, pkgs, ... }) {
       pkgs.writeShellScriptBin("show-colors", ./sources/show-colors.sh:readFile()),
       pkgs.writeShellScriptBin("nxsh", ./sources/nxsh.sh:readFile()),
       pkgs.writeShellApplication({
-        name: "nixupd",
+        name: "yaxupd",
         runtimeInputs: [pkgs.nvd],
-        text: ./sources/nixupd.sh:readFile(),
+        text: ./sources/yaxupd.sh:readFile(),
       }),
       pkgs.writers.writePython3Bin(
         "unipicker",

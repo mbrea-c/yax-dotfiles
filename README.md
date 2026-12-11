@@ -16,7 +16,9 @@ tracked files and non-ignored new files, and places the prepared flake in the Ni
 
 Use `./yax update nixpkgs` to update one input in this checkout’s lockfile,
 or `./yax update` to update all inputs. Plain Nix commands take the prepared
-reference as their flake argument. The `nixupd` script does this automatically.
+reference as their flake argument. After switching, run `yaxupd` to rebuild from
+`~/src/yax-dotfiles`. It prepares the reference, builds your host, shows the closure
+diff and optionally activates the new generation.
 
 `./yax` bootstraps the compiler revision in `yax.lock` using Nix. To try
 a development binary, run `YAX=/path/to/target/debug/yax ./yax flake-ref`.
