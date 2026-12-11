@@ -7,6 +7,7 @@
       "caelestia-shell": "caelestia-shell",
       "clankbox": "clankbox",
       "disko": "disko",
+      "docshow": "docshow",
       "fibrous": "weave/fibrous",
       "flake-parts": "flake-parts",
       "home-manager": "home-manager",
@@ -132,16 +133,39 @@
           "type": "github"
         }
       },
+      "docshow": {
+        "inputs": {
+          "fibrous": [
+            "fibrous"
+          ],
+          "nixpkgs": [
+            "nixpkgs"
+          ]
+        },
+        "locked": {
+          "lastModified": 1796935619,
+          "narHash": "sha256-7I/VMWtg0pueWhyvCdSmwsWNf2NSHUx4/QU4k2kTiNk=",
+          "owner": "mbrea-c",
+          "repo": "docshow.nvim",
+          "rev": "9889aa6c0305b464cefcf2e5151e4144b7cdb517",
+          "type": "github"
+        },
+        "original": {
+          "owner": "mbrea-c",
+          "repo": "docshow.nvim",
+          "type": "github"
+        }
+      },
       "fibrous": {
         "inputs": {
           "nixpkgs": "nixpkgs_4"
         },
         "locked": {
-          "lastModified": 1796239108,
-          "narHash": "sha256-oD1WqRLKnujcKzPgFcrR1cgy2Xwc0PXbxg6DqJpxU40=",
+          "lastModified": 1796935014,
+          "narHash": "sha256-vf6Xplv1mrholzwhzwsB6qv/bZFINnkknhCTew4IU20=",
           "owner": "mbrea-c",
           "repo": "fibrous.nvim",
-          "rev": "498444adfd5b7f10730530606ee3169140599029",
+          "rev": "8c352c82fb636744ae2e075db11e14f392daf3ad",
           "type": "github"
         },
         "original": {
@@ -403,11 +427,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1796243253,
-          "narHash": "sha256-RADBodDR9MtH8iZc8W5xFptYpYralQiWXcAXx2tLHyc=",
+          "lastModified": 1796773988,
+          "narHash": "sha256-E4q/6iC3i1jDWrOluAd55VZn+4fyQjt5dY8JBEhFX4s=",
           "owner": "mbrea-c",
           "repo": "perijove.nvim",
-          "rev": "60d16c22b2695d9ba2be22596ac25bc3c403e386",
+          "rev": "e78aa3dc33ff0b3cee1a3f71b40632e23bd5a76d",
           "type": "github"
         },
         "original": {
@@ -493,6 +517,7 @@
           "caelestia-shell": "caelestia-shell",
           "clankbox": "clankbox",
           "disko": "disko",
+          "docshow": "docshow",
           "fibrous": [
             "weave",
             "fibrous"
@@ -561,11 +586,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1796243253,
-          "narHash": "sha256-Jq/1r99Luxz2/Z7e9qSmtjgWA4ZaC/5/EP4CL8gAE/U=",
+          "lastModified": 1796935056,
+          "narHash": "sha256-/sSj55q6a/AvEDZVKrk1fa5bN/3h9YtIL1PH7kPscR0=",
           "owner": "mbrea-c",
           "repo": "weave.nvim",
-          "rev": "646e217ca32d1eb082bf3a73e0734d0db75d1498",
+          "rev": "6ef3e3ed515f8f90b12ab7b475fca48a1491fd9f",
           "type": "github"
         },
         "original": {

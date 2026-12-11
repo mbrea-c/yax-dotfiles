@@ -1,0 +1,29 @@
+pub module Docshow to Editor {
+  include [
+    ({ lib, pkgs, ... } => {
+      imports: [
+        let
+          system = pkgs.stdenv.hostPlatform.system;
+          rustFibrous = fibrous.packages.${system}.default.override({ withRustMarkdown: true });
+        in lib.nixvim.plugins.mkNeovimPlugin({
+          configLocation: lib.mkAfter("extraConfigLua"),
+          name: "docshow",
+          url: "https://github.com/mbrea-c/docshow.nvim",
+          maintainers: ["mbrea-c"],
+          package: lib.mkOption({
+            type: lib.types.package,
+            default: docshow.packages.${system}.docshow.overrideAttrs(old => {
+              # Share the native Fibrous build with Weave and Perijove.
+              dependencies: lib.map(
+                plugin => if lib.attrByPath(["pname"], "", plugin) == "fibrous" then rustFibrous else plugin,
+                lib.attrByPath(["dependencies"], [], old)
+              ),
+            }),
+          }),
+        }),
+      ],
+    }),
+  ];
+
+  plugins.docshow.enable: true,
+}

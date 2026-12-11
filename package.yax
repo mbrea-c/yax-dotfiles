@@ -63,6 +63,12 @@ pub recursive namespace modules;
       inputs.nixpkgs.follows: "nixpkgs",
       inputs.fibrous.follows: "fibrous",
     },
+    docshow: {
+      kind: "flake",
+      url: "github:mbrea-c/docshow.nvim",
+      inputs.nixpkgs.follows: "nixpkgs",
+      inputs.fibrous.follows: "fibrous",
+    },
     clankbox: {
       kind: "flake",
       url: "github:mbrea-c/clankbox.nvim",
