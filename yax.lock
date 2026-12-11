@@ -79,11 +79,11 @@
           "quickshell": "quickshell"
         },
         "locked": {
-          "lastModified": 1796905471,
-          "narHash": "sha256-rIxkA9KXCQB3qtvbGmG5jZuOA5Ns52Nqg34nWQZPn2o=",
+          "lastModified": 1797008240,
+          "narHash": "sha256-r1ao0M34xQpuSgrqPLvzhqduxmkD8cSwWwKNgHe1Ink=",
           "owner": "caelestia-dots",
           "repo": "shell",
-          "rev": "795e435086ecc938d3d2cdaede42a0dcaf081170",
+          "rev": "df1bf2a5d204d636461ab0cb6d399f49b39c139f",
           "type": "github"
         },
         "original": {
@@ -404,11 +404,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1797005623,
-          "narHash": "sha256-BcPxEbw6cuiv/1YhBG0IaU+j0xGG74vsxUwT4lEOIoU=",
+          "lastModified": 1797008308,
+          "narHash": "sha256-v3uCPwlD4CIhtjDvYkkQQZiViq+FOSlj7MT15BfbKts=",
           "owner": "nix-community",
           "repo": "NUR",
-          "rev": "870b75b4d5fe11b962d43f36709884137db39c3f",
+          "rev": "826d4ead24dde086fd9bf0bf7b73fe9d3f3ba97f",
           "type": "github"
         },
         "original": {
@@ -586,11 +586,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1797004218,
-          "narHash": "sha256-pOWvNwI71UYrMG8XaYJusArMMmkyrUioYoJOZcq22BI=",
+          "lastModified": 1797008382,
+          "narHash": "sha256-VIe4XbYu3tXmYh0X/TxXl+w7SGBs76wZWfDQjznORxE=",
           "owner": "mbrea-c",
           "repo": "weave.nvim",
-          "rev": "55f2525a41e92d5040f1d7665a7da3795592a8d2",
+          "rev": "fe039e552ba3039bbc820e572eefcc85304e3e45",
           "type": "github"
         },
         "original": {
