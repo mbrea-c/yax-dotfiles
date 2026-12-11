@@ -11,6 +11,7 @@
       "fibrous": "weave/fibrous",
       "flake-parts": "flake-parts",
       "home-manager": "home-manager",
+      "inkgrain": "weave/fibrous/inkgrain",
       "neominimap": "neominimap",
       "nixpkgs": "nixpkgs",
       "nixpkgs-lib": "nixpkgs",
@@ -143,11 +144,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1797004126,
-          "narHash": "sha256-+ZE0wOnsY7Tb1PgR6q1O0C6cy0B3BHFQnfIP081OVOg=",
+          "lastModified": 1797012913,
+          "narHash": "sha256-KrwkHplRjXFSwodYJ794XUdrzL5AWcjxZbH7Fos+yxc=",
           "owner": "mbrea-c",
           "repo": "docshow.nvim",
-          "rev": "951d6fb1bb0afc0fcf9379ab31f8e7abee3bab40",
+          "rev": "5f686bb9fbcc444883dc5ace1856cd840131b2bc",
           "type": "github"
         },
         "original": {
@@ -158,14 +159,15 @@
       },
       "fibrous": {
         "inputs": {
+          "inkgrain": "inkgrain",
           "nixpkgs": "nixpkgs_4"
         },
         "locked": {
-          "lastModified": 1797004060,
-          "narHash": "sha256-d7p5OFFsXkE5NTp57A3rXX2kRdFEIRqqD3s3q7XGneA=",
+          "lastModified": 1797012801,
+          "narHash": "sha256-nTFTMNZDTjWSjeMiEPOwAsVK5I9jcnxiukbk8zneYME=",
           "owner": "mbrea-c",
           "repo": "fibrous.nvim",
-          "rev": "6a8123a98bd999b3a43790158ada1211c5403a12",
+          "rev": "99bdd6abe6bfe6d842ed822f58bc459959f28d37",
           "type": "github"
         },
         "original": {
@@ -251,6 +253,28 @@
         "original": {
           "owner": "nix-community",
           "repo": "home-manager",
+          "type": "github"
+        }
+      },
+      "inkgrain": {
+        "inputs": {
+          "nixpkgs": [
+            "weave",
+            "fibrous",
+            "nixpkgs"
+          ]
+        },
+        "locked": {
+          "lastModified": 1797011336,
+          "narHash": "sha256-/jggn71fe/RDgp2u1FgqT7djWn9JHD/XdUCjDIqxwxU=",
+          "owner": "mbrea-c",
+          "repo": "inkgrain",
+          "rev": "996e021bbc32283e13d5a0c871acde701ce1227e",
+          "type": "github"
+        },
+        "original": {
+          "owner": "mbrea-c",
+          "repo": "inkgrain",
           "type": "github"
         }
       },
@@ -524,6 +548,11 @@
           ],
           "flake-parts": "flake-parts",
           "home-manager": "home-manager",
+          "inkgrain": [
+            "weave",
+            "fibrous",
+            "inkgrain"
+          ],
           "neominimap": "neominimap",
           "nixpkgs": "nixpkgs_2",
           "nixpkgs-lib": [
@@ -586,11 +615,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1797008382,
-          "narHash": "sha256-VIe4XbYu3tXmYh0X/TxXl+w7SGBs76wZWfDQjznORxE=",
+          "lastModified": 1797013045,
+          "narHash": "sha256-KkLRCF3u0rJpCwLGJ6xQl6tCdQuDKXFc5u0aJmGD/HA=",
           "owner": "mbrea-c",
           "repo": "weave.nvim",
-          "rev": "fe039e552ba3039bbc820e572eefcc85304e3e45",
+          "rev": "13dc00ff9b5729af47244749bbf77b9339084cb8",
           "type": "github"
         },
         "original": {

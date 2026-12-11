@@ -84,6 +84,7 @@ pub recursive namespace modules;
     # is the SAME store path weave depends on — one pin, no version skew, no rtp
     # clash between the two.
     fibrous.follows: "weave/fibrous",
+    inkgrain.follows: "weave/fibrous/inkgrain",
   },
   # ----------------------------------------------------------------------------
   outputs: inputs => let
@@ -102,6 +103,7 @@ pub recursive namespace modules;
       flake.nixosConfigurations: fleet.config.systems,
       flake.homeManagerModules.tyrian: pkg::modules::misc::tyrian::HomeManagerModule,
       perSystem: { system, ... } => {
+        packages.inkgrain: inkgrain.packages.${system}.default as Package,
         packages.nixvim: nixvim.legacyPackages.${system}.makeNixvimWithModule(
           { module: editors.${system}.modules }) as Package,
       },

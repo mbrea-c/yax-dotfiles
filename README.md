@@ -7,7 +7,10 @@ reference when you want to evaluate or build the configuration:
 ref=$(./yax flake-ref)
 nix eval "$ref#nixosConfigurations.nixframe.config.networking.hostName"
 nix build "$ref#nixvim"
+nix run "$ref#inkgrain" -- input.pdf -o printed.pdf
 ```
+
+The `inkgrain` output shares the renderer pin used by the Docshow and Weave previews.
 
 The reference points to an immutable Nix store snapshot. It contains the
 compiled Yax modules, the hand-written Nix helpers, and the
