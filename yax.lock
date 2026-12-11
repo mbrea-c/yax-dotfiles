@@ -606,11 +606,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1797004399,
-          "narHash": "sha256-wyQMFMUvwC6A4nvkEV4R1Ok7/zUgWio2Jm0uN+UMeQ4=",
+          "lastModified": 1797006029,
+          "narHash": "sha256-B7sl75N2iN4AfAWCbCqLmmuMl233SgCwoIofWWsaVIM=",
           "owner": "mbrea-c",
           "repo": "yax",
-          "rev": "22c50298050600475ef3fac52c7aa46a28812473",
+          "rev": "4ccf397f94fd4b96bf28083c1ffdd5b7089295ac",
           "type": "github"
         },
         "original": {
