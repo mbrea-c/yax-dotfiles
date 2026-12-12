@@ -1,6 +1,28 @@
-pub module Codex to Homes({ pkgs, ... }) {
-  config: {
-    programs.codex.enable: true,
-    home.packages: [pkgs.codex-acp],
+pub module Codex to Homes({ lib, pkgs, ... }) {
+  config: let
+    version = "0.177.3";
+    buildCommit = "58a34cdec07973026e933ce8ee6d436df11d22b9";
+
+    # Drop this override once nixos-unstable ships 0.177.3 or newer.
+    # https://github.com/NixOS/nixpkgs/pull/601122
+    codex = if lib.versionOlder(pkgs.codex.version, version)
+      then pkgs.codex.overrideAttrs(_ => {
+        version: version,
+        buildCommit: buildCommit,
+        src: pkgs.fetchFromGitHub({
+          owner: "openai",
+          repo: "codex",
+          rev: buildCommit,
+          hash: "sha256-+F6+o65JDjYEDPFZ0GNbDdnQuarpK1mVULhpjVS+3P0=",
+        }),
+        cargoHash: "sha256-VhI0Y14sF+WoMW8TF6tJe1/Km1qcJ0P582tU1Z3zsqs=",
+      })
+      else pkgs.codex;
+  in {
+    programs.codex: {
+      enable: true,
+      package: codex,
+    },
+    home.packages: [pkgs.codex-acp.override({ codex: codex })],
   },
 }
