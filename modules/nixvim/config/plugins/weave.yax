@@ -54,13 +54,13 @@ pub module Weave to Editor({ lib, ... }) {
     plugins.weave: {
       enable: true,
       settings: {
-        provider: lib.mkDefault("opencode-acp"),
+        provider: lib.mkDefault("codex-acp"),
         view.content_visibility: "auto",
         acp_providers."codex-acp".session_defaults: {
-          model: "gpt-6.2-sol",
+          model: "gpt-6.3-astra",
           mode: "agent",
           collaboration_mode: "default",
-          reasoning_effort: "max",
+          reasoning_effort: "xhigh",
         },
         # No mcp_servers here: weave registers the clankbox server itself
         # (Session:_resolve_mcp_servers), so every provider gets this editor
