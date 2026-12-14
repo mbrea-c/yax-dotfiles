@@ -92,7 +92,7 @@ pub module Manuel params(user: User) {
       ],
       home.sessionPath: ["$HOME/.cargo/bin", "$HOME/scripts"],
       home.sessionVariables: {
-        NIX_CONFIG_PATH: "$HOME/src/yax-dotfiles",
+        NIX_CONFIG_PATH: "$HOME/src/system/yax-dotfiles",
         NIXOS_OZONE_WL: "1",
       },
     },

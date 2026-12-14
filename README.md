@@ -19,9 +19,10 @@ tracked files and non-ignored new files, and places the prepared flake in the Ni
 
 Use `./yax update nixpkgs` to update one input in this checkout’s lockfile,
 or `./yax update` to update all inputs. Plain Nix commands take the prepared
-reference as their flake argument. After switching, run `yaxupd` to rebuild from
-`~/src/yax-dotfiles`. It prepares the reference, builds your host, shows the closure
-diff and optionally activates the new generation.
+reference as their flake argument. Run `yaxupd` to rebuild from `$NIX_CONFIG_PATH`
+(default `~/src/system/yax-dotfiles`). Pass a checkout path to override it, e.g.
+`yaxupd .` from the repository root. It prepares the reference, builds your host,
+shows the closure diff and optionally activates the new generation.
 
 `./yax` bootstraps the compiler revision in `yax.lock` using Nix. To try
 a development binary, run `YAX=/path/to/target/debug/yax ./yax flake-ref`.

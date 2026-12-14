@@ -68,10 +68,7 @@ fi
 # ----------------------------------------------------------------
 
 # Go to flake directory
-flakedir="${1-}"
-if [ "$flakedir" = "" ]; then
-    flakedir="$HOME/src/yax-dotfiles"
-fi
+flakedir="${1:-${NIX_CONFIG_PATH:-$HOME/src/system/yax-dotfiles}}"
 cd "$flakedir"
 handle_error "Went to directory: $flakedir" "Failed to cd to flake dir: $flakedir"
 
