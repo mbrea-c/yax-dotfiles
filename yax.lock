@@ -80,11 +80,11 @@
           "quickshell": "quickshell"
         },
         "locked": {
-          "lastModified": 1797153281,
-          "narHash": "sha256-lmq+NAEpRohqtuvN6Q9SnIeoBO98089eTWy5UNdb1wQ=",
+          "lastModified": 1797184329,
+          "narHash": "sha256-amlvxaEez7EHZROhmpLgtBnoaDf2RJuhLMECHDmZEFU=",
           "owner": "caelestia-dots",
           "repo": "shell",
-          "rev": "e357dfb27efd6fdc1313cf6f39e6003df4429a3b",
+          "rev": "18e5e002c5504e32842fa5d7e0af997f24a8779e",
           "type": "github"
         },
         "original": {
@@ -428,11 +428,11 @@
           ]
         },
         "locked": {
-          "lastModified": 1797166157,
-          "narHash": "sha256-j1o4CR81ZKFQ/XBjdld9i9PNdKzyvqW0qzdkxC1FlZI=",
+          "lastModified": 1797259135,
+          "narHash": "sha256-GGY3uXTZ7xMAitg+Fia5Y08pwcFL5JBVsGOVm7PF+2c=",
           "owner": "nix-community",
           "repo": "NUR",
-          "rev": "07f9a3e426d7e239b975b7c487771cc2cf31b518",
+          "rev": "e4e44170e00caefb386b9c4026497e4b88f51505",
           "type": "github"
         },
         "original": {
