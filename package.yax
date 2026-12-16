@@ -47,9 +47,8 @@ pub recursive namespace modules;
       url: "github:caelestia-dots/shell",
       inputs.nixpkgs.follows: "nixpkgs",
     },
-    yax: {
-      kind: "flake",
-      url: "github:mbrea-c/yax",
+    yax: Flake {
+      url: "github:mbrea-c/yax?ref=feature/typed-inputs",
       inputs.nixpkgs.follows: "nixpkgs",
     },
     weave: {

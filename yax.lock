@@ -635,15 +635,16 @@
           ]
         },
         "locked": {
-          "lastModified": 1797102858,
-          "narHash": "sha256-q05P4O/iq9eDTcSOQzNZlJbx1t3zrtKc6eJgAn8RXKY=",
+          "lastModified": 1797457109,
+          "narHash": "sha256-WpLL+B2dJixpYq0RLMuBrVVD8TiQgtSfT6RqYxrSqrc=",
           "owner": "mbrea-c",
           "repo": "yax",
-          "rev": "4c45fa27f34fa6816c08820e259c321acaf56e77",
+          "rev": "4c21dbc8d36b6a38f4318d37db0268025e1b394b",
           "type": "github"
         },
         "original": {
           "owner": "mbrea-c",
+          "ref": "feature/typed-inputs",
           "repo": "yax",
           "type": "github"
         }
