@@ -1,13 +1,10 @@
-{ lib, rustPlatform, imagemagick, package ? "tyrian" } => rustPlatform.buildRustPackage({
-  pname: package,
-  cargoBuildFlags: ["--package", package],
-  cargoTestFlags: ["--package", package],
-  version: "0.1.0",
-  src: lib.cleanSourceWith({
-    src: lib.cleanSource(./.),
-    filter: (path, _) => path:baseNameOf() != "target",
-  }),
-  cargoLock.lockFile: ./Cargo.lock,
-  env.TYRIAN_MAGICK: lib.getExe'(imagemagick, "magick"),
-  meta.mainProgram: package,
-})
+pkgs => let
+  system = pkgs.stdenv.hostPlatform.system;
+  settings = name => p => {
+    env.TYRIAN_MAGICK: p.lib.getExe'(p.imagemagick, "magick"),
+    cargoTestFlags: ["--package", name],
+  };
+in {
+  tyrian: tyrianCli:withOverrides(settings("tyrian")).bySystem.${system}.bin.tyrian,
+  tyrian-ui: tyrianUi:withOverrides(settings("tyrian-ui")).bySystem.${system}.bin.tyrian-ui,
+}

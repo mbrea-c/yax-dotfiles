@@ -18,10 +18,7 @@ pub module HomeManagerModule({ config, options, lib, pkgs, ... }) {
   config: let
     homePaths = (import pkg/lib/home-paths.yax)(options);
     cfg = config.programs.tyrian;
-    packages = {
-      tyrian: pkgs.callPackage(../../packages/tyrian, {}),
-      tyrian-ui: pkgs.callPackage(../../packages/tyrian, { package: "tyrian-ui" }),
-    };
+    packages = (import pkg/packages/tyrian/default.yax)(pkgs);
   in lib.mkMerge([
     { lib.tyrian.color: role => "@tyrian(${role})@" },
     lib.mkIf(

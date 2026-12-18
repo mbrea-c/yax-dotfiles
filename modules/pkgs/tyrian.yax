@@ -1,6 +1,5 @@
 pub module TyrianPackages {
   perSystem: { pkgs, ... } => {
-    packages.tyrian: pkgs.callPackage(../../packages/tyrian, {}),
-    packages.tyrian-ui: pkgs.callPackage(../../packages/tyrian, { package: "tyrian-ui" }),
+    packages: (import pkg/packages/tyrian/default.yax)(pkgs),
   },
 }

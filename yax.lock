@@ -1,10 +1,19 @@
 {
-  "version": 1,
-  "pins": {},
+  "version": 2,
+  "pins": {
+    "cargo": {
+      "origin": "https://github.com/mbrea-c/yax.git",
+      "dir": "providers/cargo",
+      "rev": "bad2a92112f62abf401697d0e83a794b35e8077d",
+      "version": null,
+      "nar_hash": "sha256-M8OAKS6d69a1kclQB9mUUx4cBzdzpDUmo0mLdus9o9Q="
+    }
+  },
   "bindings": {
     "": {
       "blender-autorender": "blender-autorender",
       "caelestia-shell": "caelestia-shell",
+      "cargo": "cargo",
       "clankbox": "clankbox",
       "disko": "disko",
       "docshow": "docshow",
@@ -18,8 +27,18 @@
       "nixvim": "nixvim",
       "nur": "nur",
       "perijove": "perijove",
+      "rust": "rust",
+      "tyrianCli": "tyrianCli",
+      "tyrianUi": "tyrianUi",
       "weave": "weave",
       "yax": "yax"
+    },
+    "cargo": {},
+    "tyrianCli": {
+      "toolchain": "rust"
+    },
+    "tyrianUi": {
+      "toolchain": "rust"
     }
   },
   "locals": {},
@@ -635,16 +654,15 @@
           ]
         },
         "locked": {
-          "lastModified": 1797457109,
-          "narHash": "sha256-WpLL+B2dJixpYq0RLMuBrVVD8TiQgtSfT6RqYxrSqrc=",
+          "lastModified": 1797619544,
+          "narHash": "sha256-M8OAKS6d69a1kclQB9mUUx4cBzdzpDUmo0mLdus9o9Q=",
           "owner": "mbrea-c",
           "repo": "yax",
-          "rev": "4c21dbc8d36b6a38f4318d37db0268025e1b394b",
+          "rev": "bad2a92112f62abf401697d0e83a794b35e8077d",
           "type": "github"
         },
         "original": {
           "owner": "mbrea-c",
-          "ref": "feature/typed-inputs",
           "repo": "yax",
           "type": "github"
         }
@@ -652,5 +670,146 @@
     },
     "root": "root",
     "version": 7
+  },
+  "scopes": {
+    "cargo:pkg::Cargo/7061636b616765732f74797269616e2f436172676f2e746f6d6c/2e": {
+      "provider": "cargo:pkg::Cargo",
+      "fingerprint": "5e11a2de4da1f342d9902d1401600e99be1b0de5478176f77ddf26583e110628",
+      "scope": "packages/tyrian/Cargo.toml",
+      "source": ".",
+      "requests": {
+        "tyrianCli": {
+          "branch": "",
+          "crate": "",
+          "git": "",
+          "manifest": "packages/tyrian/Cargo.toml",
+          "package": "tyrian",
+          "registry": "",
+          "rev": "",
+          "toolchainVersion": "",
+          "version": ""
+        },
+        "tyrianUi": {
+          "branch": "",
+          "crate": "",
+          "git": "",
+          "manifest": "packages/tyrian/Cargo.toml",
+          "package": "tyrian-ui",
+          "registry": "",
+          "rev": "",
+          "toolchainVersion": "",
+          "version": ""
+        }
+      },
+      "lockFiles": {
+        "tyrianCli": {
+          "cargo": {
+            "path": "packages/tyrian/Cargo.lock",
+            "blake3": "90666663347f74efb69f7847caa2dd8051ffa175058d4a2014b6e1981b926ad6"
+          },
+          "manifest": {
+            "path": "packages/tyrian/Cargo.toml",
+            "blake3": "a47130f573a56e92c3ceb8edce3f931b012599fd2728fa11feb8628f34cfdd7e"
+          }
+        },
+        "tyrianUi": {
+          "cargo": {
+            "path": "packages/tyrian/Cargo.lock",
+            "blake3": "90666663347f74efb69f7847caa2dd8051ffa175058d4a2014b6e1981b926ad6"
+          },
+          "manifest": {
+            "path": "packages/tyrian/Cargo.toml",
+            "blake3": "a47130f573a56e92c3ceb8edce3f931b012599fd2728fa11feb8628f34cfdd7e"
+          }
+        }
+      },
+      "metadata": {
+        "cargo": {
+          "path": "packages/tyrian/Cargo.toml",
+          "blake3": "cf9a7756b6f292b3447bf3d9bf0859de517217cc95f51821533ed1593bc711c2"
+        }
+      },
+      "dependencies": {
+        "tyrianCli": "f0059cb4b4063216eedefdffd6e9d92314e2e96cbbdc5531049b9f0a6089d6ce",
+        "tyrianUi": "f0059cb4b4063216eedefdffd6e9d92314e2e96cbbdc5531049b9f0a6089d6ce"
+      },
+      "selection": {
+        "entries": {
+          "tyrian": {
+            "bins": {
+              "tyrian": []
+            },
+            "manifest": "packages/tyrian/Cargo.toml",
+            "package": "tyrian",
+            "toolchain": {
+              "channel": "follow",
+              "components": [],
+              "profile": "",
+              "source": {},
+              "targets": [],
+              "version": "1.99.1"
+            },
+            "version": "0.1.0"
+          },
+          "tyrian-ui": {
+            "bins": {
+              "tyrian-ui": []
+            },
+            "manifest": "packages/tyrian/Cargo.toml",
+            "package": "tyrian-ui",
+            "toolchain": {
+              "channel": "follow",
+              "components": [],
+              "profile": "",
+              "source": {},
+              "targets": [],
+              "version": "1.99.1"
+            },
+            "version": "0.1.0"
+          }
+        },
+        "bindings": {
+          "tyrianCli": "tyrian",
+          "tyrianUi": "tyrian-ui"
+        }
+      }
+    },
+    "cargo:pkg::RustToolchain/7b22636f6d706f6e656e7473223a5b5d2c2274617267657473223a5b5d2c2276657273696f6e223a22227d/2e": {
+      "provider": "cargo:pkg::RustToolchain",
+      "fingerprint": "805c734db5f6ce489cdfa88160afb88a40b65f5d258de89128a896538be42690",
+      "scope": "{\"components\":[],\"targets\":[],\"version\":\"\"}",
+      "source": ".",
+      "requests": {
+        "rust": {
+          "components": [],
+          "targets": [],
+          "version": ""
+        }
+      },
+      "metadata": {
+        "rust": {
+          "path": "",
+          "blake3": "30c6cf5b2dd5ab7ef31fd45e1b2fb91479f1963abdf195ee640a84018b71c42c"
+        }
+      },
+      "dependencies": {
+        "rust": "12946a414299da476b93defd4078689d41158915067310417065b4c14991780b"
+      },
+      "selection": {
+        "entries": {
+          "rust": {
+            "channel": "",
+            "components": [],
+            "profile": "minimal",
+            "source": {},
+            "targets": [],
+            "version": "1.99.1"
+          }
+        },
+        "bindings": {
+          "rust": "rust"
+        }
+      }
+    }
   }
 }

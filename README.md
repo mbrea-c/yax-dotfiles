@@ -24,8 +24,27 @@ reference as their flake argument. Run `yaxupd` to rebuild from `$NIX_CONFIG_PAT
 `yaxupd .` from the repository root. It prepares the reference, builds your host,
 shows the closure diff and optionally activates the new generation.
 
-`./yax` bootstraps the compiler revision in `yax.lock` using Nix. To try
-a development binary, run `YAX=/path/to/target/debug/yax ./yax flake-ref`.
+`./yax` uses Nix to provide the compiler pinned in `yax.lock`. To try a
+development binary, run `YAX=/path/to/target/debug/yax ./yax flake-ref`.
+
+### Tyrian inputs
+
+`tyrianCli` and `tyrianUi` select the `tyrian` and `tyrian-ui` members of
+[one Cargo workspace](packages/tyrian/Cargo.toml). The [package helper](packages/tyrian/default.yax)
+uses `withOverrides` to set the ImageMagick path and run each member's
+full test suite. Both packages follow `inputs.rust` for metadata and builds.
+Home Manager and the flake outputs use the same binaries under `bySystem`.
+
+Cargo owns [Cargo.lock](packages/tyrian/Cargo.lock). After changing the workspace
+manifest, binary targets or Cargo lockfile, run `./yax lock` to refresh `yax.lock`.
+Use `./yax update yax cargo` to update the compiler and Cargo provider together.
+
+```sh
+./yax info inputs tyrianCli
+./yax info inputs tyrianUi
+ref=$(./yax flake-ref)
+nix build --no-link "$ref#tyrian" "$ref#tyrian-ui"
+```
 
 ### Hosts, users, and features
 

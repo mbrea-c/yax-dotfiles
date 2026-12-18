@@ -1,3 +1,5 @@
+import type { Cargo, RustToolchain } from input::cargo;
+
 pub namespace model;
 
 pub namespace fleet;
@@ -48,8 +50,23 @@ pub recursive namespace modules;
       inputs.nixpkgs.follows: "nixpkgs",
     },
     yax: Flake {
-      url: "github:mbrea-c/yax?ref=feature/typed-inputs",
+      url: "github:mbrea-c/yax",
       inputs.nixpkgs.follows: "nixpkgs",
+    },
+    cargo: Yax {
+      git: "https://github.com/mbrea-c/yax.git",
+      dir: "providers/cargo",
+    },
+    rust: RustToolchain {},
+    tyrianCli: Cargo {
+      manifest: "packages/tyrian/Cargo.toml",
+      inputs.toolchain.follows: "rust",
+      package: "tyrian",
+    },
+    tyrianUi: Cargo {
+      manifest: "packages/tyrian/Cargo.toml",
+      inputs.toolchain.follows: "rust",
+      package: "tyrian-ui",
     },
     weave: {
       kind: "flake",
